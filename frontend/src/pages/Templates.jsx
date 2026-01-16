@@ -275,6 +275,56 @@ export const Templates = () => {
             <p className="text-[#57534E]">Pre-built follow-up messages you can customize and reuse</p>
           </motion.div>
 
+          {/* Analytics Cards */}
+          {analytics && analytics.total_uses > 0 && (
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.05 }}
+              className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6"
+            >
+              <div className="bg-white rounded-xl p-4 border border-stone-100 shadow-soft">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-lg bg-[#E8F3F1] flex items-center justify-center">
+                    <BarChart3 className="w-5 h-5 text-[#0F4C3A]" />
+                  </div>
+                  <div>
+                    <p className="text-2xl font-bold text-[#1C1917]">{analytics.total_uses}</p>
+                    <p className="text-xs text-[#A8A29E]">Total Uses</p>
+                  </div>
+                </div>
+              </div>
+              <div className="bg-white rounded-xl p-4 border border-stone-100 shadow-soft">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center">
+                    <FileText className="w-5 h-5 text-blue-600" />
+                  </div>
+                  <div>
+                    <p className="text-2xl font-bold text-[#1C1917]">{analytics.total_templates}</p>
+                    <p className="text-xs text-[#A8A29E]">Templates</p>
+                  </div>
+                </div>
+              </div>
+              {analytics.top_templates?.[0] && (
+                <div className="bg-white rounded-xl p-4 border border-stone-100 shadow-soft col-span-2">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-lg bg-amber-50 flex items-center justify-center">
+                      <Award className="w-5 h-5 text-amber-600" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold text-[#1C1917] truncate">
+                        {analytics.top_templates[0].template_name}
+                      </p>
+                      <p className="text-xs text-[#A8A29E]">
+                        Most used ({analytics.top_templates[0].use_count} times)
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </motion.div>
+          )}
+
           {/* Filters */}
           <motion.div
             initial={{ opacity: 0, y: 10 }}
