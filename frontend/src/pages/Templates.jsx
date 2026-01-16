@@ -112,9 +112,20 @@ export const Templates = () => {
     }
   };
 
+  // Fetch analytics
+  const fetchAnalytics = async () => {
+    try {
+      const response = await axios.get(`${API}/templates/analytics/summary`, { withCredentials: true });
+      setAnalytics(response.data);
+    } catch (error) {
+      console.error("Failed to load analytics");
+    }
+  };
+
   useEffect(() => {
     if (user) {
       fetchTemplates();
+      fetchAnalytics();
     }
   }, [user]);
 
