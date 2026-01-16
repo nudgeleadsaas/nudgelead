@@ -54,6 +54,8 @@ class UserResponse(BaseModel):
     email: str
     name: str
     picture: Optional[str] = None
+    signature: Optional[str] = None
+    gmail_connected: bool = False
 
 class LeadBase(BaseModel):
     first_name: str
