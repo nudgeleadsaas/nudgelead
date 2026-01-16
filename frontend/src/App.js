@@ -7,6 +7,7 @@ import { Dashboard } from "@/pages/Dashboard";
 import { AllLeads } from "@/pages/AllLeads";
 import { LeadDetail } from "@/pages/LeadDetail";
 import { Settings } from "@/pages/Settings";
+import { Templates } from "@/pages/Templates";
 import { AuthCallback } from "@/components/AuthCallback";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 
