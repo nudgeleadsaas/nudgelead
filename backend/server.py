@@ -779,6 +779,22 @@ async def apply_template(template_id: str, lead_id: str, user: dict = Depends(ge
     if not lead:
         raise HTTPException(status_code=404, detail="Lead not found")
     
+    # Track template usage
+    await db.template_usage.insert_one({
+        "usage_id": f"usage_{uuid.uuid4().hex[:12]}",
+        "template_id": template_id,
+        "template_name": template["name"],
+        "lead_id": lead_id,
+        "user_id": user["user_id"],
+        "used_at": datetime.now(timezone.utc).isoformat()
+    })
+    
+    # Update template use count
+    await db.templates.update_one(
+        {"template_id": template_id},
+        {"$inc": {"use_count": 1}}
+    )
+    
     # Replace variables
     lead_name = f"{lead['first_name']}"
     agent_name = user.get("name", "Agent")
@@ -791,6 +807,74 @@ async def apply_template(template_id: str, lead_id: str, user: dict = Depends(ge
         "body": body,
         "tone": template["tone"],
         "template_name": template["name"]
+    }
+
+@api_router.get("/templates/analytics/summary")
+async def get_template_analytics(user: dict = Depends(get_current_user)):
+    """Get template usage analytics summary"""
+    # Get all usage records for this user
+    usage_records = await db.template_usage.find(
+        {"user_id": user["user_id"]},
+        {"_id": 0}
+    ).to_list(1000)
+    
+    # Get templates with use counts
+    templates = await db.templates.find(
+        {"user_id": user["user_id"]},
+        {"_id": 0}
+    ).to_list(100)
+    
+    # Calculate stats
+    total_uses = len(usage_records)
+    
+    # Usage by template
+    template_stats = {}
+    for record in usage_records:
+        tid = record["template_id"]
+        if tid not in template_stats:
+            template_stats[tid] = {
+                "template_id": tid,
+                "template_name": record.get("template_name", "Unknown"),
+                "use_count": 0,
+                "last_used": None
+            }
+        template_stats[tid]["use_count"] += 1
+        template_stats[tid]["last_used"] = record["used_at"]
+    
+    # Sort by usage
+    top_templates = sorted(template_stats.values(), key=lambda x: x["use_count"], reverse=True)[:5]
+    
+    # Usage over time (last 30 days)
+    from datetime import timedelta
+    today = datetime.now(timezone.utc).date()
+    daily_usage = {}
+    for i in range(30):
+        day = (today - timedelta(days=i)).isoformat()
+        daily_usage[day] = 0
+    
+    for record in usage_records:
+        day = record["used_at"][:10]
+        if day in daily_usage:
+            daily_usage[day] += 1
+    
+    # Convert to sorted list
+    usage_trend = [{"date": k, "count": v} for k, v in sorted(daily_usage.items())]
+    
+    # Category breakdown
+    category_usage = {}
+    for template in templates:
+        cat = template.get("category", "custom")
+        use_count = template.get("use_count", 0)
+        if cat not in category_usage:
+            category_usage[cat] = 0
+        category_usage[cat] += use_count
+    
+    return {
+        "total_uses": total_uses,
+        "total_templates": len(templates),
+        "top_templates": top_templates,
+        "usage_trend": usage_trend,
+        "category_breakdown": category_usage
     }
 
 # ============ USER PROFILE & SIGNATURE ============
