@@ -44,6 +44,11 @@ function AppRouter() {
           <Settings />
         </ProtectedRoute>
       } />
+      <Route path="/templates" element={
+        <ProtectedRoute>
+          <Templates />
+        </ProtectedRoute>
+      } />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
