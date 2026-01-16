@@ -406,9 +406,17 @@ export const Templates = () => {
                     </p>
                   )}
 
-                  <p className="text-sm text-[#A8A29E] line-clamp-3 mb-4">
+                  <p className="text-sm text-[#A8A29E] line-clamp-3 mb-3">
                     {template.body}
                   </p>
+
+                  {/* Use count */}
+                  {template.use_count > 0 && (
+                    <div className="flex items-center gap-1 text-xs text-[#A8A29E] mb-3">
+                      <TrendingUp className="w-3 h-3" />
+                      Used {template.use_count} time{template.use_count !== 1 ? 's' : ''}
+                    </div>
+                  )}
 
                   <div className="flex items-center gap-2">
                     <Button
