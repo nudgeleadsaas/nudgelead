@@ -1,0 +1,93 @@
+# NudgeLead - Product Requirements Document
+
+## Original Problem Statement
+Build NudgeLead - an AI-powered follow-up assistant for real estate agents that helps them never forget to follow up with leads and uses AI to suggest what to say and when to say it.
+
+## User Personas
+- **Primary**: Solo and small-team real estate agents who manage leads manually (email, phone, texts)
+- **Need**: Reminders + suggested follow-ups without AI sending messages automatically
+- **Pain Point**: Lose deals because they forget to follow up or don't know what to say
+
+## Core Requirements (Static)
+1. User Accounts - Email/password + Google OAuth
+2. Lead Management - CRUD with fields: name, email, phone, notes, status, follow-up date, last contacted, tags
+3. Follow-Up Dashboard - Leads sorted by urgency (overdue, today, upcoming)
+4. AI Follow-Up Suggestions - Generate personalized messages using lead context
+5. Editable AI Output - Copy/edit suggestions, no automatic sending
+
+## What's Been Implemented (Jan 16, 2026)
+### Authentication
+- ✅ Email/password registration and login with JWT
+- ✅ Emergent-managed Google OAuth integration
+- ✅ Session management with httpOnly cookies
+
+### Lead Management
+- ✅ Create, read, update, delete leads
+- ✅ Lead fields: first/last name, email, phone, notes, status, follow-up date, last contacted, tags
+- ✅ Status options: New, Nurturing, Active, Closed
+- ✅ Tags: Hot, Cold, Long-term
+
+### Dashboard
+- ✅ Bento grid layout with stats cards
+- ✅ Overdue follow-ups section with urgency indicator
+- ✅ Today's Nudges section
+- ✅ Upcoming follow-ups section
+- ✅ Empty state for new users
+
+### AI Integration
+- ✅ OpenAI GPT-5.2 via Emergent LLM key
+- ✅ AI suggests follow-up reason + message
+- ✅ Toggle between email and SMS tone
+- ✅ Editable message output with copy button
+- ✅ AI suggestion history per lead
+
+### UI/UX
+- ✅ Clean modern design following design guidelines
+- ✅ Manrope + Public Sans typography
+- ✅ Organic & Earthy color palette (Deep Forest Green, Terracotta accents)
+- ✅ Mobile responsive with sidebar toggle
+- ✅ Framer Motion animations
+
+## Prioritized Backlog
+
+### P0 (Critical) - Done
+All core features implemented
+
+### P1 (High Priority) - Future
+- [ ] Push notifications/email reminders for follow-ups
+- [ ] Bulk actions on leads
+- [ ] Export leads to CSV
+
+### P2 (Medium Priority) - Future
+- [ ] Calendar integration (Google Calendar)
+- [ ] Email integration (send directly from app)
+- [ ] Team accounts with shared leads
+- [ ] Lead import from CSV/other CRMs
+
+### P3 (Nice to Have) - Future
+- [ ] Analytics dashboard
+- [ ] Custom follow-up templates
+- [ ] Voice notes on leads
+- [ ] Mobile app
+
+## Tech Stack
+- **Frontend**: React + Tailwind CSS + Framer Motion + Shadcn UI
+- **Backend**: FastAPI + Motor (async MongoDB)
+- **Database**: MongoDB
+- **AI**: OpenAI GPT-5.2 via Emergent LLM key
+- **Auth**: JWT + Emergent Google OAuth
+
+## API Endpoints
+- `POST /api/auth/register` - Register new user
+- `POST /api/auth/login` - Login with email/password
+- `POST /api/auth/session` - Process Google OAuth session
+- `GET /api/auth/me` - Get current user
+- `POST /api/auth/logout` - Logout
+- `GET /api/leads` - Get all leads
+- `GET /api/leads/dashboard` - Get dashboard data
+- `POST /api/leads` - Create lead
+- `GET /api/leads/:id` - Get lead
+- `PUT /api/leads/:id` - Update lead
+- `DELETE /api/leads/:id` - Delete lead
+- `POST /api/ai/suggest` - Generate AI follow-up
+- `GET /api/ai/history/:leadId` - Get suggestion history
