@@ -585,6 +585,214 @@ async def get_suggestion_history(lead_id: str, user: dict = Depends(get_current_
     ).sort("created_at", -1).to_list(20)
     return suggestions
 
+# ============ EMAIL TEMPLATES ============
+
+# Default templates that will be created for new users
+DEFAULT_TEMPLATES = [
+    {
+        "name": "Initial Introduction",
+        "category": "intro",
+        "subject": "Great connecting with you, {{lead_name}}!",
+        "body": """Hi {{lead_name}},
+
+It was great connecting with you! I'm excited to help you find the perfect property.
+
+Based on what you've shared, I'll start putting together some options that match your criteria. In the meantime, feel free to reach out if you have any questions or if there's anything specific you'd like me to look for.
+
+Looking forward to working with you!
+
+{{agent_name}}""",
+        "tone": "email"
+    },
+    {
+        "name": "Light Check-In",
+        "category": "check-in",
+        "subject": "Quick check-in",
+        "body": """Hi {{lead_name}},
+
+Just wanted to check in and see how things are going with your home search. Have your preferences changed at all, or is there anything new I should know about?
+
+I'm here whenever you're ready to take the next step.
+
+{{agent_name}}""",
+        "tone": "email"
+    },
+    {
+        "name": "Market Update",
+        "category": "market-update",
+        "subject": "Market update you might find interesting",
+        "body": """Hi {{lead_name}},
+
+I wanted to share a quick market update that might be relevant to your search.
+
+[Add specific market insight here - e.g., new inventory, price trends, interest rates]
+
+If you'd like to discuss how this might affect your plans, I'm happy to chat.
+
+{{agent_name}}""",
+        "tone": "email"
+    },
+    {
+        "name": "Price Reduction Alert",
+        "category": "price-reduction",
+        "subject": "Price drop on a property you might like",
+        "body": """Hi {{lead_name}},
+
+Good news! A property that matches your criteria just had a price reduction.
+
+[Add property details here]
+
+Would you like to schedule a viewing? Let me know and I'll set it up.
+
+{{agent_name}}""",
+        "tone": "email"
+    },
+    {
+        "name": "Just Listed Nearby",
+        "category": "just-listed",
+        "subject": "New listing I thought you'd want to see",
+        "body": """Hi {{lead_name}},
+
+A new property just hit the market that I think you'll love!
+
+[Add property details here]
+
+These tend to move fast, so let me know if you'd like to see it before it's gone.
+
+{{agent_name}}""",
+        "tone": "email"
+    },
+    {
+        "name": "Quick SMS Check-In",
+        "category": "check-in",
+        "subject": "",
+        "body": """Hey {{lead_name}}! Just checking in on your home search. Any updates on your end? Let me know if you need anything! - {{agent_name}}""",
+        "tone": "sms"
+    },
+    {
+        "name": "SMS New Listing",
+        "category": "just-listed",
+        "subject": "",
+        "body": """Hi {{lead_name}}! Just saw a new listing that made me think of you. Want me to send details? - {{agent_name}}""",
+        "tone": "sms"
+    }
+]
+
+@api_router.get("/templates")
+async def get_templates(category: Optional[str] = None, tone: Optional[str] = None, user: dict = Depends(get_current_user)):
+    """Get all templates for user (includes defaults and custom)"""
+    # Check if user has templates, if not, create defaults
+    user_templates = await db.templates.count_documents({"user_id": user["user_id"]})
+    
+    if user_templates == 0:
+        # Create default templates for this user
+        for template in DEFAULT_TEMPLATES:
+            await db.templates.insert_one({
+                "template_id": f"tmpl_{uuid.uuid4().hex[:12]}",
+                "user_id": user["user_id"],
+                **template,
+                "is_default": True,
+                "created_at": datetime.now(timezone.utc).isoformat()
+            })
+    
+    # Build query
+    query = {"user_id": user["user_id"]}
+    if category:
+        query["category"] = category
+    if tone:
+        query["tone"] = tone
+    
+    templates = await db.templates.find(query, {"_id": 0}).to_list(100)
+    return templates
+
+@api_router.post("/templates", response_model=TemplateResponse)
+async def create_template(template: TemplateCreate, user: dict = Depends(get_current_user)):
+    """Create a custom template"""
+    template_id = f"tmpl_{uuid.uuid4().hex[:12]}"
+    template_doc = {
+        "template_id": template_id,
+        "user_id": user["user_id"],
+        **template.model_dump(),
+        "is_default": False,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.templates.insert_one(template_doc)
+    return TemplateResponse(**{k: v for k, v in template_doc.items() if k != "_id"})
+
+@api_router.get("/templates/{template_id}", response_model=TemplateResponse)
+async def get_template(template_id: str, user: dict = Depends(get_current_user)):
+    """Get a specific template"""
+    template = await db.templates.find_one(
+        {"template_id": template_id, "user_id": user["user_id"]},
+        {"_id": 0}
+    )
+    if not template:
+        raise HTTPException(status_code=404, detail="Template not found")
+    return TemplateResponse(**template)
+
+@api_router.put("/templates/{template_id}", response_model=TemplateResponse)
+async def update_template(template_id: str, template_update: TemplateUpdate, user: dict = Depends(get_current_user)):
+    """Update a template"""
+    existing = await db.templates.find_one(
+        {"template_id": template_id, "user_id": user["user_id"]},
+        {"_id": 0}
+    )
+    if not existing:
+        raise HTTPException(status_code=404, detail="Template not found")
+    
+    update_data = {k: v for k, v in template_update.model_dump().items() if v is not None}
+    if update_data:
+        # Mark as no longer default if edited
+        update_data["is_default"] = False
+        await db.templates.update_one(
+            {"template_id": template_id},
+            {"$set": update_data}
+        )
+    
+    updated = await db.templates.find_one({"template_id": template_id}, {"_id": 0})
+    return TemplateResponse(**updated)
+
+@api_router.delete("/templates/{template_id}")
+async def delete_template(template_id: str, user: dict = Depends(get_current_user)):
+    """Delete a template"""
+    result = await db.templates.delete_one(
+        {"template_id": template_id, "user_id": user["user_id"]}
+    )
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Template not found")
+    return {"message": "Template deleted"}
+
+@api_router.post("/templates/{template_id}/apply")
+async def apply_template(template_id: str, lead_id: str, user: dict = Depends(get_current_user)):
+    """Apply a template to a lead, replacing variables"""
+    template = await db.templates.find_one(
+        {"template_id": template_id, "user_id": user["user_id"]},
+        {"_id": 0}
+    )
+    if not template:
+        raise HTTPException(status_code=404, detail="Template not found")
+    
+    lead = await db.leads.find_one(
+        {"lead_id": lead_id, "user_id": user["user_id"]},
+        {"_id": 0}
+    )
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    
+    # Replace variables
+    lead_name = f"{lead['first_name']}"
+    agent_name = user.get("name", "Agent")
+    
+    subject = template["subject"].replace("{{lead_name}}", lead_name).replace("{{agent_name}}", agent_name)
+    body = template["body"].replace("{{lead_name}}", lead_name).replace("{{agent_name}}", agent_name)
+    
+    return {
+        "subject": subject,
+        "body": body,
+        "tone": template["tone"],
+        "template_name": template["name"]
+    }
+
 # ============ USER PROFILE & SIGNATURE ============
 
 @api_router.get("/profile")
