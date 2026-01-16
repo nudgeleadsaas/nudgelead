@@ -44,6 +44,12 @@ export const Sidebar = ({ user, onAddLead }) => {
       description: "Manage your contacts"
     },
     { 
+      path: "/templates", 
+      label: "Templates", 
+      icon: FileText,
+      description: "Email & SMS templates"
+    },
+    { 
       path: "/settings", 
       label: "Settings", 
       icon: Settings,
