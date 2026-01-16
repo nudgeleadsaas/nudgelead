@@ -94,6 +94,24 @@ class AIFollowUpResponse(BaseModel):
     message: str
     tone: str
 
+class SignatureUpdate(BaseModel):
+    signature: str  # HTML signature
+
+class UserProfileResponse(BaseModel):
+    user_id: str
+    email: str
+    name: str
+    picture: Optional[str] = None
+    signature: Optional[str] = None
+    gmail_connected: bool = False
+
+class SendEmailRequest(BaseModel):
+    lead_id: str
+    to_email: str
+    subject: str
+    body: str  # HTML body
+    bcc_self: bool = True
+
 # ============ AUTH HELPERS ============
 
 def hash_password(password: str) -> str:
