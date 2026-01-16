@@ -555,6 +555,255 @@ async def get_suggestion_history(lead_id: str, user: dict = Depends(get_current_
     ).sort("created_at", -1).to_list(20)
     return suggestions
 
+# ============ USER PROFILE & SIGNATURE ============
+
+@api_router.get("/profile")
+async def get_profile(user: dict = Depends(get_current_user)):
+    """Get user profile including signature"""
+    return {
+        "user_id": user["user_id"],
+        "email": user["email"],
+        "name": user["name"],
+        "picture": user.get("picture"),
+        "signature": user.get("signature", ""),
+        "gmail_connected": bool(user.get("gmail_tokens"))
+    }
+
+@api_router.put("/profile/signature")
+async def update_signature(data: SignatureUpdate, user: dict = Depends(get_current_user)):
+    """Update user's email signature"""
+    await db.users.update_one(
+        {"user_id": user["user_id"]},
+        {"$set": {"signature": data.signature}}
+    )
+    return {"message": "Signature updated", "signature": data.signature}
+
+# ============ GMAIL OAUTH ============
+
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "")
+GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "")
+
+@api_router.get("/gmail/auth-url")
+async def get_gmail_auth_url(request: Request, user: dict = Depends(get_current_user)):
+    """Get Gmail OAuth authorization URL"""
+    if not GOOGLE_CLIENT_ID:
+        raise HTTPException(status_code=400, detail="Gmail integration not configured. Please add GOOGLE_CLIENT_ID to environment.")
+    
+    import urllib.parse
+    import base64
+    import json
+    
+    # Store user info in state for callback
+    state = base64.urlsafe_b64encode(json.dumps({
+        "user_id": user["user_id"],
+        "email": user["email"]
+    }).encode()).decode()
+    
+    # Build OAuth URL
+    params = {
+        "client_id": GOOGLE_CLIENT_ID,
+        "redirect_uri": f"{os.environ.get('REACT_APP_BACKEND_URL', 'http://localhost:8001')}/api/gmail/callback",
+        "response_type": "code",
+        "scope": "https://www.googleapis.com/auth/gmail.send",
+        "access_type": "offline",
+        "prompt": "consent",
+        "state": state
+    }
+    
+    auth_url = f"https://accounts.google.com/o/oauth2/v2/auth?{urllib.parse.urlencode(params)}"
+    return {"auth_url": auth_url}
+
+@api_router.get("/gmail/callback")
+async def gmail_callback(code: str, state: str):
+    """Handle Gmail OAuth callback"""
+    import base64
+    import json
+    
+    try:
+        # Decode state to get user info
+        user_data = json.loads(base64.urlsafe_b64decode(state))
+        user_id = user_data["user_id"]
+        
+        # Exchange code for tokens
+        async with httpx.AsyncClient() as client:
+            token_response = await client.post(
+                "https://oauth2.googleapis.com/token",
+                data={
+                    "client_id": GOOGLE_CLIENT_ID,
+                    "client_secret": GOOGLE_CLIENT_SECRET,
+                    "code": code,
+                    "redirect_uri": f"{os.environ.get('REACT_APP_BACKEND_URL', 'http://localhost:8001')}/api/gmail/callback",
+                    "grant_type": "authorization_code"
+                }
+            )
+        
+        if token_response.status_code != 200:
+            logger.error(f"Gmail token exchange failed: {token_response.text}")
+            return {"error": "Failed to authorize Gmail"}
+        
+        tokens = token_response.json()
+        
+        # Store tokens in database
+        await db.users.update_one(
+            {"user_id": user_id},
+            {"$set": {
+                "gmail_tokens": {
+                    "access_token": tokens.get("access_token"),
+                    "refresh_token": tokens.get("refresh_token"),
+                    "token_expiry": (datetime.now(timezone.utc) + timedelta(seconds=tokens.get("expires_in", 3600))).isoformat()
+                },
+                "gmail_authorized_at": datetime.now(timezone.utc).isoformat()
+            }}
+        )
+        
+        # Redirect to frontend settings page
+        frontend_url = os.environ.get("FRONTEND_URL", "http://localhost:3000")
+        from fastapi.responses import RedirectResponse
+        return RedirectResponse(url=f"{frontend_url}/dashboard?gmail=connected")
+        
+    except Exception as e:
+        logger.error(f"Gmail callback error: {e}")
+        frontend_url = os.environ.get("FRONTEND_URL", "http://localhost:3000")
+        from fastapi.responses import RedirectResponse
+        return RedirectResponse(url=f"{frontend_url}/dashboard?gmail=error")
+
+@api_router.delete("/gmail/disconnect")
+async def disconnect_gmail(user: dict = Depends(get_current_user)):
+    """Disconnect Gmail integration"""
+    await db.users.update_one(
+        {"user_id": user["user_id"]},
+        {"$unset": {"gmail_tokens": "", "gmail_authorized_at": ""}}
+    )
+    return {"message": "Gmail disconnected"}
+
+@api_router.post("/gmail/send")
+async def send_gmail(request: SendEmailRequest, user: dict = Depends(get_current_user)):
+    """Send email via Gmail API"""
+    # Get fresh user data with gmail tokens
+    user_doc = await db.users.find_one({"user_id": user["user_id"]}, {"_id": 0})
+    
+    if not user_doc or not user_doc.get("gmail_tokens"):
+        raise HTTPException(status_code=400, detail="Gmail not connected. Please authorize Gmail first.")
+    
+    gmail_tokens = user_doc["gmail_tokens"]
+    access_token = gmail_tokens["access_token"]
+    
+    # Check if token needs refresh
+    token_expiry = gmail_tokens.get("token_expiry")
+    if token_expiry:
+        expiry_dt = datetime.fromisoformat(token_expiry.replace("Z", "+00:00"))
+        if expiry_dt.tzinfo is None:
+            expiry_dt = expiry_dt.replace(tzinfo=timezone.utc)
+        
+        if expiry_dt < datetime.now(timezone.utc):
+            # Refresh token
+            refresh_token = gmail_tokens.get("refresh_token")
+            if not refresh_token:
+                raise HTTPException(status_code=401, detail="Gmail session expired. Please re-authorize.")
+            
+            async with httpx.AsyncClient() as client:
+                refresh_response = await client.post(
+                    "https://oauth2.googleapis.com/token",
+                    data={
+                        "client_id": GOOGLE_CLIENT_ID,
+                        "client_secret": GOOGLE_CLIENT_SECRET,
+                        "refresh_token": refresh_token,
+                        "grant_type": "refresh_token"
+                    }
+                )
+            
+            if refresh_response.status_code != 200:
+                raise HTTPException(status_code=401, detail="Failed to refresh Gmail token. Please re-authorize.")
+            
+            new_tokens = refresh_response.json()
+            access_token = new_tokens["access_token"]
+            
+            # Update stored tokens
+            await db.users.update_one(
+                {"user_id": user["user_id"]},
+                {"$set": {
+                    "gmail_tokens.access_token": access_token,
+                    "gmail_tokens.token_expiry": (datetime.now(timezone.utc) + timedelta(seconds=new_tokens.get("expires_in", 3600))).isoformat()
+                }}
+            )
+    
+    # Build email with signature
+    import base64
+    from email.mime.text import MIMEText
+    from email.mime.multipart import MIMEMultipart
+    
+    signature = user_doc.get("signature", "")
+    body_with_signature = request.body
+    if signature:
+        body_with_signature = f"{request.body}<br><br>{signature}"
+    
+    # Create MIME message
+    message = MIMEMultipart("alternative")
+    message["Subject"] = request.subject
+    message["From"] = user_doc["email"]
+    message["To"] = request.to_email
+    
+    # Add HTML content
+    html_part = MIMEText(body_with_signature, "html")
+    message.attach(html_part)
+    
+    # Encode to base64url
+    raw_message = base64.urlsafe_b64encode(message.as_bytes()).decode()
+    
+    # Send via Gmail API
+    async with httpx.AsyncClient() as client:
+        send_response = await client.post(
+            "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
+            headers={
+                "Authorization": f"Bearer {access_token}",
+                "Content-Type": "application/json"
+            },
+            json={"raw": raw_message}
+        )
+    
+    if send_response.status_code != 200:
+        logger.error(f"Gmail send failed: {send_response.text}")
+        raise HTTPException(status_code=500, detail="Failed to send email via Gmail")
+    
+    send_result = send_response.json()
+    
+    # If BCC self, send a copy
+    if request.bcc_self:
+        bcc_message = MIMEMultipart("alternative")
+        bcc_message["Subject"] = f"[BCC] {request.subject}"
+        bcc_message["From"] = user_doc["email"]
+        bcc_message["To"] = user_doc["email"]
+        bcc_html = MIMEText(f"<p><em>BCC copy of email sent to {request.to_email}</em></p><hr>{body_with_signature}", "html")
+        bcc_message.attach(bcc_html)
+        
+        raw_bcc = base64.urlsafe_b64encode(bcc_message.as_bytes()).decode()
+        
+        await client.post(
+            "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
+            headers={
+                "Authorization": f"Bearer {access_token}",
+                "Content-Type": "application/json"
+            },
+            json={"raw": raw_bcc}
+        )
+    
+    # Log email sent
+    await db.sent_emails.insert_one({
+        "email_id": f"email_{uuid.uuid4().hex[:12]}",
+        "user_id": user["user_id"],
+        "lead_id": request.lead_id,
+        "to_email": request.to_email,
+        "subject": request.subject,
+        "gmail_message_id": send_result.get("id"),
+        "sent_at": datetime.now(timezone.utc).isoformat()
+    })
+    
+    return {
+        "success": True,
+        "message_id": send_result.get("id"),
+        "message": "Email sent successfully"
+    }
+
 # ============ HEALTH CHECK ============
 
 @api_router.get("/")
