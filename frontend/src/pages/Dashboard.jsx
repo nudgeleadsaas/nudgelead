@@ -384,6 +384,7 @@ export const Dashboard = () => {
         onClose={() => setIsAIModalOpen(false)}
         lead={selectedLead}
         onReschedule={handleReschedule}
+        gmailConnected={gmailConnected}
       />
 
       {/* Lead Form Modal */}
