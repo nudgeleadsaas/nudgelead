@@ -43,7 +43,10 @@ import {
   MessageSquare,
   Copy,
   Check,
-  Sparkles
+  Sparkles,
+  BarChart3,
+  TrendingUp,
+  Award
 } from "lucide-react";
 import { toast } from "sonner";
 import axios from "axios";
