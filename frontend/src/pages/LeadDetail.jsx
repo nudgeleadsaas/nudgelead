@@ -464,6 +464,7 @@ export const LeadDetail = () => {
         onReschedule={(lead) => {
           setIsAIModalOpen(false);
         }}
+        gmailConnected={gmailConnected}
       />
 
       {/* Edit Lead Modal */}
