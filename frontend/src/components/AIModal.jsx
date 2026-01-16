@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -17,18 +19,22 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Sparkles, Copy, Check, RefreshCw, X, Mail, MessageSquare, Lightbulb, Calendar } from "lucide-react";
+import { Sparkles, Copy, Check, RefreshCw, Mail, MessageSquare, Lightbulb, Calendar, Send } from "lucide-react";
 import { toast } from "sonner";
 import axios from "axios";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
-export const AIModal = ({ isOpen, onClose, lead, onReschedule }) => {
+export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = false }) => {
   const [tone, setTone] = useState("email");
   const [isLoading, setIsLoading] = useState(false);
+  const [isSending, setIsSending] = useState(false);
   const [suggestion, setSuggestion] = useState(null);
   const [editedMessage, setEditedMessage] = useState("");
   const [copied, setCopied] = useState(false);
+  const [showSendForm, setShowSendForm] = useState(false);
+  const [emailSubject, setEmailSubject] = useState("");
+  const [bccSelf, setBccSelf] = useState(true);
 
   const generateSuggestion = async () => {
     if (!lead) return;
@@ -42,6 +48,16 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule }) => {
       
       setSuggestion(response.data);
       setEditedMessage(response.data.message);
+      
+      // Extract subject from email if present
+      const subjectMatch = response.data.message.match(/Subject:\s*(.+?)(?:\n|$)/i);
+      if (subjectMatch) {
+        setEmailSubject(subjectMatch[1].trim());
+        // Remove subject line from message
+        setEditedMessage(response.data.message.replace(/Subject:\s*.+?\n/i, '').trim());
+      } else {
+        setEmailSubject(`Following up - ${lead.first_name}`);
+      }
     } catch (error) {
       toast.error(error.response?.data?.detail || "Failed to generate suggestion");
     } finally {
@@ -60,10 +76,44 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule }) => {
     }
   };
 
+  const handleSendEmail = async () => {
+    if (!lead?.email) {
+      toast.error("Lead doesn't have an email address");
+      return;
+    }
+    
+    setIsSending(true);
+    try {
+      // Convert plain text to HTML
+      const htmlBody = editedMessage
+        .split('\n\n')
+        .map(p => `<p>${p.replace(/\n/g, '<br>')}</p>`)
+        .join('');
+      
+      await axios.post(`${API}/gmail/send`, {
+        lead_id: lead.lead_id,
+        to_email: lead.email,
+        subject: emailSubject,
+        body: htmlBody,
+        bcc_self: bccSelf
+      }, { withCredentials: true });
+      
+      toast.success("Email sent successfully!");
+      setShowSendForm(false);
+      handleClose();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || "Failed to send email");
+    } finally {
+      setIsSending(false);
+    }
+  };
+
   const handleClose = () => {
     setSuggestion(null);
     setEditedMessage("");
+    setEmailSubject("");
     setTone("email");
+    setShowSendForm(false);
     onClose();
   };
 
@@ -71,7 +121,7 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule }) => {
 
   return (
     <Dialog open={isOpen} onOpenChange={handleClose}>
-      <DialogContent className="sm:max-w-[600px] rounded-2xl p-0 overflow-hidden">
+      <DialogContent className="sm:max-w-[650px] rounded-2xl p-0 overflow-hidden max-h-[90vh] overflow-y-auto">
         {/* Header with gradient */}
         <div className="bg-gradient-to-r from-[#0F4C3A] to-[#1a6b51] p-6 text-white">
           <DialogHeader>
@@ -152,6 +202,48 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule }) => {
                   </div>
                 </div>
 
+                {/* Send Form (if Gmail connected and email tone) */}
+                {showSendForm && tone === "email" && gmailConnected && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: "auto" }}
+                    className="p-4 bg-blue-50 rounded-xl border border-blue-100 space-y-3"
+                  >
+                    <div className="flex items-center gap-2 text-blue-700 font-medium">
+                      <Send className="w-4 h-4" />
+                      Send via Gmail
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-sm">To</Label>
+                      <Input 
+                        value={lead.email || ""} 
+                        disabled 
+                        className="bg-white/80"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-sm">Subject</Label>
+                      <Input 
+                        value={emailSubject}
+                        onChange={(e) => setEmailSubject(e.target.value)}
+                        placeholder="Email subject"
+                        className="bg-white"
+                        data-testid="email-subject-input"
+                      />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Checkbox 
+                        id="bcc-self" 
+                        checked={bccSelf}
+                        onCheckedChange={setBccSelf}
+                      />
+                      <Label htmlFor="bcc-self" className="text-sm cursor-pointer">
+                        Send a copy to myself (BCC)
+                      </Label>
+                    </div>
+                  </motion.div>
+                )}
+
                 {/* Editable Message */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
@@ -169,10 +261,12 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule }) => {
                 </div>
 
                 {/* Actions */}
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
+                  {/* Copy Button - Always visible */}
                   <Button
                     onClick={handleCopy}
-                    className="flex-1 h-11 rounded-xl bg-[#0F4C3A] hover:bg-[#0d3f30] text-white font-semibold"
+                    variant="outline"
+                    className="flex-1 h-11 rounded-xl border-stone-200 font-medium"
                     data-testid="copy-message-btn"
                   >
                     {copied ? (
@@ -183,10 +277,52 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule }) => {
                     ) : (
                       <>
                         <Copy className="w-4 h-4 mr-2" />
-                        Copy Message
+                        Copy
                       </>
                     )}
                   </Button>
+                  
+                  {/* Send via Gmail - Only if connected and email tone */}
+                  {tone === "email" && gmailConnected && lead.email && (
+                    <>
+                      {!showSendForm ? (
+                        <Button
+                          onClick={() => setShowSendForm(true)}
+                          className="flex-1 h-11 rounded-xl bg-[#0F4C3A] hover:bg-[#0d3f30] text-white font-semibold"
+                          data-testid="show-send-form-btn"
+                        >
+                          <Send className="w-4 h-4 mr-2" />
+                          Send via Gmail
+                        </Button>
+                      ) : (
+                        <Button
+                          onClick={handleSendEmail}
+                          disabled={isSending || !emailSubject}
+                          className="flex-1 h-11 rounded-xl bg-[#0F4C3A] hover:bg-[#0d3f30] text-white font-semibold"
+                          data-testid="send-email-btn"
+                        >
+                          {isSending ? (
+                            <>
+                              <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                              Sending...
+                            </>
+                          ) : (
+                            <>
+                              <Send className="w-4 h-4 mr-2" />
+                              Send Now
+                            </>
+                          )}
+                        </Button>
+                      )}
+                    </>
+                  )}
+                  
+                  {/* Show hint if Gmail not connected */}
+                  {tone === "email" && !gmailConnected && lead.email && (
+                    <p className="text-xs text-[#A8A29E] flex-1 text-center">
+                      Connect Gmail in Settings to send directly
+                    </p>
+                  )}
                   
                   <Button
                     variant="outline"
