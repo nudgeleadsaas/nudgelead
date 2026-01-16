@@ -349,6 +349,7 @@ export const AllLeads = () => {
         onClose={() => setIsAIModalOpen(false)}
         lead={selectedLead}
         onReschedule={() => {}}
+        gmailConnected={gmailConnected}
       />
 
       {/* Lead Form Modal */}
