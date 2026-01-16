@@ -19,13 +19,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Sparkles, Copy, Check, RefreshCw, Mail, MessageSquare, Lightbulb, Calendar, Send } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Sparkles, Copy, Check, RefreshCw, Mail, MessageSquare, Lightbulb, Calendar, Send, FileText } from "lucide-react";
 import { toast } from "sonner";
 import axios from "axios";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = false }) => {
+  const [activeTab, setActiveTab] = useState("ai");
   const [tone, setTone] = useState("email");
   const [isLoading, setIsLoading] = useState(false);
   const [isSending, setIsSending] = useState(false);
@@ -35,11 +37,56 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
   const [showSendForm, setShowSendForm] = useState(false);
   const [emailSubject, setEmailSubject] = useState("");
   const [bccSelf, setBccSelf] = useState(true);
+  const [templates, setTemplates] = useState([]);
+  const [selectedTemplate, setSelectedTemplate] = useState(null);
+
+  // Fetch templates when modal opens
+  useEffect(() => {
+    if (isOpen) {
+      fetchTemplates();
+    }
+  }, [isOpen, tone]);
+
+  const fetchTemplates = async () => {
+    try {
+      const response = await axios.get(`${API}/templates?tone=${tone}`, { withCredentials: true });
+      setTemplates(response.data);
+    } catch (error) {
+      console.error("Failed to fetch templates");
+    }
+  };
+
+  const applyTemplate = async (template) => {
+    if (!lead) return;
+    
+    setIsLoading(true);
+    try {
+      const response = await axios.post(
+        `${API}/templates/${template.template_id}/apply?lead_id=${lead.lead_id}`,
+        {},
+        { withCredentials: true }
+      );
+      
+      setSelectedTemplate(template);
+      setSuggestion({
+        reason: `Using "${template.name}" template`,
+        message: response.data.body,
+        tone: response.data.tone
+      });
+      setEditedMessage(response.data.body);
+      setEmailSubject(response.data.subject || `Following up - ${lead.first_name}`);
+    } catch (error) {
+      toast.error("Failed to apply template");
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const generateSuggestion = async () => {
     if (!lead) return;
     
     setIsLoading(true);
+    setSelectedTemplate(null);
     try {
       const response = await axios.post(`${API}/ai/suggest`, {
         lead_id: lead.lead_id,
