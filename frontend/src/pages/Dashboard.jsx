@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Sidebar } from "@/components/Sidebar";
 import { LeadCard } from "@/components/LeadCard";
@@ -19,6 +19,7 @@ const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 export const Dashboard = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
   const [user, setUser] = useState(location.state?.user || null);
   const [dashboardData, setDashboardData] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -29,20 +30,37 @@ export const Dashboard = () => {
   const [rescheduleDate, setRescheduleDate] = useState(null);
   const [showReschedule, setShowReschedule] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [gmailConnected, setGmailConnected] = useState(false);
 
-  // Fetch user if not in state
+  // Check for Gmail connection status from URL params
   useEffect(() => {
-    const fetchUser = async () => {
-      if (!user) {
-        try {
+    const gmailStatus = searchParams.get("gmail");
+    if (gmailStatus === "connected") {
+      toast.success("Gmail connected successfully!");
+      setGmailConnected(true);
+      navigate("/dashboard", { replace: true });
+    } else if (gmailStatus === "error") {
+      toast.error("Failed to connect Gmail. Please try again.");
+      navigate("/dashboard", { replace: true });
+    }
+  }, [searchParams, navigate]);
+
+  // Fetch user and profile if not in state
+  useEffect(() => {
+    const fetchUserAndProfile = async () => {
+      try {
+        if (!user) {
           const response = await axios.get(`${API}/auth/me`, { withCredentials: true });
           setUser(response.data);
-        } catch (error) {
-          navigate("/", { replace: true });
         }
+        // Always fetch profile to get gmail_connected status
+        const profileResponse = await axios.get(`${API}/profile`, { withCredentials: true });
+        setGmailConnected(profileResponse.data.gmail_connected || false);
+      } catch (error) {
+        navigate("/", { replace: true });
       }
     };
-    fetchUser();
+    fetchUserAndProfile();
   }, [user, navigate]);
 
   // Fetch dashboard data
