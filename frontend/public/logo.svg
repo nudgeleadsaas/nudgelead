@@ -1,50 +1,60 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
   <rect width="100" height="100" rx="20" fill="#0F4C3A"/>
-  <g transform="translate(8, 8)">
-    <!-- Duolingo-style cute hummingbird -->
+  <g transform="translate(6, 6)">
+    <!-- Duolingo-style cute hummingbird - refined -->
     
-    <!-- Body - round and cute -->
-    <ellipse cx="44" cy="52" rx="22" ry="26" fill="#58CC02"/>
-    
-    <!-- Belly - lighter -->
-    <ellipse cx="44" cy="58" rx="14" ry="16" fill="#89E219"/>
-    
-    <!-- Wing -->
-    <ellipse cx="22" cy="48" rx="16" ry="10" fill="#58CC02" transform="rotate(-30, 22, 48)"/>
-    <ellipse cx="22" cy="48" rx="12" ry="7" fill="#89E219" transform="rotate(-30, 22, 48)"/>
-    
-    <!-- Head - big and round -->
-    <circle cx="48" cy="28" r="18" fill="#58CC02"/>
-    
-    <!-- Face - lighter area -->
-    <ellipse cx="50" cy="30" rx="12" ry="10" fill="#89E219"/>
-    
-    <!-- Big cute eyes - white -->
-    <ellipse cx="42" cy="26" rx="7" ry="8" fill="white"/>
-    <ellipse cx="56" cy="26" rx="7" ry="8" fill="white"/>
-    
-    <!-- Pupils - looking friendly -->
-    <circle cx="44" cy="27" r="4" fill="#1C1917"/>
-    <circle cx="58" cy="27" r="4" fill="#1C1917"/>
-    
-    <!-- Eye shine -->
-    <circle cx="45" cy="25" r="1.5" fill="white"/>
-    <circle cx="59" cy="25" r="1.5" fill="white"/>
-    
-    <!-- Cute long beak -->
-    <path d="M62 30 Q72 28, 78 30 Q72 34, 62 32 Z" fill="#FF9600"/>
-    
-    <!-- Eyebrows - friendly -->
-    <path d="M36 18 Q42 16, 46 18" stroke="#1C1917" stroke-width="2" fill="none" stroke-linecap="round"/>
-    <path d="M52 18 Q56 16, 62 18" stroke="#1C1917" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <!-- Shadow under body -->
+    <ellipse cx="46" cy="82" rx="18" ry="4" fill="#0a3a2c" opacity="0.3"/>
     
     <!-- Tail feathers - cute rounded -->
-    <ellipse cx="36" cy="76" rx="6" ry="10" fill="#58CC02"/>
-    <ellipse cx="46" cy="78" rx="6" ry="10" fill="#58CC02"/>
-    <ellipse cx="56" cy="76" rx="6" ry="10" fill="#58CC02"/>
+    <ellipse cx="32" cy="72" rx="7" ry="12" fill="#2AAA5E"/>
+    <ellipse cx="44" cy="75" rx="7" ry="12" fill="#58CC02"/>
+    <ellipse cx="56" cy="72" rx="7" ry="12" fill="#2AAA5E"/>
     
-    <!-- Small blush marks -->
-    <ellipse cx="36" cy="34" rx="4" ry="2" fill="#FF6B6B" opacity="0.4"/>
-    <ellipse cx="62" cy="34" rx="4" ry="2" fill="#FF6B6B" opacity="0.4"/>
+    <!-- Body - round and cute -->
+    <ellipse cx="44" cy="50" rx="24" ry="26" fill="#58CC02"/>
+    
+    <!-- Belly - lighter gradient effect -->
+    <ellipse cx="44" cy="56" rx="16" ry="18" fill="#89E219"/>
+    
+    <!-- Wing - cute and rounded -->
+    <ellipse cx="18" cy="46" rx="14" ry="10" fill="#2AAA5E" transform="rotate(-20, 18, 46)"/>
+    <ellipse cx="19" cy="46" rx="10" ry="7" fill="#58CC02" transform="rotate(-20, 19, 46)"/>
+    
+    <!-- Head - big round and friendly -->
+    <circle cx="48" cy="26" r="20" fill="#58CC02"/>
+    
+    <!-- Face highlight -->
+    <ellipse cx="50" cy="28" rx="14" ry="12" fill="#89E219"/>
+    
+    <!-- Big cute eyes - white base -->
+    <ellipse cx="40" cy="24" rx="9" ry="10" fill="white"/>
+    <ellipse cx="56" cy="24" rx="9" ry="10" fill="white"/>
+    
+    <!-- Pupils - big and cute -->
+    <circle cx="42" cy="26" r="5" fill="#1C1917"/>
+    <circle cx="58" cy="26" r="5" fill="#1C1917"/>
+    
+    <!-- Eye shine - makes it alive -->
+    <circle cx="44" cy="24" r="2" fill="white"/>
+    <circle cx="60" cy="24" r="2" fill="white"/>
+    <circle cx="41" cy="28" r="1" fill="white" opacity="0.5"/>
+    <circle cx="57" cy="28" r="1" fill="white" opacity="0.5"/>
+    
+    <!-- Cute orange beak -->
+    <path d="M64 28 Q76 24, 82 28 Q76 32, 64 30 Z" fill="#FF9600"/>
+    <path d="M64 28 Q70 27, 74 28" stroke="#E88600" stroke-width="1" fill="none"/>
+    
+    <!-- Friendly eyebrows -->
+    <path d="M32 14 Q40 10, 46 14" stroke="#2d7a3e" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <path d="M52 14 Q58 10, 66 14" stroke="#2d7a3e" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    
+    <!-- Cute blush -->
+    <ellipse cx="32" cy="32" rx="5" ry="3" fill="#FF6B6B" opacity="0.35"/>
+    <ellipse cx="66" cy="32" rx="5" ry="3" fill="#FF6B6B" opacity="0.35"/>
+    
+    <!-- Little tuft on head -->
+    <ellipse cx="48" cy="8" rx="4" ry="6" fill="#58CC02"/>
+    <ellipse cx="48" cy="6" rx="3" ry="4" fill="#89E219"/>
   </g>
 </svg>
