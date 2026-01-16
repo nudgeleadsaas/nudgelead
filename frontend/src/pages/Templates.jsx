@@ -67,6 +67,7 @@ export const Templates = () => {
   const location = useLocation();
   const [user, setUser] = useState(location.state?.user || null);
   const [templates, setTemplates] = useState([]);
+  const [analytics, setAnalytics] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [filterTone, setFilterTone] = useState("all");
   const [filterCategory, setFilterCategory] = useState("all");
