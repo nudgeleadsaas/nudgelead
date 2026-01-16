@@ -1,21 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <rect width="100" height="100" rx="14" fill="#0F4C3A"/>
-  <g fill="white" transform="translate(12, 10)">
-    <!-- Main body -->
-    <ellipse cx="50" cy="50" rx="14" ry="22" transform="rotate(-20, 50, 50)"/>
-    <!-- Head -->
-    <circle cx="52" cy="26" r="10"/>
+  <rect width="100" height="100" rx="16" fill="#0F4C3A"/>
+  <g fill="white" transform="translate(14, 14)">
+    <!-- Modern minimalist hummingbird -->
+    <!-- Body - sleek curved shape -->
+    <path d="M52 58 Q58 50, 56 38 Q54 28, 48 24 Q42 20, 38 26 Q34 32, 36 42 Q38 52, 46 60 Q50 62, 52 58Z" fill="white"/>
+    
+    <!-- Wing - geometric swoosh -->
+    <path d="M36 36 C28 30, 16 24, 8 22 C6 24, 8 28, 12 32 C18 38, 26 42, 34 44 C24 46, 14 50, 8 56 C10 60, 16 58, 24 54 C32 50, 38 44, 36 36Z" fill="white" opacity="0.95"/>
+    
+    <!-- Long elegant beak -->
+    <path d="M48 24 L72 16 Q74 18, 72 20 L48 26Z" fill="white"/>
+    
+    <!-- Tail - modern angular -->
+    <path d="M46 60 L32 72 L36 62 L28 78 L38 64 L34 82 L42 64 Q44 62, 46 60Z" fill="white" opacity="0.9"/>
+    
     <!-- Eye -->
-    <circle cx="55" cy="24" r="2.5" fill="#0F4C3A"/>
-    <!-- Long beak -->
-    <path d="M60 26 Q72 22, 78 24 Q72 28, 60 28 Z"/>
-    <!-- Upper wing -->
-    <path d="M38 38 Q22 28, 10 22 Q8 26, 14 32 Q20 38, 30 42 Q18 44, 8 48 Q10 54, 22 52 Q32 50, 42 46 Q38 42, 38 38Z" opacity="0.9"/>
-    <!-- Lower wing feather -->
-    <path d="M35 48 Q20 58, 12 68 Q16 70, 26 62 Q32 56, 38 52Z" opacity="0.85"/>
-    <!-- Tail feathers -->
-    <path d="M45 65 Q38 72, 32 82 Q38 80, 44 70 Q42 76, 38 86 Q44 84, 48 74 Q48 80, 46 88 Q52 84, 52 72 Q50 68, 45 65Z"/>
-    <!-- Chest highlight -->
-    <ellipse cx="48" cy="48" rx="6" ry="10" opacity="0.3" transform="rotate(-15, 48, 48)"/>
+    <circle cx="46" cy="26" r="2" fill="#0F4C3A"/>
   </g>
 </svg>
