@@ -6,6 +6,7 @@ import { Landing } from "@/pages/Landing";
 import { Dashboard } from "@/pages/Dashboard";
 import { AllLeads } from "@/pages/AllLeads";
 import { LeadDetail } from "@/pages/LeadDetail";
+import { Settings } from "@/pages/Settings";
 import { AuthCallback } from "@/components/AuthCallback";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 
@@ -35,6 +36,11 @@ function AppRouter() {
       <Route path="/leads/:leadId" element={
         <ProtectedRoute>
           <LeadDetail />
+        </ProtectedRoute>
+      } />
+      <Route path="/settings" element={
+        <ProtectedRoute>
+          <Settings />
         </ProtectedRoute>
       } />
       <Route path="*" element={<Navigate to="/" replace />} />
