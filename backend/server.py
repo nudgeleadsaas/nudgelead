@@ -114,6 +114,29 @@ class SendEmailRequest(BaseModel):
     body: str  # HTML body
     bcc_self: bool = True
 
+class TemplateBase(BaseModel):
+    name: str
+    category: str  # intro, check-in, market-update, price-reduction, just-listed, custom
+    subject: str
+    body: str
+    tone: str = "email"  # email or sms
+
+class TemplateCreate(TemplateBase):
+    pass
+
+class TemplateUpdate(BaseModel):
+    name: Optional[str] = None
+    category: Optional[str] = None
+    subject: Optional[str] = None
+    body: Optional[str] = None
+    tone: Optional[str] = None
+
+class TemplateResponse(TemplateBase):
+    template_id: str
+    user_id: str
+    is_default: bool = False
+    created_at: str
+
 # ============ AUTH HELPERS ============
 
 def hash_password(password: str) -> str:
