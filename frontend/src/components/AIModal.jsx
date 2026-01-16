@@ -229,27 +229,88 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
             </Select>
           </div>
 
-          {/* Generate Button */}
-          {!suggestion && (
-            <Button
-              onClick={generateSuggestion}
-              disabled={isLoading}
-              className="w-full h-12 rounded-xl bg-[#0F4C3A] hover:bg-[#0d3f30] text-white font-semibold btn-press"
-              data-testid="generate-suggestion-btn"
-            >
-              {isLoading ? (
-                <>
-                  <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
-                  Generating...
-                </>
-              ) : (
-                <>
-                  <Sparkles className="w-4 h-4 mr-2" />
-                  Generate Follow-Up
-                </>
+              {/* Generate Button */}
+              {!suggestion && (
+                <Button
+                  onClick={generateSuggestion}
+                  disabled={isLoading}
+                  className="w-full h-12 rounded-xl bg-[#0F4C3A] hover:bg-[#0d3f30] text-white font-semibold btn-press"
+                  data-testid="generate-suggestion-btn"
+                >
+                  {isLoading ? (
+                    <>
+                      <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                      Generating...
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-4 h-4 mr-2" />
+                      Generate with AI
+                    </>
+                  )}
+                </Button>
               )}
-            </Button>
-          )}
+            </TabsContent>
+
+            <TabsContent value="templates" className="space-y-4">
+              {/* Tone filter for templates */}
+              <div className="space-y-2">
+                <Label className="text-[#57534E]">Message Type</Label>
+                <Select value={tone} onValueChange={setTone}>
+                  <SelectTrigger className="w-full h-12 rounded-xl bg-stone-50 border-stone-200">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl">
+                    <SelectItem value="email">
+                      <div className="flex items-center gap-2">
+                        <Mail className="w-4 h-4" />
+                        Email Templates
+                      </div>
+                    </SelectItem>
+                    <SelectItem value="sms">
+                      <div className="flex items-center gap-2">
+                        <MessageSquare className="w-4 h-4" />
+                        SMS Templates
+                      </div>
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Template list */}
+              <div className="max-h-[300px] overflow-y-auto space-y-2">
+                {templates.length > 0 ? (
+                  templates.map((template) => (
+                    <motion.button
+                      key={template.template_id}
+                      whileHover={{ scale: 1.01 }}
+                      whileTap={{ scale: 0.99 }}
+                      onClick={() => applyTemplate(template)}
+                      className={`w-full text-left p-4 rounded-xl border transition-all ${
+                        selectedTemplate?.template_id === template.template_id
+                          ? 'border-[#0F4C3A] bg-[#E8F3F1]'
+                          : 'border-stone-200 bg-white hover:border-stone-300'
+                      }`}
+                      disabled={isLoading}
+                    >
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="font-medium text-[#1C1917]">{template.name}</span>
+                        {template.is_default && (
+                          <span className="text-xs bg-stone-100 text-stone-600 px-2 py-0.5 rounded">Default</span>
+                        )}
+                      </div>
+                      <p className="text-sm text-[#A8A29E] line-clamp-2">{template.body}</p>
+                    </motion.button>
+                  ))
+                ) : (
+                  <div className="text-center py-8 text-[#A8A29E]">
+                    <FileText className="w-8 h-8 mx-auto mb-2 opacity-50" />
+                    <p>No {tone} templates yet</p>
+                  </div>
+                )}
+              </div>
+            </TabsContent>
+          </Tabs>
 
           {/* AI Suggestion Result */}
           <AnimatePresence>
