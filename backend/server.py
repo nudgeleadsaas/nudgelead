@@ -472,6 +472,7 @@ async def suggest_followup(request: AIFollowUpRequest, user: dict = Depends(get_
     status = lead.get("status", "Unknown")
     notes = lead.get("notes", "No notes")
     tone = "email" if request.tone == "email" else "text message (SMS)"
+    agent_name = user.get("name", "Agent")
     
     # Import and use OpenAI via emergentintegrations
     from emergentintegrations.llm.chat import LlmChat, UserMessage
@@ -480,7 +481,9 @@ async def suggest_followup(request: AIFollowUpRequest, user: dict = Depends(get_
     if not api_key:
         raise HTTPException(status_code=500, detail="AI service not configured")
     
-    system_message = """You are an AI assistant for real estate agents. Your job is to help them write follow-up messages to their leads.
+    system_message = f"""You are an AI assistant for real estate agents. Your job is to help them write follow-up messages to their leads.
+
+The agent's name is: {agent_name}
 
 Guidelines:
 - Use a friendly, professional real estate tone
@@ -488,22 +491,26 @@ Guidelines:
 - Keep messages concise but warm
 - Reference specific context when available
 - Types of follow-ups: Light check-in, Timing-based follow-up, Value-add message
+- Sign the message with the agent's actual name ({agent_name}), NOT "[Your Name]"
+- Do NOT include placeholders like [Your Phone] or [Your Brokerage] - just end with the agent's name
 
 You will respond in JSON format with two fields:
 - "reason": A brief explanation of WHY this is a good time to follow up (1-2 sentences)
-- "message": The actual follow-up message to send
+- "message": The actual follow-up message to send (signed with {agent_name})
 
 Do NOT include any markdown formatting or code blocks in your response. Just return valid JSON."""
 
     prompt = f"""Generate a follow-up {tone} for this real estate lead:
 
+Agent Name: {agent_name}
 Lead Name: {lead_name}
 Status: {status}
 Days Since Last Contact: {days_since if days_since else 'Never contacted'}
 Notes: {notes}
 
-Create a personalized, human-sounding follow-up message. Return ONLY valid JSON in this format:
-{{"reason": "Brief explanation of why to follow up now", "message": "The actual follow-up message"}}"""
+Create a personalized, human-sounding follow-up message. Sign it with "{agent_name}" (not placeholders).
+Return ONLY valid JSON in this format:
+{{"reason": "Brief explanation of why to follow up now", "message": "The actual follow-up message signed with {agent_name}"}}"""
 
     chat = LlmChat(
         api_key=api_key,
