@@ -9,7 +9,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Bell, LayoutDashboard, Users, LogOut, ChevronDown, Plus } from "lucide-react";
+import { Bell, LayoutDashboard, Users, LogOut, ChevronDown, Plus, Settings } from "lucide-react";
 import axios from "axios";
 import { toast } from "sonner";
 
@@ -42,6 +42,12 @@ export const Sidebar = ({ user, onAddLead }) => {
       label: "All Leads", 
       icon: Users,
       description: "Manage your contacts"
+    },
+    { 
+      path: "/settings", 
+      label: "Settings", 
+      icon: Settings,
+      description: "Profile & email setup"
     },
   ];
 
