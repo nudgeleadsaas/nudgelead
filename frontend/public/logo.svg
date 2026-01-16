@@ -1,28 +1,27 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <rect width="100" height="100" rx="18" fill="#0F4C3A"/>
-  <g transform="translate(12, 15)">
-    <!-- Ultra modern geometric hummingbird -->
+  <rect width="100" height="100" rx="20" fill="#0F4C3A"/>
+  <g transform="translate(10, 12)">
+    <!-- Ultra minimal modern hummingbird - single flowing shape -->
     
-    <!-- Wing - single elegant curve -->
-    <path d="M32 32 Q14 20, 6 18 Q4 22, 10 28 Q18 36, 30 40 Q16 42, 6 50 Q8 56, 20 52 Q34 46, 38 38 Q36 34, 32 32Z" 
-          fill="white" opacity="0.85"/>
+    <!-- Elegant wing sweep -->
+    <path d="M28 34 C16 26, 8 22, 4 24 C6 30, 14 34, 24 38 C12 42, 4 50, 6 56 C12 54, 24 48, 32 42" 
+          fill="none" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
     
-    <!-- Body - sleek teardrop -->
-    <path d="M42 52 Q52 48, 54 36 Q54 26, 46 22 Q40 20, 36 28 Q34 36, 38 48 Q40 54, 42 52Z" 
-          fill="white"/>
+    <!-- Streamlined body -->
+    <ellipse cx="44" cy="38" rx="10" ry="16" fill="white" transform="rotate(-15, 44, 38)"/>
     
-    <!-- Head - clean circle -->
-    <circle cx="46" cy="22" r="7" fill="white"/>
+    <!-- Clean head -->
+    <circle cx="48" cy="22" r="9" fill="white"/>
     
-    <!-- Beak - sharp modern line -->
-    <path d="M52 20 L74 12 L74 16 L52 24Z" fill="white"/>
+    <!-- Sharp beak -->
+    <path d="M56 20 L78 14 L78 18 L56 24 Z" fill="white"/>
     
-    <!-- Tail - three clean lines -->
-    <line x1="40" y1="52" x2="26" y2="70" stroke="white" stroke-width="3" stroke-linecap="round"/>
-    <line x1="42" y1="54" x2="32" y2="74" stroke="white" stroke-width="3" stroke-linecap="round"/>
-    <line x1="44" y1="54" x2="38" y2="72" stroke="white" stroke-width="3" stroke-linecap="round"/>
+    <!-- Modern tail feathers - simple lines -->
+    <path d="M36 52 L22 72" stroke="white" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M40 54 L30 76" stroke="white" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M44 54 L38 74" stroke="white" stroke-width="3.5" stroke-linecap="round"/>
     
     <!-- Eye -->
-    <circle cx="48" cy="20" r="2" fill="#0F4C3A"/>
+    <circle cx="51" cy="20" r="2.5" fill="#0F4C3A"/>
   </g>
 </svg>
