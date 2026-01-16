@@ -1,17 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <rect width="100" height="100" rx="16" fill="#0F4C3A"/>
-  <g fill="white" transform="translate(15, 12) scale(0.7)">
-    <!-- Hummingbird body -->
-    <path d="M65 75 Q55 70, 50 55 Q48 45, 52 38 Q56 32, 62 35 Q68 38, 70 48 Q72 58, 65 75Z"/>
-    <!-- Wing -->
-    <path d="M48 42 Q35 35, 22 28 Q15 24, 12 30 Q10 36, 18 42 Q26 48, 38 50 Q30 55, 20 58 Q12 60, 15 66 Q18 72, 28 68 Q38 64, 48 55 Q44 48, 48 42Z"/>
+  <rect width="100" height="100" rx="14" fill="#0F4C3A"/>
+  <g fill="white" transform="translate(12, 10)">
+    <!-- Main body -->
+    <ellipse cx="50" cy="50" rx="14" ry="22" transform="rotate(-20, 50, 50)"/>
     <!-- Head -->
-    <circle cx="62" cy="32" r="8"/>
+    <circle cx="52" cy="26" r="10"/>
     <!-- Eye -->
-    <circle cx="64" cy="30" r="2" fill="#0F4C3A"/>
-    <!-- Beak -->
-    <path d="M68 32 L85 28 Q88 30, 85 32 L68 34Z"/>
+    <circle cx="55" cy="24" r="2.5" fill="#0F4C3A"/>
+    <!-- Long beak -->
+    <path d="M60 26 Q72 22, 78 24 Q72 28, 60 28 Z"/>
+    <!-- Upper wing -->
+    <path d="M38 38 Q22 28, 10 22 Q8 26, 14 32 Q20 38, 30 42 Q18 44, 8 48 Q10 54, 22 52 Q32 50, 42 46 Q38 42, 38 38Z" opacity="0.9"/>
+    <!-- Lower wing feather -->
+    <path d="M35 48 Q20 58, 12 68 Q16 70, 26 62 Q32 56, 38 52Z" opacity="0.85"/>
     <!-- Tail feathers -->
-    <path d="M50 58 Q42 65, 35 80 Q38 82, 45 70 Q48 75, 42 88 Q46 88, 52 72 Q54 78, 50 90 Q55 88, 58 72 Q56 65, 50 58Z"/>
+    <path d="M45 65 Q38 72, 32 82 Q38 80, 44 70 Q42 76, 38 86 Q44 84, 48 74 Q48 80, 46 88 Q52 84, 52 72 Q50 68, 45 65Z"/>
+    <!-- Chest highlight -->
+    <ellipse cx="48" cy="48" rx="6" ry="10" opacity="0.3" transform="rotate(-15, 48, 48)"/>
   </g>
 </svg>
