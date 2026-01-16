@@ -161,6 +161,8 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
     setEmailSubject("");
     setTone("email");
     setShowSendForm(false);
+    setSelectedTemplate(null);
+    setActiveTab("ai");
     onClose();
   };
 
@@ -174,20 +176,40 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
           <DialogHeader>
             <DialogTitle className="text-xl font-bold flex items-center gap-2" style={{ fontFamily: 'Manrope, sans-serif' }}>
               <Sparkles className="w-5 h-5" />
-              AI Follow-Up Assistant
+              Follow-Up Assistant
             </DialogTitle>
             <DialogDescription className="text-white/80">
-              Generate a personalized follow-up for {lead.first_name} {lead.last_name}
+              Create a follow-up for {lead.first_name} {lead.last_name}
             </DialogDescription>
           </DialogHeader>
         </div>
 
         <div className="p-6 space-y-6">
-          {/* Tone Selection */}
-          <div className="space-y-2">
-            <Label className="text-[#57534E]">Message Type</Label>
-            <Select value={tone} onValueChange={setTone}>
-              <SelectTrigger className="w-full h-12 rounded-xl bg-stone-50 border-stone-200" data-testid="tone-select">
+          {/* Tabs for AI vs Templates */}
+          <Tabs value={activeTab} onValueChange={setActiveTab}>
+            <TabsList className="grid w-full grid-cols-2 mb-4 bg-stone-100 rounded-xl p-1">
+              <TabsTrigger 
+                value="ai" 
+                className="rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm"
+              >
+                <Sparkles className="w-4 h-4 mr-2" />
+                AI Generate
+              </TabsTrigger>
+              <TabsTrigger 
+                value="templates" 
+                className="rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm"
+              >
+                <FileText className="w-4 h-4 mr-2" />
+                Templates
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="ai" className="space-y-4">
+              {/* Tone Selection */}
+              <div className="space-y-2">
+                <Label className="text-[#57534E]">Message Type</Label>
+                <Select value={tone} onValueChange={setTone}>
+                  <SelectTrigger className="w-full h-12 rounded-xl bg-stone-50 border-stone-200" data-testid="tone-select">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="rounded-xl">
