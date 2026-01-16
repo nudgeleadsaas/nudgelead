@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <rect width="100" height="100" rx="16" fill="#0F4C3A"/>
+  <g fill="white" transform="translate(15, 12) scale(0.7)">
+    <!-- Hummingbird body -->
+    <path d="M65 75 Q55 70, 50 55 Q48 45, 52 38 Q56 32, 62 35 Q68 38, 70 48 Q72 58, 65 75Z"/>
+    <!-- Wing -->
+    <path d="M48 42 Q35 35, 22 28 Q15 24, 12 30 Q10 36, 18 42 Q26 48, 38 50 Q30 55, 20 58 Q12 60, 15 66 Q18 72, 28 68 Q38 64, 48 55 Q44 48, 48 42Z"/>
+    <!-- Head -->
+    <circle cx="62" cy="32" r="8"/>
+    <!-- Eye -->
+    <circle cx="64" cy="30" r="2" fill="#0F4C3A"/>
+    <!-- Beak -->
+    <path d="M68 32 L85 28 Q88 30, 85 32 L68 34Z"/>
+    <!-- Tail feathers -->
+    <path d="M50 58 Q42 65, 35 80 Q38 82, 45 70 Q48 75, 42 88 Q46 88, 52 72 Q54 78, 50 90 Q55 88, 58 72 Q56 65, 50 58Z"/>
+  </g>
+</svg>
