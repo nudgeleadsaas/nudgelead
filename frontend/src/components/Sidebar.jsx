@@ -9,7 +9,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Bell, LayoutDashboard, Users, LogOut, ChevronDown, Plus, Settings } from "lucide-react";
+import { Bell, LayoutDashboard, Users, LogOut, ChevronDown, Plus, Settings, FileText } from "lucide-react";
 import axios from "axios";
 import { toast } from "sonner";
 
