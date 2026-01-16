@@ -103,9 +103,9 @@ export const Landing = () => {
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-2">
             <img 
-              src="https://customer-assets.emergentagent.com/job_nudgelead/artifacts/37b9q8cf_Photoroom_20260115_224810%20%281%29.PNG" 
+              src="/logo.svg" 
               alt="NudgeLead" 
-              className="w-10 h-10 rounded-xl object-contain"
+              className="w-10 h-10"
             />
             <span className="font-bold text-xl tracking-tight text-[#1C1917]" style={{ fontFamily: 'Manrope, sans-serif' }}>
               NudgeLead
