@@ -50,20 +50,23 @@ export const LeadDetail = () => {
   const [suggestions, setSuggestions] = useState([]);
   const [showHistory, setShowHistory] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [gmailConnected, setGmailConnected] = useState(false);
 
   // Fetch user if not in state
   useEffect(() => {
-    const fetchUser = async () => {
-      if (!user) {
-        try {
+    const fetchUserAndProfile = async () => {
+      try {
+        if (!user) {
           const response = await axios.get(`${API}/auth/me`, { withCredentials: true });
           setUser(response.data);
-        } catch (error) {
-          navigate("/", { replace: true });
         }
+        const profileResponse = await axios.get(`${API}/profile`, { withCredentials: true });
+        setGmailConnected(profileResponse.data.gmail_connected || false);
+      } catch (error) {
+        navigate("/", { replace: true });
       }
     };
-    fetchUser();
+    fetchUserAndProfile();
   }, [user, navigate]);
 
   // Fetch lead details
