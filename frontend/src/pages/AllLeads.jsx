@@ -52,11 +52,10 @@ export const AllLeads = () => {
         const profileResponse = await axios.get(`${API}/profile`, { withCredentials: true });
         setGmailConnected(profileResponse.data.gmail_connected || false);
       } catch (error) {
-          navigate("/", { replace: true });
-        }
+        navigate("/", { replace: true });
       }
     };
-    fetchUser();
+    fetchUserAndProfile();
   }, [user, navigate]);
 
   // Fetch all leads
