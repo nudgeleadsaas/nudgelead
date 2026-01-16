@@ -465,11 +465,6 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
                     <RefreshCw className={`w-4 h-4 mr-2 ${isLoading ? 'animate-spin' : ''}`} />
                     {isLoading ? 'Generating...' : 'Regenerate'}
                   </Button>
-                    className="h-11 px-4 rounded-xl border-stone-200"
-                    data-testid="regenerate-btn"
-                  >
-                    <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
-                  </Button>
                   
                   <Button
                     variant="outline"
