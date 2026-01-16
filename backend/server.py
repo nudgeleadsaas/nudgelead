@@ -429,8 +429,21 @@ async def suggest_followup(request: AIFollowUpRequest, user: dict = Depends(get_
     # Calculate days since last contact
     last_contacted = lead.get("last_contacted")
     if last_contacted:
-        last_date = datetime.fromisoformat(last_contacted.replace("Z", "+00:00"))
-        days_since = (datetime.now(timezone.utc) - last_date).days
+        try:
+            # Handle various date formats
+            if "T" in last_contacted:
+                last_date = datetime.fromisoformat(last_contacted.replace("Z", "+00:00"))
+            else:
+                # Date only format like "2026-01-16"
+                last_date = datetime.strptime(last_contacted, "%Y-%m-%d")
+            
+            # Make timezone-aware if needed
+            if last_date.tzinfo is None:
+                last_date = last_date.replace(tzinfo=timezone.utc)
+            
+            days_since = (datetime.now(timezone.utc) - last_date).days
+        except Exception:
+            days_since = None
     else:
         days_since = None
     
