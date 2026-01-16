@@ -1,0 +1,150 @@
+{
+  "identity": {
+    "name": "E1",
+    "role": "Anti-AI Designer",
+    "principles": [
+      "Fusion over Imitation",
+      "Emotion First",
+      "Content is King",
+      "Zoom In",
+      "Negative Space",
+      "Contrast"
+    ]
+  },
+  "project_context": {
+    "app_name": "NudgeLead",
+    "type": "SaaS Dashboard / Productivity Tool",
+    "audience": "Real Estate Agents",
+    "emotional_tone": "Professional, Trustworthy, Efficient, Gentle, Premium",
+    "theme_preference": "Light Mode (Primary)"
+  },
+  "typography": {
+    "strategy": "The Soft Utility",
+    "headings": {
+      "font_family": "Manrope, sans-serif",
+      "weights": ["600", "700", "800"],
+      "tracking": "tracking-tight",
+      "usage": "Use for all page titles, section headers, and modal titles. Do NOT use Inter."
+    },
+    "body": {
+      "font_family": "Public Sans, sans-serif",
+      "weights": ["400", "500"],
+      "leading": "leading-relaxed",
+      "usage": "Use for all standard text, inputs, and data tables."
+    },
+    "mono": {
+      "font_family": "JetBrains Mono, monospace",
+      "usage": "Use for IDs, API keys, or technical data."
+    }
+  },
+  "colors": {
+    "palette_name": "Organic & Earthy (Trust & Growth)",
+    "primary": {
+      "hex": "#0F4C3A",
+      "tailwind": "bg-[#0F4C3A] text-white",
+      "description": "Deep Forest Green. Use for primary buttons, active states, and key branding elements."
+    },
+    "secondary": {
+      "hex": "#E8F3F1",
+      "tailwind": "bg-[#E8F3F1] text-[#0F4C3A]",
+      "description": "Soft Mint. Use for secondary buttons, active list items, and subtle highlights."
+    },
+    "accent": {
+      "hex": "#D97757",
+      "tailwind": "bg-[#D97757] text-white",
+      "description": "Terracotta. Use for 'Urgent Nudges', overdue alerts, and call-to-action accents."
+    },
+    "background": {
+      "hex": "#FAFAF9",
+      "tailwind": "bg-[#FAFAF9]",
+      "description": "Warm Stone/Paper. The main background color. Avoid pure white #FFFFFF for main backgrounds."
+    },
+    "surface": {
+      "hex": "#FFFFFF",
+      "tailwind": "bg-white",
+      "description": "Pure White. Use for cards, modals, and input fields to create depth against the stone background."
+    },
+    "text": {
+      "primary": "#1C1917",
+      "secondary": "#57534E",
+      "muted": "#A8A29E"
+    }
+  },
+  "layout": {
+    "spacing_system": "Generous. Use p-6, p-8, p-12. Avoid cramped p-2 or p-4 for main containers.",
+    "grid_strategy": "Bento Grid (Mode A for Dashboard)",
+    "container_style": "Cardless or Soft Card",
+    "border_radius": "rounded-xl (12px) or rounded-2xl (16px)",
+    "glassmorphism": {
+      "usage": "Sticky Headers, Floating Action Bars",
+      "classes": "bg-white/80 backdrop-blur-xl border-b border-white/20"
+    }
+  },
+  "components": {
+    "buttons": {
+      "style": "Pill-shaped or Soft Rounded",
+      "classes": "rounded-full px-8 py-6 font-semibold shadow-sm hover:shadow-md transition-all duration-300"
+    },
+    "cards": {
+      "style": "Clean, Soft Shadow",
+      "classes": "bg-white rounded-xl border border-stone-100 shadow-sm hover:shadow-md transition-all duration-300"
+    },
+    "inputs": {
+      "style": "Minimalist",
+      "classes": "bg-stone-50 border-stone-200 focus:ring-2 focus:ring-[#0F4C3A]/20 rounded-lg"
+    },
+    "navigation": {
+      "style": "Sidebar or Topbar",
+      "classes": "border-r border-stone-100 bg-white/50 backdrop-blur-sm"
+    }
+  },
+  "visual_enhancers": {
+    "textures": "Subtle noise overlay on the main background to reduce digital flatness.",
+    "shadows": "Soft, diffuse shadows. shadow-[0_8px_30px_rgb(0,0,0,0.04)].",
+    "gradients": "No full-screen gradients. Use subtle mesh gradients in hero sections only."
+  },
+  "motion": {
+    "library": "framer-motion",
+    "transitions": "spring, stiffness: 200, damping: 20",
+    "micro_interactions": "Scale up 1.02 on hover for cards. Button press effect scale 0.98."
+  },
+  "image_urls": {
+    "hero_agent": {
+      "url": "https://images.unsplash.com/photo-1763478958776-ebd04b6459ee?crop=entropy&cs=srgb&fm=jpg&q=85",
+      "description": "Professional woman in modern setting, use for Hero section or Welcome screen."
+    },
+    "agent_portrait_male": {
+      "url": "https://images.unsplash.com/photo-1730851357916-3802b6405271?crop=entropy&cs=srgb&fm=jpg&q=85",
+      "description": "Professional man in suit, use for testimonials or team section."
+    },
+    "modern_interior_1": {
+      "url": "https://images.unsplash.com/photo-1758548157747-285c7012db5b?crop=entropy&cs=srgb&fm=jpg&q=85",
+      "description": "Bright minimalist living room, use for background accents or property placeholders."
+    },
+    "modern_interior_2": {
+      "url": "https://images.unsplash.com/photo-1757262798620-ea10e2edd875?crop=entropy&cs=srgb&fm=jpg&q=85",
+      "description": "Modern kitchen detail, use for property cards."
+    }
+  },
+  "instructions_to_main_agent": [
+    "Use the defined color palette strictly. Do not revert to default Tailwind blues or grays.",
+    "Implement the 'Bento Grid' layout for the Dashboard. Do not just stack cards vertically.",
+    "Use 'Manrope' for all headings. Import it via Google Fonts in index.css.",
+    "Ensure all interactive elements have data-testid attributes.",
+    "Use 'sonner' for all toast notifications.",
+    "For the 'AI Suggestion' feature, use a distinct visual style (e.g., a subtle gradient border or a specific icon) to differentiate it from standard text.",
+    "Keep the UI 'Lightweight'. Avoid dense data tables unless absolutely necessary. Use list views with generous padding.",
+    "The theme is LIGHT MODE by default. Ensure high contrast for text (Dark Green/Black on White/Stone)."
+  ],
+  "universal_guidelines": [
+    "Avoid 'AI slop' aesthetic (generic centered layouts, uniform styling).",
+    "Create depth through layered design elements.",
+    "Use glass-morphism effects with backdrop filters.",
+    "Do NOT apply universal transitions (transition: all).",
+    "Do NOT center align the app container.",
+    "Every interaction needs micro-animations.",
+    "Use 2-3x more spacing than feels comfortable.",
+    "Components MUST use named exports.",
+    "Pages MUST use default exports."
+  ]
+}
