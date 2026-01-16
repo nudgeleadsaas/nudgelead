@@ -454,10 +454,17 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
                     </p>
                   )}
                   
+                  {/* Regenerate Button - More Prominent */}
                   <Button
                     variant="outline"
                     onClick={generateSuggestion}
                     disabled={isLoading}
+                    className="h-11 px-4 rounded-xl border-[#0F4C3A] text-[#0F4C3A] hover:bg-[#E8F3F1] font-medium"
+                    data-testid="regenerate-btn"
+                  >
+                    <RefreshCw className={`w-4 h-4 mr-2 ${isLoading ? 'animate-spin' : ''}`} />
+                    {isLoading ? 'Generating...' : 'Regenerate'}
+                  </Button>
                     className="h-11 px-4 rounded-xl border-stone-200"
                     data-testid="regenerate-btn"
                   >
