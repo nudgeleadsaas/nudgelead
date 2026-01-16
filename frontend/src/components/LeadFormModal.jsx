@@ -1,0 +1,334 @@
+import { useState, useEffect } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { CalendarIcon, X } from "lucide-react";
+import { format } from "date-fns";
+import { toast } from "sonner";
+import axios from "axios";
+
+const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+
+const STATUSES = ["New", "Nurturing", "Active", "Closed"];
+const TAGS = ["Hot", "Cold", "Long-term"];
+
+export const LeadFormModal = ({ isOpen, onClose, lead, onSuccess }) => {
+  const isEditing = !!lead;
+  
+  const [formData, setFormData] = useState({
+    first_name: "",
+    last_name: "",
+    email: "",
+    phone: "",
+    notes: "",
+    status: "New",
+    follow_up_date: null,
+    last_contacted: null,
+    tags: []
+  });
+  const [isLoading, setIsLoading] = useState(false);
+
+  useEffect(() => {
+    if (lead) {
+      setFormData({
+        first_name: lead.first_name || "",
+        last_name: lead.last_name || "",
+        email: lead.email || "",
+        phone: lead.phone || "",
+        notes: lead.notes || "",
+        status: lead.status || "New",
+        follow_up_date: lead.follow_up_date ? new Date(lead.follow_up_date) : null,
+        last_contacted: lead.last_contacted ? new Date(lead.last_contacted) : null,
+        tags: lead.tags || []
+      });
+    } else {
+      setFormData({
+        first_name: "",
+        last_name: "",
+        email: "",
+        phone: "",
+        notes: "",
+        status: "New",
+        follow_up_date: null,
+        last_contacted: null,
+        tags: []
+      });
+    }
+  }, [lead, isOpen]);
+
+  const handleChange = (field, value) => {
+    setFormData(prev => ({ ...prev, [field]: value }));
+  };
+
+  const toggleTag = (tag) => {
+    setFormData(prev => ({
+      ...prev,
+      tags: prev.tags.includes(tag) 
+        ? prev.tags.filter(t => t !== tag)
+        : [...prev.tags, tag]
+    }));
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    
+    if (!formData.first_name || !formData.last_name) {
+      toast.error("First and last name are required");
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      const payload = {
+        ...formData,
+        follow_up_date: formData.follow_up_date 
+          ? format(formData.follow_up_date, "yyyy-MM-dd") 
+          : null,
+        last_contacted: formData.last_contacted 
+          ? format(formData.last_contacted, "yyyy-MM-dd") 
+          : null
+      };
+
+      if (isEditing) {
+        await axios.put(`${API}/leads/${lead.lead_id}`, payload, { 
+          withCredentials: true 
+        });
+        toast.success("Lead updated successfully");
+      } else {
+        await axios.post(`${API}/leads`, payload, { 
+          withCredentials: true 
+        });
+        toast.success("Lead created successfully");
+      }
+      
+      onSuccess();
+      onClose();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || "Failed to save lead");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <Dialog open={isOpen} onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-[550px] rounded-2xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="text-xl font-bold" style={{ fontFamily: 'Manrope, sans-serif' }}>
+            {isEditing ? "Edit Lead" : "Add New Lead"}
+          </DialogTitle>
+          <DialogDescription>
+            {isEditing ? "Update lead information" : "Add a new lead to your pipeline"}
+          </DialogDescription>
+        </DialogHeader>
+
+        <form onSubmit={handleSubmit} className="space-y-5 py-4">
+          {/* Name Fields */}
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="first_name">First Name *</Label>
+              <Input
+                id="first_name"
+                value={formData.first_name}
+                onChange={(e) => handleChange("first_name", e.target.value)}
+                className="h-11 rounded-xl bg-stone-50 border-stone-200"
+                placeholder="John"
+                required
+                data-testid="lead-first-name-input"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="last_name">Last Name *</Label>
+              <Input
+                id="last_name"
+                value={formData.last_name}
+                onChange={(e) => handleChange("last_name", e.target.value)}
+                className="h-11 rounded-xl bg-stone-50 border-stone-200"
+                placeholder="Smith"
+                required
+                data-testid="lead-last-name-input"
+              />
+            </div>
+          </div>
+
+          {/* Contact Fields */}
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="email">Email</Label>
+              <Input
+                id="email"
+                type="email"
+                value={formData.email}
+                onChange={(e) => handleChange("email", e.target.value)}
+                className="h-11 rounded-xl bg-stone-50 border-stone-200"
+                placeholder="john@example.com"
+                data-testid="lead-email-input"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="phone">Phone</Label>
+              <Input
+                id="phone"
+                value={formData.phone}
+                onChange={(e) => handleChange("phone", e.target.value)}
+                className="h-11 rounded-xl bg-stone-50 border-stone-200"
+                placeholder="(555) 123-4567"
+                data-testid="lead-phone-input"
+              />
+            </div>
+          </div>
+
+          {/* Status */}
+          <div className="space-y-2">
+            <Label>Status</Label>
+            <Select 
+              value={formData.status} 
+              onValueChange={(value) => handleChange("status", value)}
+            >
+              <SelectTrigger className="h-11 rounded-xl bg-stone-50 border-stone-200" data-testid="lead-status-select">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="rounded-xl">
+                {STATUSES.map((status) => (
+                  <SelectItem key={status} value={status}>{status}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Tags */}
+          <div className="space-y-2">
+            <Label>Tags</Label>
+            <div className="flex flex-wrap gap-2">
+              {TAGS.map((tag) => (
+                <Badge
+                  key={tag}
+                  variant={formData.tags.includes(tag) ? "default" : "outline"}
+                  className={`cursor-pointer transition-all ${
+                    formData.tags.includes(tag) 
+                      ? "bg-[#0F4C3A] hover:bg-[#0d3f30]" 
+                      : "hover:bg-stone-100"
+                  }`}
+                  onClick={() => toggleTag(tag)}
+                  data-testid={`tag-${tag.toLowerCase()}`}
+                >
+                  {tag}
+                </Badge>
+              ))}
+            </div>
+          </div>
+
+          {/* Dates */}
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label>Follow-Up Date</Label>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    className="w-full h-11 justify-start text-left font-normal rounded-xl bg-stone-50 border-stone-200"
+                    data-testid="follow-up-date-btn"
+                  >
+                    <CalendarIcon className="mr-2 h-4 w-4 text-[#A8A29E]" />
+                    {formData.follow_up_date 
+                      ? format(formData.follow_up_date, "MMM d, yyyy") 
+                      : <span className="text-[#A8A29E]">Select date</span>
+                    }
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0 rounded-xl" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={formData.follow_up_date}
+                    onSelect={(date) => handleChange("follow_up_date", date)}
+                    initialFocus
+                  />
+                </PopoverContent>
+              </Popover>
+            </div>
+            
+            <div className="space-y-2">
+              <Label>Last Contacted</Label>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    className="w-full h-11 justify-start text-left font-normal rounded-xl bg-stone-50 border-stone-200"
+                    data-testid="last-contacted-date-btn"
+                  >
+                    <CalendarIcon className="mr-2 h-4 w-4 text-[#A8A29E]" />
+                    {formData.last_contacted 
+                      ? format(formData.last_contacted, "MMM d, yyyy") 
+                      : <span className="text-[#A8A29E]">Select date</span>
+                    }
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0 rounded-xl" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={formData.last_contacted}
+                    onSelect={(date) => handleChange("last_contacted", date)}
+                    initialFocus
+                  />
+                </PopoverContent>
+              </Popover>
+            </div>
+          </div>
+
+          {/* Notes */}
+          <div className="space-y-2">
+            <Label htmlFor="notes">Notes</Label>
+            <Textarea
+              id="notes"
+              value={formData.notes}
+              onChange={(e) => handleChange("notes", e.target.value)}
+              className="min-h-[100px] rounded-xl bg-stone-50 border-stone-200 resize-none"
+              placeholder="Add any notes about this lead..."
+              data-testid="lead-notes-input"
+            />
+          </div>
+
+          {/* Actions */}
+          <div className="flex gap-3 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onClose}
+              className="flex-1 h-11 rounded-xl"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              disabled={isLoading}
+              className="flex-1 h-11 rounded-xl bg-[#0F4C3A] hover:bg-[#0d3f30]"
+              data-testid="save-lead-btn"
+            >
+              {isLoading ? "Saving..." : isEditing ? "Update Lead" : "Add Lead"}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+export default LeadFormModal;
