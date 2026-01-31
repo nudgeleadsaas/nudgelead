@@ -69,7 +69,7 @@ export const Sidebar = ({ user, onAddLead }) => {
         <img 
           src="https://customer-assets.emergentagent.com/job_nudgelead/artifacts/uaxmxhjy_NudgeLead%20Logo.png" 
           alt="NudgeLead" 
-          className="h-10 w-auto object-contain"
+          className="h-40 w-auto object-contain"
         />
       </div>
 
