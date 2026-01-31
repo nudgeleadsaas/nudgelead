@@ -78,6 +78,10 @@ export const LeadFormModal = ({ isOpen, onClose, lead, onSuccess }) => {
 
   const handleChange = (field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }));
+    // Clear recommendation when user changes relevant fields
+    if (['tags', 'status', 'notes', 'last_contacted'].includes(field)) {
+      setRecommendation(null);
+    }
   };
 
   const toggleTag = (tag) => {
@@ -87,6 +91,37 @@ export const LeadFormModal = ({ isOpen, onClose, lead, onSuccess }) => {
         ? prev.tags.filter(t => t !== tag)
         : [...prev.tags, tag]
     }));
+    setRecommendation(null);
+  };
+
+  const getAIRecommendation = async () => {
+    setIsRecommending(true);
+    try {
+      const response = await axios.post(`${API}/ai/recommend-followup-date`, {
+        status: formData.status,
+        tags: formData.tags,
+        notes: formData.notes,
+        last_contacted: formData.last_contacted 
+          ? format(formData.last_contacted, "yyyy-MM-dd") 
+          : null
+      }, { withCredentials: true });
+      
+      setRecommendation(response.data);
+    } catch (error) {
+      toast.error("Failed to get AI recommendation");
+    } finally {
+      setIsRecommending(false);
+    }
+  };
+
+  const applyRecommendation = () => {
+    if (recommendation?.recommended_date) {
+      setFormData(prev => ({
+        ...prev,
+        follow_up_date: new Date(recommendation.recommended_date)
+      }));
+      toast.success("Follow-up date applied!");
+    }
   };
 
   const handleSubmit = async (e) => {
