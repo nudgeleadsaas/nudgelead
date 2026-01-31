@@ -585,6 +585,109 @@ async def get_suggestion_history(lead_id: str, user: dict = Depends(get_current_
     ).sort("created_at", -1).to_list(20)
     return suggestions
 
+class FollowUpDateRequest(BaseModel):
+    status: str = "New"
+    tags: List[str] = []
+    notes: Optional[str] = None
+    last_contacted: Optional[str] = None
+
+@api_router.post("/ai/recommend-followup-date")
+async def recommend_followup_date(request: FollowUpDateRequest, user: dict = Depends(get_current_user)):
+    """AI recommends the best follow-up date based on lead info"""
+    from emergentintegrations.llm.chat import LlmChat, UserMessage
+    
+    api_key = os.environ.get("EMERGENT_LLM_KEY")
+    if not api_key:
+        raise HTTPException(status_code=500, detail="AI service not configured")
+    
+    # Determine primary tag
+    tag = "None"
+    if "Hot" in request.tags:
+        tag = "Hot"
+    elif "Cold" in request.tags:
+        tag = "Cold"
+    elif "Long-term" in request.tags:
+        tag = "Long-term"
+    
+    system_message = """You are a follow-up timing advisor for real estate agents. Your job is to recommend the best next follow-up date.
+
+Base your recommendation primarily on the lead's tag:
+- Hot leads should be followed up quickly (1-3 days)
+- Cold leads should be followed up with moderate spacing (7-14 days)
+- Long-term leads should be followed up gently over a longer period (30-90 days)
+- If no tag, use the status to guide (New=3-5 days, Nurturing=7-10 days, Active=2-4 days, Closed=30+ days)
+
+You may also consider any notes provided and the last contacted date if available.
+
+Do not recommend overly aggressive follow-ups. Assume the goal is to stay helpful and professional, not pushy.
+
+Return ONLY valid JSON with:
+- days_until_follow_up (number)
+- reason (one short sentence explaining why)
+
+Do NOT include markdown formatting or code blocks. Just return the JSON object."""
+
+    prompt = f"""Recommend the best follow-up timing for this lead:
+
+Status: {request.status}
+Tag: {tag}
+Notes: {request.notes or "No notes"}
+Last Contacted Date: {request.last_contacted or "unknown"}
+
+Return JSON: {{"days_until_follow_up": <number>, "reason": "<short explanation>"}}"""
+
+    chat = LlmChat(
+        api_key=api_key,
+        session_id=f"followup_date_{uuid.uuid4().hex[:8]}",
+        system_message=system_message
+    ).with_model("openai", "gpt-4o-mini")
+    
+    try:
+        response = await chat.send_message(UserMessage(text=prompt))
+        
+        # Parse JSON response
+        import json
+        response_text = response.strip()
+        if response_text.startswith("```"):
+            response_text = response_text.split("```")[1]
+            if response_text.startswith("json"):
+                response_text = response_text[4:]
+        response_text = response_text.strip()
+        
+        result = json.loads(response_text)
+        
+        # Calculate the actual date
+        days = result.get("days_until_follow_up", 7)
+        recommended_date = (datetime.now(timezone.utc) + timedelta(days=days)).strftime("%Y-%m-%d")
+        
+        return {
+            "days_until_follow_up": days,
+            "recommended_date": recommended_date,
+            "reason": result.get("reason", "Standard follow-up timing")
+        }
+    except Exception as e:
+        logger.error(f"AI follow-up date recommendation error: {e}")
+        # Fallback logic
+        if "Hot" in request.tags:
+            days = 2
+            reason = "Hot leads need quick follow-up"
+        elif "Cold" in request.tags:
+            days = 10
+            reason = "Cold leads need gentle spacing"
+        elif "Long-term" in request.tags:
+            days = 45
+            reason = "Long-term leads need patient nurturing"
+        else:
+            days = 7
+            reason = "Standard follow-up timing"
+        
+        recommended_date = (datetime.now(timezone.utc) + timedelta(days=days)).strftime("%Y-%m-%d")
+        return {
+            "days_until_follow_up": days,
+            "recommended_date": recommended_date,
+            "reason": reason
+        }
+
 # ============ EMAIL TEMPLATES ============
 
 # Default templates that will be created for new users
