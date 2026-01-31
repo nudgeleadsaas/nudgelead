@@ -20,8 +20,8 @@ import {
 } from "@/components/ui/select";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { CalendarIcon, X } from "lucide-react";
-import { format } from "date-fns";
+import { CalendarIcon, Sparkles, Lightbulb } from "lucide-react";
+import { format, addDays } from "date-fns";
 import { toast } from "sonner";
 import axios from "axios";
 
@@ -45,6 +45,8 @@ export const LeadFormModal = ({ isOpen, onClose, lead, onSuccess }) => {
     tags: []
   });
   const [isLoading, setIsLoading] = useState(false);
+  const [isRecommending, setIsRecommending] = useState(false);
+  const [recommendation, setRecommendation] = useState(null);
 
   useEffect(() => {
     if (lead) {
