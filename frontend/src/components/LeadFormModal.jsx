@@ -273,6 +273,57 @@ export const LeadFormModal = ({ isOpen, onClose, lead, onSuccess }) => {
             </div>
           </div>
 
+          {/* AI Follow-up Recommendation */}
+          <div className="space-y-3 p-4 bg-[#E8F3F1] rounded-xl">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-[#0F4C3A]" />
+                <Label className="text-[#0F4C3A] font-medium">AI Follow-up Suggestion</Label>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={getAIRecommendation}
+                disabled={isRecommending}
+                className="h-8 rounded-lg border-[#0F4C3A] text-[#0F4C3A] hover:bg-white"
+                data-testid="get-ai-recommendation-btn"
+              >
+                {isRecommending ? "Thinking..." : "Get Suggestion"}
+              </Button>
+            </div>
+            
+            {recommendation && (
+              <div className="bg-white rounded-lg p-3 space-y-2">
+                <div className="flex items-start gap-2">
+                  <Lightbulb className="w-4 h-4 text-amber-500 mt-0.5" />
+                  <div className="flex-1">
+                    <p className="text-sm text-[#57534E]">{recommendation.reason}</p>
+                    <p className="text-sm font-medium text-[#1C1917] mt-1">
+                      Suggested: {format(new Date(recommendation.recommended_date), "MMMM d, yyyy")} 
+                      <span className="text-[#A8A29E] font-normal"> ({recommendation.days_until_follow_up} days)</span>
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={applyRecommendation}
+                  className="w-full h-8 rounded-lg bg-[#0F4C3A] hover:bg-[#0d3f30] text-white"
+                  data-testid="apply-recommendation-btn"
+                >
+                  Apply This Date
+                </Button>
+              </div>
+            )}
+            
+            {!recommendation && (
+              <p className="text-xs text-[#57534E]">
+                Click "Get Suggestion" to let AI recommend the best follow-up date based on the lead's tag, status, and notes.
+              </p>
+            )}
+          </div>
+
           {/* Dates */}
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
