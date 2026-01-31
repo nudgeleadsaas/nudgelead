@@ -101,15 +101,12 @@ export const Landing = () => {
       {/* Header */}
       <header className="sticky-header px-6 py-4">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3">
             <img 
-              src="/logo.svg" 
+              src="https://customer-assets.emergentagent.com/job_nudgelead/artifacts/a9peuz4x_ChatGPT%20Image%20Jan%2030%2C%202026%2C%2008_32_42%20PM.png" 
               alt="NudgeLead" 
-              className="w-10 h-10"
+              className="h-10 w-auto"
             />
-            <span className="font-bold text-xl tracking-tight text-[#1C1917]" style={{ fontFamily: 'Manrope, sans-serif' }}>
-              NudgeLead
-            </span>
           </div>
         </div>
       </header>
@@ -135,13 +132,12 @@ export const Landing = () => {
               </motion.div>
               
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-[#1C1917]" style={{ fontFamily: 'Manrope, sans-serif' }}>
-                Never Miss a{" "}
-                <span className="text-[#0F4C3A]">Follow-Up</span>{" "}
-                Again
+                The right message,{" "}
+                <span className="text-[#0F4C3A]">at the right time.</span>
               </h1>
               
               <p className="text-lg text-[#57534E] leading-relaxed max-w-lg">
-                The lightweight AI assistant that reminds you when to reach out and suggests exactly what to say. Built for real estate agents who want results, not another heavy CRM.
+                AI-powered follow-ups that save time and close more deals.
               </p>
             </div>
 
