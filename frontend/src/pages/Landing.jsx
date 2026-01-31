@@ -99,13 +99,13 @@ export const Landing = () => {
   return (
     <div className="min-h-screen bg-[#FAFAF9] noise-overlay">
       {/* Header */}
-      <header className="sticky-header px-6 py-4">
+      <header className="sticky-header px-6 py-5">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           <div className="flex items-center">
             <img 
               src="https://customer-assets.emergentagent.com/job_nudgelead/artifacts/uaxmxhjy_NudgeLead%20Logo.png" 
               alt="NudgeLead" 
-              className="h-12 sm:h-14 w-auto object-contain"
+              className="h-16 sm:h-20 w-auto object-contain"
             />
           </div>
         </div>
