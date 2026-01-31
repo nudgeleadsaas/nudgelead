@@ -105,7 +105,7 @@ export const Landing = () => {
             <img 
               src="https://customer-assets.emergentagent.com/job_nudgelead/artifacts/a9peuz4x_ChatGPT%20Image%20Jan%2030%2C%202026%2C%2008_32_42%20PM.png" 
               alt="NudgeLead" 
-              className="h-10 w-auto"
+              className="h-12 w-auto"
             />
           </div>
         </div>
