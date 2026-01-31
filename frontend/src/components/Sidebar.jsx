@@ -68,13 +68,10 @@ export const Sidebar = ({ user, onAddLead }) => {
       <div className="p-6 border-b border-stone-100">
         <div className="flex items-center gap-3">
           <img 
-            src="/logo.svg" 
+            src="https://customer-assets.emergentagent.com/job_nudgelead/artifacts/a9peuz4x_ChatGPT%20Image%20Jan%2030%2C%202026%2C%2008_32_42%20PM.png" 
             alt="NudgeLead" 
-            className="w-10 h-10"
+            className="h-8 w-auto"
           />
-          <span className="font-bold text-xl tracking-tight text-[#1C1917]" style={{ fontFamily: 'Manrope, sans-serif' }}>
-            NudgeLead
-          </span>
         </div>
       </div>
 
