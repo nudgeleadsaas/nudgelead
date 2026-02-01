@@ -23,9 +23,10 @@ Build NudgeLead - an AI-powered follow-up assistant for real estate agents that 
 
 ### Lead Management
 - ✅ Create, read, update, delete leads
-- ✅ Lead fields: first/last name, email, phone, notes, status, follow-up date, last contacted, tags
+- ✅ Lead fields: first/last name, email, phone, notes, status, follow-up date, last contacted, situation, lead source
 - ✅ Status options: New, Nurturing, Active, Closed
-- ✅ Tags: Hot, Cold, Long-term
+- ✅ Situation: Actively looking, Looking soon (30–90 days), Just browsing, Past client / referral, Unknown
+- ✅ Lead Source (optional): Zillow, Realtor.com, Referral, Open house, Website, Other
 
 ### Dashboard
 - ✅ Bento grid layout with stats cards
