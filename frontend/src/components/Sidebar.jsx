@@ -65,11 +65,11 @@ export const Sidebar = ({ user, onAddLead }) => {
   return (
     <aside className="w-72 h-screen bg-white border-r border-stone-100 flex flex-col" data-testid="sidebar">
       {/* Logo */}
-      <div className="p-5 border-b border-stone-100">
+      <div className="px-4 py-1 border-b border-stone-100">
         <img 
           src="https://customer-assets.emergentagent.com/job_nudgelead/artifacts/uaxmxhjy_NudgeLead%20Logo.png" 
           alt="NudgeLead" 
-          className="h-40 w-auto object-contain"
+          className="h-48 w-auto object-contain"
         />
       </div>
 

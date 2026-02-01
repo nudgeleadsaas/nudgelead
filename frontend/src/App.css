@@ -178,9 +178,9 @@
 
 /* Sticky header */
 .sticky-header {
-    position: sticky;
-    top: 0;
-    z-index: 40;
+    position: relative; /* instead of sticky */
+    top: auto;          /* remove the top offset */
+    z-index: auto;      /* optional, only if stacking is an issue */
     background: rgba(255, 255, 255, 0.85);
     backdrop-filter: blur(12px);
     border-bottom: 1px solid rgba(255, 255, 255, 0.2);
