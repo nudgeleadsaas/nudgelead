@@ -340,7 +340,7 @@ export const LeadFormModal = ({ isOpen, onClose, lead, onSuccess }) => {
             
             {!recommendation && (
               <p className="text-xs text-[#57534E]">
-                Click "Get Suggestion" to let AI recommend the best follow-up date based on the lead's tag, status, and notes.
+                Click "Get Suggestion" to let AI recommend the best follow-up date based on the lead's situation, status, and notes.
               </p>
             )}
           </div>
