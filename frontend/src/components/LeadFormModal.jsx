@@ -28,7 +28,21 @@ import axios from "axios";
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 const STATUSES = ["New", "Nurturing", "Active", "Closed"];
-const TAGS = ["Hot", "Cold", "Long-term"];
+const SITUATIONS = [
+  "Actively looking",
+  "Looking soon (30–90 days)",
+  "Just browsing",
+  "Past client / referral",
+  "Unknown"
+];
+const LEAD_SOURCES = [
+  "Zillow",
+  "Realtor.com",
+  "Referral",
+  "Open house",
+  "Website",
+  "Other"
+];
 
 export const LeadFormModal = ({ isOpen, onClose, lead, onSuccess }) => {
   const isEditing = !!lead;
@@ -42,7 +56,8 @@ export const LeadFormModal = ({ isOpen, onClose, lead, onSuccess }) => {
     status: "New",
     follow_up_date: null,
     last_contacted: null,
-    tags: []
+    situation: "",
+    lead_source: ""
   });
   const [isLoading, setIsLoading] = useState(false);
   const [isRecommending, setIsRecommending] = useState(false);
