@@ -365,14 +365,17 @@ async def create_lead(lead: LeadCreate, user: dict = Depends(get_current_user)):
 @api_router.get("/leads", response_model=List[LeadResponse])
 async def get_leads(
     status: Optional[str] = None,
-    tag: Optional[str] = None,
+    situation: Optional[str] = None,
+    lead_source: Optional[str] = None,
     user: dict = Depends(get_current_user)
 ):
     query = {"user_id": user["user_id"]}
     if status:
         query["status"] = status
-    if tag:
-        query["tags"] = tag
+    if situation:
+        query["situation"] = situation
+    if lead_source:
+        query["lead_source"] = lead_source
     
     leads = await db.leads.find(query, {"_id": 0}).to_list(1000)
     return [LeadResponse(**lead) for lead in leads]
