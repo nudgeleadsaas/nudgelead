@@ -74,7 +74,8 @@ export const LeadFormModal = ({ isOpen, onClose, lead, onSuccess }) => {
         status: lead.status || "New",
         follow_up_date: lead.follow_up_date ? new Date(lead.follow_up_date) : null,
         last_contacted: lead.last_contacted ? new Date(lead.last_contacted) : null,
-        tags: lead.tags || []
+        situation: lead.situation || "",
+        lead_source: lead.lead_source || ""
       });
     } else {
       setFormData({
@@ -86,7 +87,8 @@ export const LeadFormModal = ({ isOpen, onClose, lead, onSuccess }) => {
         status: "New",
         follow_up_date: null,
         last_contacted: null,
-        tags: []
+        situation: "",
+        lead_source: ""
       });
     }
   }, [lead, isOpen]);
