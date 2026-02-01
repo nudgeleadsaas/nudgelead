@@ -258,26 +258,40 @@ export const LeadFormModal = ({ isOpen, onClose, lead, onSuccess }) => {
             </Select>
           </div>
 
-          {/* Tags */}
+          {/* Situation */}
           <div className="space-y-2">
-            <Label>Tags</Label>
-            <div className="flex flex-wrap gap-2">
-              {TAGS.map((tag) => (
-                <Badge
-                  key={tag}
-                  variant={formData.tags.includes(tag) ? "default" : "outline"}
-                  className={`cursor-pointer transition-all ${
-                    formData.tags.includes(tag) 
-                      ? "bg-[#0F4C3A] hover:bg-[#0d3f30]" 
-                      : "hover:bg-stone-100"
-                  }`}
-                  onClick={() => toggleTag(tag)}
-                  data-testid={`tag-${tag.toLowerCase()}`}
-                >
-                  {tag}
-                </Badge>
-              ))}
-            </div>
+            <Label>What's the lead's situation?</Label>
+            <Select 
+              value={formData.situation} 
+              onValueChange={(value) => handleChange("situation", value)}
+            >
+              <SelectTrigger className="h-11 rounded-xl bg-stone-50 border-stone-200" data-testid="lead-situation-select">
+                <SelectValue placeholder="Select situation" />
+              </SelectTrigger>
+              <SelectContent className="rounded-xl">
+                {SITUATIONS.map((situation) => (
+                  <SelectItem key={situation} value={situation}>{situation}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Lead Source */}
+          <div className="space-y-2">
+            <Label>Lead Source <span className="text-[#A8A29E] font-normal">(optional)</span></Label>
+            <Select 
+              value={formData.lead_source} 
+              onValueChange={(value) => handleChange("lead_source", value)}
+            >
+              <SelectTrigger className="h-11 rounded-xl bg-stone-50 border-stone-200" data-testid="lead-source-select">
+                <SelectValue placeholder="Select source" />
+              </SelectTrigger>
+              <SelectContent className="rounded-xl">
+                {LEAD_SOURCES.map((source) => (
+                  <SelectItem key={source} value={source}>{source}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           {/* AI Follow-up Recommendation */}
