@@ -101,22 +101,12 @@ export const LeadFormModal = ({ isOpen, onClose, lead, onSuccess }) => {
     }
   };
 
-  const toggleTag = (tag) => {
-    setFormData(prev => ({
-      ...prev,
-      tags: prev.tags.includes(tag) 
-        ? prev.tags.filter(t => t !== tag)
-        : [...prev.tags, tag]
-    }));
-    setRecommendation(null);
-  };
-
   const getAIRecommendation = async () => {
     setIsRecommending(true);
     try {
       const response = await axios.post(`${API}/ai/recommend-followup-date`, {
         status: formData.status,
-        tags: formData.tags,
+        situation: formData.situation,
         notes: formData.notes,
         last_contacted: formData.last_contacted 
           ? format(formData.last_contacted, "yyyy-MM-dd") 
