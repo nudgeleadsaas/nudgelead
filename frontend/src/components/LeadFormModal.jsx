@@ -96,7 +96,7 @@ export const LeadFormModal = ({ isOpen, onClose, lead, onSuccess }) => {
   const handleChange = (field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }));
     // Clear recommendation when user changes relevant fields
-    if (['tags', 'status', 'notes', 'last_contacted'].includes(field)) {
+    if (['situation', 'status', 'notes', 'last_contacted'].includes(field)) {
       setRecommendation(null);
     }
   };
