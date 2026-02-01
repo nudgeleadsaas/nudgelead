@@ -66,7 +66,8 @@ class LeadBase(BaseModel):
     status: str = "New"  # New, Nurturing, Active, Closed
     follow_up_date: Optional[str] = None
     last_contacted: Optional[str] = None
-    tags: List[str] = []
+    situation: Optional[str] = None  # Actively looking, Looking soon, Just browsing, Past client / referral, Unknown
+    lead_source: Optional[str] = None  # Zillow, Realtor.com, Referral, Open house, Website, Other
 
 class LeadCreate(LeadBase):
     pass
@@ -80,7 +81,8 @@ class LeadUpdate(BaseModel):
     status: Optional[str] = None
     follow_up_date: Optional[str] = None
     last_contacted: Optional[str] = None
-    tags: Optional[List[str]] = None
+    situation: Optional[str] = None
+    lead_source: Optional[str] = None
 
 class LeadResponse(LeadBase):
     lead_id: str
