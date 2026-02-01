@@ -589,7 +589,7 @@ async def get_suggestion_history(lead_id: str, user: dict = Depends(get_current_
 
 class FollowUpDateRequest(BaseModel):
     status: str = "New"
-    tags: List[str] = []
+    situation: Optional[str] = None
     notes: Optional[str] = None
     last_contacted: Optional[str] = None
 
@@ -602,22 +602,16 @@ async def recommend_followup_date(request: FollowUpDateRequest, user: dict = Dep
     if not api_key:
         raise HTTPException(status_code=500, detail="AI service not configured")
     
-    # Determine primary tag
-    tag = "None"
-    if "Hot" in request.tags:
-        tag = "Hot"
-    elif "Cold" in request.tags:
-        tag = "Cold"
-    elif "Long-term" in request.tags:
-        tag = "Long-term"
+    situation = request.situation or "Unknown"
     
     system_message = """You are a follow-up timing advisor for real estate agents. Your job is to recommend the best next follow-up date.
 
-Base your recommendation primarily on the lead's tag:
-- Hot leads should be followed up quickly (1-3 days)
-- Cold leads should be followed up with moderate spacing (7-14 days)
-- Long-term leads should be followed up gently over a longer period (30-90 days)
-- If no tag, use the status to guide (New=3-5 days, Nurturing=7-10 days, Active=2-4 days, Closed=30+ days)
+Base your recommendation primarily on the lead's situation:
+- "Actively looking" leads should be followed up quickly (1-3 days)
+- "Looking soon (30–90 days)" leads should be followed up with moderate spacing (7-14 days)
+- "Just browsing" leads should be followed up gently over a longer period (30-45 days)
+- "Past client / referral" leads should be followed up warmly but not too frequently (14-30 days)
+- "Unknown" leads should be followed up to gather more information (5-7 days)
 
 You may also consider any notes provided and the last contacted date if available.
 
@@ -632,7 +626,7 @@ Do NOT include markdown formatting or code blocks. Just return the JSON object."
     prompt = f"""Recommend the best follow-up timing for this lead:
 
 Status: {request.status}
-Tag: {tag}
+Situation: {situation}
 Notes: {request.notes or "No notes"}
 Last Contacted Date: {request.last_contacted or "unknown"}
 
@@ -669,16 +663,19 @@ Return JSON: {{"days_until_follow_up": <number>, "reason": "<short explanation>"
         }
     except Exception as e:
         logger.error(f"AI follow-up date recommendation error: {e}")
-        # Fallback logic
-        if "Hot" in request.tags:
+        # Fallback logic based on situation
+        if situation == "Actively looking":
             days = 2
-            reason = "Hot leads need quick follow-up"
-        elif "Cold" in request.tags:
+            reason = "Active buyers need quick follow-up"
+        elif situation == "Looking soon (30–90 days)":
             days = 10
-            reason = "Cold leads need gentle spacing"
-        elif "Long-term" in request.tags:
-            days = 45
-            reason = "Long-term leads need patient nurturing"
+            reason = "Keep in touch while they prepare"
+        elif situation == "Just browsing":
+            days = 30
+            reason = "Gentle nurturing for casual browsers"
+        elif situation == "Past client / referral":
+            days = 21
+            reason = "Maintain warm relationship"
         else:
             days = 7
             reason = "Standard follow-up timing"
