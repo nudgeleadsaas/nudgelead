@@ -1,21 +1,72 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { motion } from "framer-motion";
+import { motion, useInView } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
-import { Bell, Users, Sparkles, ArrowRight, Mail, Lock, User } from "lucide-react";
+import { 
+  Clock, 
+  Brain, 
+  MessageSquare, 
+  CheckCircle2, 
+  ArrowRight, 
+  Mail, 
+  Lock, 
+  User,
+  Zap,
+  Calendar,
+  Users,
+  AlertCircle,
+  X,
+  Check,
+  Timer,
+  Inbox,
+  Send
+} from "lucide-react";
 import axios from "axios";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+
+// Animation variants
+const fadeInUp = {
+  hidden: { opacity: 0, y: 30 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.6 } }
+};
+
+const staggerContainer = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: { staggerChildren: 0.15 }
+  }
+};
+
+// Reusable animated section wrapper
+const AnimatedSection = ({ children, className = "" }) => {
+  const ref = useRef(null);
+  const isInView = useInView(ref, { once: true, margin: "-100px" });
+  
+  return (
+    <motion.div
+      ref={ref}
+      initial="hidden"
+      animate={isInView ? "visible" : "hidden"}
+      variants={staggerContainer}
+      className={className}
+    >
+      {children}
+    </motion.div>
+  );
+};
 
 export const Landing = () => {
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
   const [checkingAuth, setCheckingAuth] = useState(true);
+  const [showAuthModal, setShowAuthModal] = useState(false);
   
   // Login form state
   const [loginEmail, setLoginEmail] = useState("");
@@ -46,7 +97,6 @@ export const Landing = () => {
   }, [navigate]);
 
   const handleGoogleLogin = () => {
-    // REMINDER: DO NOT HARDCODE THE URL, OR ADD ANY FALLBACKS OR REDIRECT URLS, THIS BREAKS THE AUTH
     const redirectUrl = window.location.origin + '/dashboard';
     window.location.href = `https://auth.emergentagent.com/?redirect=${encodeURIComponent(redirectUrl)}`;
   };
@@ -88,6 +138,10 @@ export const Landing = () => {
     }
   };
 
+  const scrollToSection = (id) => {
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+  };
+
   if (checkingAuth) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#FAFAF9]">
@@ -97,115 +151,548 @@ export const Landing = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#FAFAF9] noise-overlay">
-      {/* Header */}
-      <header className="sticky-header px-6 py-5">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
-          <div className="flex items-center">
-            <img 
-              src="https://customer-assets.emergentagent.com/job_nudgelead/artifacts/uaxmxhjy_NudgeLead%20Logo.png" 
-              alt="NudgeLead" 
-              className="h-64 sm:h-80 w-auto object-contain"
-            />
+    <div className="min-h-screen bg-[#FAFAF9]">
+      {/* Navigation */}
+      <nav className="fixed top-0 left-0 right-0 z-50 bg-[#FAFAF9]/90 backdrop-blur-md border-b border-stone-100">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6">
+          <div className="flex items-center justify-between h-16">
+            <div className="flex items-center gap-2">
+              <img 
+                src="https://customer-assets.emergentagent.com/job_nudgelead/artifacts/uaxmxhjy_NudgeLead%20Logo.png" 
+                alt="NudgeLead" 
+                className="h-10 w-auto object-contain"
+              />
+            </div>
+            <div className="hidden md:flex items-center gap-8">
+              <button onClick={() => scrollToSection('how-it-works')} className="text-sm text-[#57534E] hover:text-[#1C1917] transition-colors">
+                How It Works
+              </button>
+              <button onClick={() => scrollToSection('features')} className="text-sm text-[#57534E] hover:text-[#1C1917] transition-colors">
+                Features
+              </button>
+              <button onClick={() => scrollToSection('pricing')} className="text-sm text-[#57534E] hover:text-[#1C1917] transition-colors">
+                Pricing
+              </button>
+            </div>
+            <div className="flex items-center gap-3">
+              <Button 
+                variant="ghost" 
+                className="text-sm text-[#57534E] hover:text-[#1C1917]"
+                onClick={() => setShowAuthModal(true)}
+              >
+                Sign In
+              </Button>
+              <Button 
+                className="bg-[#0F4C3A] hover:bg-[#0d3f30] text-white text-sm px-4 h-9 rounded-lg"
+                onClick={() => setShowAuthModal(true)}
+                data-testid="nav-cta-btn"
+              >
+                Start Free
+              </Button>
+            </div>
           </div>
         </div>
-      </header>
+      </nav>
 
-      <main className="max-w-7xl mx-auto px-6 py-12">
-        <div className="grid lg:grid-cols-2 gap-16 items-center">
-          {/* Hero Content */}
-          <motion.div 
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5 }}
-            className="space-y-8"
-          >
-            <div className="space-y-4">
-              <motion.div 
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.2 }}
-                className="inline-flex items-center gap-2 px-4 py-2 bg-[#E8F3F1] rounded-full text-[#0F4C3A] text-sm font-medium"
-              >
-                <Sparkles className="w-4 h-4" />
-                AI-Powered Follow-ups
-              </motion.div>
-              
-              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-[#1C1917]" style={{ fontFamily: 'Manrope, sans-serif' }}>
-                The right message,{" "}
-                <span className="text-[#0F4C3A]">at the right time.</span>
-              </h1>
-              
-              <p className="text-lg text-[#57534E] leading-relaxed max-w-lg">
-                AI-powered follow-ups that save time and close more deals.
-              </p>
-            </div>
-
-            {/* Features */}
-            <div className="grid gap-4">
-              <motion.div 
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.3 }}
-                className="flex items-start gap-4 p-4 rounded-xl bg-white shadow-soft"
-              >
-                <div className="w-10 h-10 rounded-lg bg-[#E8F3F1] flex items-center justify-center flex-shrink-0">
-                  <Bell className="w-5 h-5 text-[#0F4C3A]" />
-                </div>
-                <div>
-                  <h3 className="font-semibold text-[#1C1917]">Smart Reminders</h3>
-                  <p className="text-sm text-[#57534E]">See all your follow-ups at a glance. Never let a lead go cold.</p>
-                </div>
-              </motion.div>
-              
-              <motion.div 
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.4 }}
-                className="flex items-start gap-4 p-4 rounded-xl bg-white shadow-soft"
-              >
-                <div className="w-10 h-10 rounded-lg bg-[#E8F3F1] flex items-center justify-center flex-shrink-0">
-                  <Sparkles className="w-5 h-5 text-[#0F4C3A]" />
-                </div>
-                <div>
-                  <h3 className="font-semibold text-[#1C1917]">AI Suggestions</h3>
-                  <p className="text-sm text-[#57534E]">Get personalized message ideas based on lead context and timing.</p>
-                </div>
-              </motion.div>
-              
-              <motion.div 
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.5 }}
-                className="flex items-start gap-4 p-4 rounded-xl bg-white shadow-soft"
-              >
-                <div className="w-10 h-10 rounded-lg bg-[#E8F3F1] flex items-center justify-center flex-shrink-0">
-                  <Users className="w-5 h-5 text-[#0F4C3A]" />
-                </div>
-                <div>
-                  <h3 className="font-semibold text-[#1C1917]">You Stay in Control</h3>
-                  <p className="text-sm text-[#57534E]">Edit, copy, or discard AI suggestions. We never send messages automatically.</p>
-                </div>
-              </motion.div>
-            </div>
-          </motion.div>
-
-          {/* Auth Form */}
+      {/* Hero Section */}
+      <section className="pt-28 pb-16 md:pt-36 md:pb-24 px-4 sm:px-6">
+        <div className="max-w-5xl mx-auto text-center">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.2 }}
+            transition={{ duration: 0.6 }}
+            className="space-y-6"
           >
-            <Card className="bg-white rounded-2xl shadow-soft border-stone-100" data-testid="auth-card">
-              <CardHeader className="space-y-2 pb-4">
+            <div className="inline-flex items-center gap-2 px-4 py-2 bg-[#E8F3F1] rounded-full text-[#0F4C3A] text-sm font-medium">
+              <Clock className="w-4 h-4" />
+              Finish follow-ups in 5-10 minutes
+            </div>
+            
+            <h1 className="text-4xl sm:text-5xl md:text-6xl font-bold tracking-tight text-[#1C1917] leading-tight" style={{ fontFamily: 'Manrope, sans-serif' }}>
+              Get Hours Back Every Week —{" "}
+              <span className="text-[#0F4C3A]">Without Losing Leads</span>
+            </h1>
+            
+            <p className="text-lg sm:text-xl text-[#57534E] max-w-2xl mx-auto leading-relaxed">
+              Know who to follow up with. Know when. Stop rewriting the same messages.
+              <span className="block mt-2 font-medium text-[#1C1917]">No CRM. No complexity. Just results.</span>
+            </p>
+            
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
+              <Button 
+                size="lg"
+                className="w-full sm:w-auto bg-[#0F4C3A] hover:bg-[#0d3f30] text-white text-base px-8 h-14 rounded-xl font-semibold shadow-lg shadow-[#0F4C3A]/20"
+                onClick={() => setShowAuthModal(true)}
+                data-testid="hero-cta-btn"
+              >
+                Start Free — No Credit Card Required
+                <ArrowRight className="w-5 h-5 ml-2" />
+              </Button>
+            </div>
+            
+            <p className="text-sm text-[#A8A29E]">
+              Free 14-day trial • Cancel anytime • Set up in 2 minutes
+            </p>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* Problem Section */}
+      <section className="py-16 md:py-24 px-4 sm:px-6 bg-white">
+        <div className="max-w-5xl mx-auto">
+          <AnimatedSection className="space-y-12">
+            <motion.div variants={fadeInUp} className="text-center space-y-4">
+              <h2 className="text-3xl sm:text-4xl font-bold text-[#1C1917]" style={{ fontFamily: 'Manrope, sans-serif' }}>
+                Following up shouldn't feel like a second job
+              </h2>
+              <p className="text-lg text-[#57534E] max-w-2xl mx-auto">
+                You're already busy. But leads slip through the cracks, and that costs you money.
+              </p>
+            </motion.div>
+            
+            <div className="grid md:grid-cols-3 gap-6">
+              {[
+                {
+                  icon: Brain,
+                  title: "Mental overload",
+                  description: "Trying to remember who needs a follow-up and when is exhausting."
+                },
+                {
+                  icon: MessageSquare,
+                  title: "Repetitive writing",
+                  description: "Typing the same \"just checking in\" emails over and over wastes time."
+                },
+                {
+                  icon: AlertCircle,
+                  title: "CRMs are bloated",
+                  description: "Traditional CRMs have too many features you don't need and don't use."
+                }
+              ].map((item, index) => (
+                <motion.div
+                  key={index}
+                  variants={fadeInUp}
+                  className="p-6 rounded-2xl bg-stone-50 border border-stone-100"
+                >
+                  <div className="w-12 h-12 rounded-xl bg-red-50 flex items-center justify-center mb-4">
+                    <item.icon className="w-6 h-6 text-red-500" />
+                  </div>
+                  <h3 className="text-lg font-semibold text-[#1C1917] mb-2">{item.title}</h3>
+                  <p className="text-[#57534E]">{item.description}</p>
+                </motion.div>
+              ))}
+            </div>
+          </AnimatedSection>
+        </div>
+      </section>
+
+      {/* Solution Section */}
+      <section className="py-16 md:py-24 px-4 sm:px-6">
+        <div className="max-w-5xl mx-auto">
+          <AnimatedSection className="space-y-12">
+            <motion.div variants={fadeInUp} className="text-center space-y-4">
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-[#E8F3F1] rounded-full text-[#0F4C3A] text-sm font-medium">
+                The Solution
+              </div>
+              <h2 className="text-3xl sm:text-4xl font-bold text-[#1C1917]" style={{ fontFamily: 'Manrope, sans-serif' }}>
+                One simple place for what matters today
+              </h2>
+              <p className="text-lg text-[#57534E] max-w-2xl mx-auto">
+                NudgeLead replaces mental reminders and manual follow-up with a calm, focused dashboard that tells you exactly what to do.
+              </p>
+            </motion.div>
+
+            <motion.div variants={fadeInUp} className="grid md:grid-cols-2 gap-8 items-center">
+              <div className="space-y-6">
+                {[
+                  {
+                    icon: Inbox,
+                    title: "See who needs attention",
+                    description: "Your daily dashboard shows overdue leads, today's follow-ups, and upcoming tasks at a glance."
+                  },
+                  {
+                    icon: Send,
+                    title: "Ready-made message suggestions",
+                    description: "Get contextual follow-up messages you can copy, edit, or send — no more blank page anxiety."
+                  },
+                  {
+                    icon: Timer,
+                    title: "Finish in minutes, not hours",
+                    description: "Complete your daily follow-ups in 5-10 minutes instead of scattered throughout the day."
+                  }
+                ].map((item, index) => (
+                  <div key={index} className="flex gap-4">
+                    <div className="w-10 h-10 rounded-lg bg-[#E8F3F1] flex items-center justify-center flex-shrink-0">
+                      <item.icon className="w-5 h-5 text-[#0F4C3A]" />
+                    </div>
+                    <div>
+                      <h3 className="font-semibold text-[#1C1917] mb-1">{item.title}</h3>
+                      <p className="text-sm text-[#57534E]">{item.description}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              
+              {/* Mock Dashboard Preview */}
+              <div className="bg-white rounded-2xl border border-stone-200 shadow-xl p-6 space-y-4">
+                <div className="flex items-center gap-2 text-sm text-[#57534E]">
+                  <span className="font-medium text-[#1C1917]">Today's Dashboard</span>
+                </div>
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="bg-stone-50 rounded-xl p-4 text-center">
+                    <div className="text-2xl font-bold text-[#1C1917]">24</div>
+                    <div className="text-xs text-[#57534E]">Total Leads</div>
+                  </div>
+                  <div className="bg-amber-50 rounded-xl p-4 text-center">
+                    <div className="text-2xl font-bold text-amber-600">5</div>
+                    <div className="text-xs text-[#57534E]">Due Today</div>
+                  </div>
+                  <div className="bg-red-50 rounded-xl p-4 text-center">
+                    <div className="text-2xl font-bold text-red-500">2</div>
+                    <div className="text-xs text-[#57534E]">Overdue</div>
+                  </div>
+                </div>
+                <div className="space-y-2 pt-2">
+                  <div className="text-xs font-medium text-[#57534E] uppercase tracking-wide">Follow up today</div>
+                  {["Sarah M. — Actively looking", "Mike R. — Looking soon", "Jennifer L. — Referral"].map((name, i) => (
+                    <div key={i} className="flex items-center justify-between p-3 bg-stone-50 rounded-lg">
+                      <span className="text-sm text-[#1C1917]">{name}</span>
+                      <Button size="sm" variant="ghost" className="h-7 text-xs text-[#0F4C3A]">
+                        Nudge
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </motion.div>
+          </AnimatedSection>
+        </div>
+      </section>
+
+      {/* How It Works */}
+      <section id="how-it-works" className="py-16 md:py-24 px-4 sm:px-6 bg-white">
+        <div className="max-w-5xl mx-auto">
+          <AnimatedSection className="space-y-12">
+            <motion.div variants={fadeInUp} className="text-center space-y-4">
+              <h2 className="text-3xl sm:text-4xl font-bold text-[#1C1917]" style={{ fontFamily: 'Manrope, sans-serif' }}>
+                How it works
+              </h2>
+              <p className="text-lg text-[#57534E]">
+                Three simple steps to never lose a lead again
+              </p>
+            </motion.div>
+
+            <div className="grid md:grid-cols-3 gap-8">
+              {[
+                {
+                  step: "1",
+                  title: "Add a lead in 30 seconds",
+                  description: "Name, contact info, and a simple categorization. That's it. No endless fields or required data.",
+                  icon: User
+                },
+                {
+                  step: "2",
+                  title: "Check your daily dashboard",
+                  description: "See total leads, who needs follow-up today, and any overdue contacts at a glance.",
+                  icon: Calendar
+                },
+                {
+                  step: "3",
+                  title: "Send with suggested messages",
+                  description: "Use our message suggestions or write your own. Copy, edit, send. Done.",
+                  icon: Send
+                }
+              ].map((item, index) => (
+                <motion.div
+                  key={index}
+                  variants={fadeInUp}
+                  className="relative"
+                >
+                  <div className="text-center space-y-4">
+                    <div className="w-16 h-16 mx-auto rounded-2xl bg-[#E8F3F1] flex items-center justify-center">
+                      <item.icon className="w-7 h-7 text-[#0F4C3A]" />
+                    </div>
+                    <div className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-[#0F4C3A] text-white text-sm font-bold">
+                      {item.step}
+                    </div>
+                    <h3 className="text-xl font-semibold text-[#1C1917]">{item.title}</h3>
+                    <p className="text-[#57534E]">{item.description}</p>
+                  </div>
+                </motion.div>
+              ))}
+            </div>
+          </AnimatedSection>
+        </div>
+      </section>
+
+      {/* Dashboard Positioning */}
+      <section className="py-16 md:py-24 px-4 sm:px-6 bg-[#0F4C3A]">
+        <div className="max-w-4xl mx-auto text-center">
+          <AnimatedSection className="space-y-6">
+            <motion.h2 variants={fadeInUp} className="text-3xl sm:text-4xl font-bold text-white" style={{ fontFamily: 'Manrope, sans-serif' }}>
+              An at-a-glance snapshot — not another analytics tool
+            </motion.h2>
+            <motion.p variants={fadeInUp} className="text-lg text-[#A7C4BC] max-w-2xl mx-auto">
+              No charts. No pipelines. No reports. Just instant clarity on what matters today so you can take action, not analyze data.
+            </motion.p>
+            <motion.div variants={fadeInUp} className="flex flex-wrap justify-center gap-4 pt-4">
+              {["No analytics dashboards", "No sales pipelines", "No complex reports"].map((item, i) => (
+                <div key={i} className="flex items-center gap-2 px-4 py-2 bg-white/10 rounded-full text-white text-sm">
+                  <X className="w-4 h-4 text-red-400" />
+                  {item}
+                </div>
+              ))}
+            </motion.div>
+          </AnimatedSection>
+        </div>
+      </section>
+
+      {/* Features Section */}
+      <section id="features" className="py-16 md:py-24 px-4 sm:px-6">
+        <div className="max-w-5xl mx-auto">
+          <AnimatedSection className="space-y-12">
+            <motion.div variants={fadeInUp} className="text-center space-y-4">
+              <h2 className="text-3xl sm:text-4xl font-bold text-[#1C1917]" style={{ fontFamily: 'Manrope, sans-serif' }}>
+                Features that save you time
+              </h2>
+              <p className="text-lg text-[#57534E]">
+                Every feature is designed for one purpose: get you back to what you do best
+              </p>
+            </motion.div>
+
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {[
+                {
+                  icon: Zap,
+                  title: "At-a-glance dashboard",
+                  description: "See everything important in seconds — overdue, today, upcoming."
+                },
+                {
+                  icon: Calendar,
+                  title: "Daily follow-up reminders",
+                  description: "Know exactly who needs attention today without thinking about it."
+                },
+                {
+                  icon: MessageSquare,
+                  title: "Message suggestions",
+                  description: "AI-powered message ideas so you don't have to start from scratch."
+                },
+                {
+                  icon: Users,
+                  title: "Simple categorization",
+                  description: "Tag leads by situation — actively looking, browsing, referral, etc."
+                },
+                {
+                  icon: CheckCircle2,
+                  title: "Works with your tools",
+                  description: "Copy messages to any email client, CRM, or messaging app."
+                },
+                {
+                  icon: Clock,
+                  title: "5-minute daily routine",
+                  description: "Complete all your follow-ups in a single focused session."
+                }
+              ].map((feature, index) => (
+                <motion.div
+                  key={index}
+                  variants={fadeInUp}
+                  className="p-6 rounded-2xl bg-white border border-stone-100 hover:border-[#0F4C3A]/20 hover:shadow-lg transition-all duration-300"
+                >
+                  <div className="w-12 h-12 rounded-xl bg-[#E8F3F1] flex items-center justify-center mb-4">
+                    <feature.icon className="w-6 h-6 text-[#0F4C3A]" />
+                  </div>
+                  <h3 className="text-lg font-semibold text-[#1C1917] mb-2">{feature.title}</h3>
+                  <p className="text-[#57534E] text-sm">{feature.description}</p>
+                </motion.div>
+              ))}
+            </div>
+          </AnimatedSection>
+        </div>
+      </section>
+
+      {/* Who It's For */}
+      <section className="py-16 md:py-24 px-4 sm:px-6 bg-white">
+        <div className="max-w-5xl mx-auto">
+          <AnimatedSection className="space-y-12">
+            <motion.div variants={fadeInUp} className="text-center space-y-4">
+              <h2 className="text-3xl sm:text-4xl font-bold text-[#1C1917]" style={{ fontFamily: 'Manrope, sans-serif' }}>
+                Is NudgeLead for you?
+              </h2>
+            </motion.div>
+
+            <div className="grid md:grid-cols-2 gap-8">
+              <motion.div variants={fadeInUp} className="p-8 rounded-2xl bg-[#E8F3F1] border border-[#0F4C3A]/10">
+                <div className="flex items-center gap-2 mb-6">
+                  <Check className="w-6 h-6 text-[#0F4C3A]" />
+                  <h3 className="text-xl font-semibold text-[#0F4C3A]">Perfect for</h3>
+                </div>
+                <ul className="space-y-4">
+                  {[
+                    "Real estate agents managing multiple leads",
+                    "Contractors juggling project inquiries",
+                    "Consultants with ongoing client touchpoints",
+                    "Small business owners handling inbound leads",
+                    "Solo professionals who hate traditional CRMs"
+                  ].map((item, i) => (
+                    <li key={i} className="flex items-start gap-3">
+                      <CheckCircle2 className="w-5 h-5 text-[#0F4C3A] flex-shrink-0 mt-0.5" />
+                      <span className="text-[#1C1917]">{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </motion.div>
+
+              <motion.div variants={fadeInUp} className="p-8 rounded-2xl bg-stone-50 border border-stone-200">
+                <div className="flex items-center gap-2 mb-6">
+                  <X className="w-6 h-6 text-[#57534E]" />
+                  <h3 className="text-xl font-semibold text-[#57534E]">Not designed for</h3>
+                </div>
+                <ul className="space-y-4">
+                  {[
+                    "Large enterprise sales teams",
+                    "Complex multi-stage sales pipelines",
+                    "Teams needing detailed analytics & reporting",
+                    "Organizations requiring team permissions"
+                  ].map((item, i) => (
+                    <li key={i} className="flex items-start gap-3">
+                      <X className="w-5 h-5 text-[#A8A29E] flex-shrink-0 mt-0.5" />
+                      <span className="text-[#57534E]">{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </motion.div>
+            </div>
+          </AnimatedSection>
+        </div>
+      </section>
+
+      {/* Pricing Section */}
+      <section id="pricing" className="py-16 md:py-24 px-4 sm:px-6">
+        <div className="max-w-3xl mx-auto">
+          <AnimatedSection className="space-y-8">
+            <motion.div variants={fadeInUp} className="text-center space-y-4">
+              <h2 className="text-3xl sm:text-4xl font-bold text-[#1C1917]" style={{ fontFamily: 'Manrope, sans-serif' }}>
+                Simple, honest pricing
+              </h2>
+              <p className="text-lg text-[#57534E]">
+                Start free. Upgrade when you're ready.
+              </p>
+            </motion.div>
+
+            <motion.div variants={fadeInUp} className="bg-white rounded-3xl border border-stone-200 shadow-xl overflow-hidden">
+              <div className="p-8 text-center border-b border-stone-100">
+                <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#E8F3F1] rounded-full text-[#0F4C3A] text-sm font-medium mb-4">
+                  14-day free trial
+                </div>
+                <div className="text-5xl font-bold text-[#1C1917] mb-2">Free</div>
+                <p className="text-[#57534E]">No credit card required to start</p>
+              </div>
+              <div className="p-8 space-y-4">
+                {[
+                  "Unlimited leads",
+                  "Daily follow-up dashboard",
+                  "AI message suggestions",
+                  "Simple lead categorization",
+                  "Email & chat support"
+                ].map((feature, i) => (
+                  <div key={i} className="flex items-center gap-3">
+                    <CheckCircle2 className="w-5 h-5 text-[#0F4C3A]" />
+                    <span className="text-[#1C1917]">{feature}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="p-8 bg-stone-50">
+                <Button 
+                  size="lg"
+                  className="w-full bg-[#0F4C3A] hover:bg-[#0d3f30] text-white h-14 rounded-xl font-semibold text-base"
+                  onClick={() => setShowAuthModal(true)}
+                  data-testid="pricing-cta-btn"
+                >
+                  Start Your Free Trial
+                  <ArrowRight className="w-5 h-5 ml-2" />
+                </Button>
+                <p className="text-center text-sm text-[#A8A29E] mt-4">
+                  Cancel anytime • No long-term contracts
+                </p>
+              </div>
+            </motion.div>
+          </AnimatedSection>
+        </div>
+      </section>
+
+      {/* Final CTA */}
+      <section className="py-16 md:py-24 px-4 sm:px-6 bg-[#0F4C3A]">
+        <div className="max-w-3xl mx-auto text-center">
+          <AnimatedSection className="space-y-8">
+            <motion.div variants={fadeInUp} className="space-y-4">
+              <h2 className="text-3xl sm:text-4xl font-bold text-white" style={{ fontFamily: 'Manrope, sans-serif' }}>
+                Get hours back every week
+              </h2>
+              <p className="text-lg text-[#A7C4BC] max-w-xl mx-auto">
+                Stop letting leads slip through the cracks. Stop rewriting the same messages. Start closing more deals with less stress.
+              </p>
+            </motion.div>
+            
+            <motion.div variants={fadeInUp}>
+              <Button 
+                size="lg"
+                className="bg-white text-[#0F4C3A] hover:bg-stone-100 text-base px-8 h-14 rounded-xl font-semibold shadow-lg"
+                onClick={() => setShowAuthModal(true)}
+                data-testid="final-cta-btn"
+              >
+                Start Free — No Credit Card Required
+                <ArrowRight className="w-5 h-5 ml-2" />
+              </Button>
+            </motion.div>
+          </AnimatedSection>
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer className="py-12 px-4 sm:px-6 border-t border-stone-100">
+        <div className="max-w-5xl mx-auto">
+          <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+            <div className="flex items-center gap-2">
+              <img 
+                src="https://customer-assets.emergentagent.com/job_nudgelead/artifacts/uaxmxhjy_NudgeLead%20Logo.png" 
+                alt="NudgeLead" 
+                className="h-8 w-auto object-contain"
+              />
+            </div>
+            <p className="text-sm text-[#A8A29E]">
+              © 2025 NudgeLead. Built for busy professionals who close deals.
+            </p>
+          </div>
+        </div>
+      </footer>
+
+      {/* Auth Modal */}
+      {showAuthModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div 
+            className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+            onClick={() => setShowAuthModal(false)}
+          />
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="relative w-full max-w-md"
+          >
+            <Card className="bg-white rounded-2xl shadow-2xl border-0" data-testid="auth-card">
+              <button 
+                onClick={() => setShowAuthModal(false)}
+                className="absolute top-4 right-4 p-2 rounded-full hover:bg-stone-100 transition-colors"
+              >
+                <X className="w-5 h-5 text-[#57534E]" />
+              </button>
+              <CardHeader className="space-y-2 pb-4 pt-8">
                 <CardTitle className="text-2xl font-bold text-center" style={{ fontFamily: 'Manrope, sans-serif' }}>
-                  Get Started
+                  Get Started Free
                 </CardTitle>
                 <CardDescription className="text-center text-[#57534E]">
-                  Start managing your leads smarter today
+                  No credit card required • Set up in 2 minutes
                 </CardDescription>
               </CardHeader>
-              <CardContent className="space-y-6">
+              <CardContent className="space-y-6 pb-8">
                 {/* Google Sign In */}
                 <Button 
                   variant="outline" 
@@ -231,15 +718,8 @@ export const Landing = () => {
                   </div>
                 </div>
 
-                <Tabs defaultValue="login" className="w-full">
+                <Tabs defaultValue="register" className="w-full">
                   <TabsList className="grid w-full grid-cols-2 mb-4 bg-stone-100 rounded-xl p-1">
-                    <TabsTrigger 
-                      value="login" 
-                      className="rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm"
-                      data-testid="login-tab"
-                    >
-                      Sign In
-                    </TabsTrigger>
                     <TabsTrigger 
                       value="register" 
                       className="rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm"
@@ -247,53 +727,14 @@ export const Landing = () => {
                     >
                       Sign Up
                     </TabsTrigger>
+                    <TabsTrigger 
+                      value="login" 
+                      className="rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm"
+                      data-testid="login-tab"
+                    >
+                      Sign In
+                    </TabsTrigger>
                   </TabsList>
-                  
-                  <TabsContent value="login">
-                    <form onSubmit={handleLogin} className="space-y-4">
-                      <div className="space-y-2">
-                        <Label htmlFor="login-email" className="text-[#57534E]">Email</Label>
-                        <div className="relative">
-                          <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#A8A29E]" />
-                          <Input
-                            id="login-email"
-                            type="email"
-                            placeholder="you@example.com"
-                            className="pl-10 h-12 rounded-xl bg-stone-50 border-stone-200 focus:ring-[#0F4C3A]/20"
-                            value={loginEmail}
-                            onChange={(e) => setLoginEmail(e.target.value)}
-                            required
-                            data-testid="login-email-input"
-                          />
-                        </div>
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="login-password" className="text-[#57534E]">Password</Label>
-                        <div className="relative">
-                          <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#A8A29E]" />
-                          <Input
-                            id="login-password"
-                            type="password"
-                            placeholder="••••••••"
-                            className="pl-10 h-12 rounded-xl bg-stone-50 border-stone-200 focus:ring-[#0F4C3A]/20"
-                            value={loginPassword}
-                            onChange={(e) => setLoginPassword(e.target.value)}
-                            required
-                            data-testid="login-password-input"
-                          />
-                        </div>
-                      </div>
-                      <Button 
-                        type="submit" 
-                        className="w-full h-12 rounded-xl bg-[#0F4C3A] hover:bg-[#0d3f30] text-white font-semibold btn-press"
-                        disabled={isLoading}
-                        data-testid="login-submit-btn"
-                      >
-                        {isLoading ? "Signing in..." : "Sign In"}
-                        <ArrowRight className="w-4 h-4 ml-2" />
-                      </Button>
-                    </form>
-                  </TabsContent>
                   
                   <TabsContent value="register">
                     <form onSubmit={handleRegister} className="space-y-4">
@@ -305,7 +746,7 @@ export const Landing = () => {
                             id="register-name"
                             type="text"
                             placeholder="John Smith"
-                            className="pl-10 h-12 rounded-xl bg-stone-50 border-stone-200 focus:ring-[#0F4C3A]/20"
+                            className="pl-10 h-12 rounded-xl bg-stone-50 border-stone-200"
                             value={registerName}
                             onChange={(e) => setRegisterName(e.target.value)}
                             required
@@ -321,7 +762,7 @@ export const Landing = () => {
                             id="register-email"
                             type="email"
                             placeholder="you@example.com"
-                            className="pl-10 h-12 rounded-xl bg-stone-50 border-stone-200 focus:ring-[#0F4C3A]/20"
+                            className="pl-10 h-12 rounded-xl bg-stone-50 border-stone-200"
                             value={registerEmail}
                             onChange={(e) => setRegisterEmail(e.target.value)}
                             required
@@ -337,7 +778,7 @@ export const Landing = () => {
                             id="register-password"
                             type="password"
                             placeholder="••••••••"
-                            className="pl-10 h-12 rounded-xl bg-stone-50 border-stone-200 focus:ring-[#0F4C3A]/20"
+                            className="pl-10 h-12 rounded-xl bg-stone-50 border-stone-200"
                             value={registerPassword}
                             onChange={(e) => setRegisterPassword(e.target.value)}
                             required
@@ -348,11 +789,57 @@ export const Landing = () => {
                       </div>
                       <Button 
                         type="submit" 
-                        className="w-full h-12 rounded-xl bg-[#0F4C3A] hover:bg-[#0d3f30] text-white font-semibold btn-press"
+                        className="w-full h-12 rounded-xl bg-[#0F4C3A] hover:bg-[#0d3f30] text-white font-semibold"
                         disabled={isLoading}
                         data-testid="register-submit-btn"
                       >
-                        {isLoading ? "Creating account..." : "Create Account"}
+                        {isLoading ? "Creating account..." : "Start Free Trial"}
+                        <ArrowRight className="w-4 h-4 ml-2" />
+                      </Button>
+                    </form>
+                  </TabsContent>
+                  
+                  <TabsContent value="login">
+                    <form onSubmit={handleLogin} className="space-y-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="login-email" className="text-[#57534E]">Email</Label>
+                        <div className="relative">
+                          <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#A8A29E]" />
+                          <Input
+                            id="login-email"
+                            type="email"
+                            placeholder="you@example.com"
+                            className="pl-10 h-12 rounded-xl bg-stone-50 border-stone-200"
+                            value={loginEmail}
+                            onChange={(e) => setLoginEmail(e.target.value)}
+                            required
+                            data-testid="login-email-input"
+                          />
+                        </div>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="login-password" className="text-[#57534E]">Password</Label>
+                        <div className="relative">
+                          <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#A8A29E]" />
+                          <Input
+                            id="login-password"
+                            type="password"
+                            placeholder="••••••••"
+                            className="pl-10 h-12 rounded-xl bg-stone-50 border-stone-200"
+                            value={loginPassword}
+                            onChange={(e) => setLoginPassword(e.target.value)}
+                            required
+                            data-testid="login-password-input"
+                          />
+                        </div>
+                      </div>
+                      <Button 
+                        type="submit" 
+                        className="w-full h-12 rounded-xl bg-[#0F4C3A] hover:bg-[#0d3f30] text-white font-semibold"
+                        disabled={isLoading}
+                        data-testid="login-submit-btn"
+                      >
+                        {isLoading ? "Signing in..." : "Sign In"}
                         <ArrowRight className="w-4 h-4 ml-2" />
                       </Button>
                     </form>
@@ -366,14 +853,7 @@ export const Landing = () => {
             </Card>
           </motion.div>
         </div>
-      </main>
-
-      {/* Footer */}
-      <footer className="py-8 px-6 border-t border-stone-100">
-        <div className="max-w-7xl mx-auto text-center text-sm text-[#A8A29E]">
-          © 2024 NudgeLead. Built for agents who close deals.
-        </div>
-      </footer>
+      )}
     </div>
   );
 };
