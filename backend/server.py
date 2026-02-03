@@ -91,7 +91,7 @@ class LeadResponse(LeadBase):
 
 class AIFollowUpRequest(BaseModel):
     lead_id: str
-    tone: str = "email"  # email or sms
+    tone: str = "email"  # email, sms, or phone
 
 class AIFollowUpResponse(BaseModel):
     reason: str
