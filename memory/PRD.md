@@ -34,13 +34,26 @@ Build NudgeLead - an AI-powered follow-up assistant for real estate agents that 
 - ✅ Today's Nudges section
 - ✅ Upcoming follow-ups section
 - ✅ Empty state for new users
+- ✅ "Contacted" one-click button on lead cards
+- ✅ "Nudge" button (renamed from "Suggest") on lead cards
 
 ### AI Integration
 - ✅ OpenAI GPT-5.2 via Emergent LLM key
 - ✅ AI suggests follow-up reason + message
-- ✅ Toggle between email and SMS tone
-- ✅ Editable message output with copy button
+- ✅ Message type selector: Email / Text (SMS) / Phone Script
+- ✅ Editable message output with inline copy button ("Copied!" feedback)
 - ✅ AI suggestion history per lead
+- ✅ Phone Script generates conversational talking points/bullet format
+
+### Auto Follow-Up Timeline
+- ✅ Auto-suggest follow-up date on lead creation based on situation
+- ✅ Auto-suggest next follow-up date when marked as contacted
+- ✅ Situation-based timing rules:
+  - Actively looking: 1 day (new), 2 days (after contact)
+  - Looking soon: 3 days (new), 7 days (after contact)
+  - Just browsing: 7 days (new), 14 days (after contact)
+  - Past client/referral: 14 days (new), 30 days (after contact)
+  - Unknown: 3 days (new), 5 days (after contact)
 
 ### UI/UX
 - ✅ Clean modern design following design guidelines
