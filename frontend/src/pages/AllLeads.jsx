@@ -319,6 +319,7 @@ export const AllLeads = () => {
                     onView={handleViewLead}
                     onAISuggest={handleAISuggest}
                     onQuickUpdate={handleQuickUpdate}
+                    onLeadUpdate={handleLeadUpdate}
                   />
                 </motion.div>
               ))
