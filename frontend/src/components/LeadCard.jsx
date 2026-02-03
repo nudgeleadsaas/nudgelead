@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Sparkles, Phone, Mail, Calendar, Clock, MoreHorizontal } from "lucide-react";
+import { Sparkles, Phone, Mail, Calendar, Clock, MoreHorizontal, CheckCircle2 } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -9,12 +9,17 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { format, parseISO, differenceInDays, isToday, isPast } from "date-fns";
+import { toast } from "sonner";
+import axios from "axios";
+
+const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 export const LeadCard = ({ 
   lead, 
   onView, 
   onAISuggest, 
   onQuickUpdate,
+  onLeadUpdate,
   urgency = "normal" // "overdue", "today", "upcoming", "normal"
 }) => {
   const getStatusColor = (status) => {
