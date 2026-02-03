@@ -156,6 +156,17 @@ export const LeadCard = ({
           <Button
             variant="outline"
             size="sm"
+            className="h-9 px-3 rounded-lg border-stone-200 text-[#57534E] hover:bg-stone-50 font-medium"
+            onClick={handleMarkContacted}
+            data-testid={`mark-contacted-btn-${lead.lead_id}`}
+          >
+            <CheckCircle2 className="w-4 h-4 mr-1.5" />
+            Contacted
+          </Button>
+          
+          <Button
+            variant="outline"
+            size="sm"
             className="h-9 px-3 rounded-lg bg-[#E8F3F1] border-[#E8F3F1] text-[#0F4C3A] hover:bg-[#d9ebe8] font-medium"
             onClick={(e) => {
               e.stopPropagation();
@@ -164,7 +175,7 @@ export const LeadCard = ({
             data-testid={`ai-suggest-btn-${lead.lead_id}`}
           >
             <Sparkles className="w-4 h-4 mr-1.5" />
-            Suggest
+            Nudge
           </Button>
           
           <DropdownMenu>
@@ -181,14 +192,6 @@ export const LeadCard = ({
                 }}
               >
                 View Details
-              </DropdownMenuItem>
-              <DropdownMenuItem 
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onQuickUpdate(lead, "last_contacted", new Date().toISOString().split('T')[0]);
-                }}
-              >
-                Mark as Contacted
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
