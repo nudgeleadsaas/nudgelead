@@ -504,6 +504,41 @@ async def delete_lead(lead_id: str, user: dict = Depends(get_current_user)):
         raise HTTPException(status_code=404, detail="Lead not found")
     return {"message": "Lead deleted"}
 
+@api_router.post("/leads/{lead_id}/mark-contacted")
+async def mark_lead_contacted(lead_id: str, user: dict = Depends(get_current_user)):
+    """Mark a lead as contacted and auto-suggest next follow-up date"""
+    existing = await db.leads.find_one(
+        {"lead_id": lead_id, "user_id": user["user_id"]},
+        {"_id": 0}
+    )
+    if not existing:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    situation = existing.get("situation")
+    
+    # Calculate next follow-up date
+    next_followup = calculate_suggested_followup_date(
+        situation=situation,
+        is_after_contact=True
+    )
+    
+    # Update lead
+    await db.leads.update_one(
+        {"lead_id": lead_id},
+        {"$set": {
+            "last_contacted": today,
+            "follow_up_date": next_followup
+        }}
+    )
+    
+    updated = await db.leads.find_one({"lead_id": lead_id}, {"_id": 0})
+    return {
+        "lead": LeadResponse(**updated),
+        "next_followup_date": next_followup,
+        "message": f"Marked as contacted. Next follow-up suggested for {next_followup}"
+    }
+
 # ============ AI FOLLOW-UP ROUTES ============
 
 @api_router.post("/ai/suggest", response_model=AIFollowUpResponse)
