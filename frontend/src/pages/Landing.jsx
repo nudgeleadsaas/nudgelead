@@ -158,7 +158,7 @@ export const Landing = () => {
           <div className="flex items-center justify-between h-16">
             <div className="flex items-center gap-2">
               <img 
-                src="https://customer-assets.emergentagent.com/job_nudgelead/artifacts/uaxmxhjy_NudgeLead%20Logo.png" 
+                src="https://customer-assets.emergentagent.com/job_realestate-ai-153/artifacts/s72b3dht_Photoroom_20260203_172516.png" 
                 alt="NudgeLead" 
                 className="h-10 w-auto object-contain"
               />
@@ -653,7 +653,7 @@ export const Landing = () => {
           <div className="flex flex-col md:flex-row items-center justify-between gap-6">
             <div className="flex items-center gap-2">
               <img 
-                src="https://customer-assets.emergentagent.com/job_nudgelead/artifacts/uaxmxhjy_NudgeLead%20Logo.png" 
+                src="https://customer-assets.emergentagent.com/job_realestate-ai-153/artifacts/s72b3dht_Photoroom_20260203_172516.png" 
                 alt="NudgeLead" 
                 className="h-8 w-auto object-contain"
               />
