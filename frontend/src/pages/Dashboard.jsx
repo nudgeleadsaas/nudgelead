@@ -250,6 +250,7 @@ export const Dashboard = () => {
                       onView={handleViewLead}
                       onAISuggest={handleAISuggest}
                       onQuickUpdate={handleQuickUpdate}
+                      onLeadUpdate={handleLeadUpdate}
                     />
                   ))}
                   {dashboardData.overdue.length > 5 && (
