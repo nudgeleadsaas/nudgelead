@@ -225,6 +225,12 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
                     Text Message (SMS)
                   </div>
                 </SelectItem>
+                <SelectItem value="phone">
+                  <div className="flex items-center gap-2">
+                    <Phone className="w-4 h-4" />
+                    Phone Script
+                  </div>
+                </SelectItem>
               </SelectContent>
             </Select>
           </div>
