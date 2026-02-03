@@ -67,7 +67,7 @@ export const Sidebar = ({ user, onAddLead }) => {
       {/* Logo */}
       <div className="px-4 py-1 border-b border-stone-100">
         <img 
-          src="https://customer-assets.emergentagent.com/job_nudgelead/artifacts/uaxmxhjy_NudgeLead%20Logo.png" 
+          src="https://customer-assets.emergentagent.com/job_realestate-ai-153/artifacts/s72b3dht_Photoroom_20260203_172516.png" 
           alt="NudgeLead" 
           className="h-48 w-auto object-contain"
         />
