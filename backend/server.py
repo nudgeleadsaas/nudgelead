@@ -576,8 +576,18 @@ async def suggest_followup(request: AIFollowUpRequest, user: dict = Depends(get_
     lead_name = f"{lead['first_name']} {lead['last_name']}"
     status = lead.get("status", "Unknown")
     notes = lead.get("notes", "No notes")
-    tone = "email" if request.tone == "email" else "text message (SMS)"
     agent_name = user.get("name", "Agent")
+    
+    # Determine tone type for prompt
+    if request.tone == "email":
+        tone_desc = "email"
+        tone_instructions = "Write a professional, complete email message with a subject-ready body. Can be 2-4 paragraphs."
+    elif request.tone == "sms":
+        tone_desc = "text message (SMS)"
+        tone_instructions = "Write a short, casual text message. Keep it under 300 characters. Be friendly and direct."
+    else:  # phone
+        tone_desc = "phone call script"
+        tone_instructions = "Write conversational talking points or a short phone script. Include a greeting, main points to cover, and a closing. Format as bullet points or short paragraphs."
     
     # Import and use OpenAI via emergentintegrations
     from emergentintegrations.llm.chat import LlmChat, UserMessage
@@ -599,13 +609,16 @@ Guidelines:
 - Sign the message with the agent's actual name ({agent_name}), NOT "[Your Name]"
 - Do NOT include placeholders like [Your Phone] or [Your Brokerage] - just end with the agent's name
 
+Message type specific instructions:
+{tone_instructions}
+
 You will respond in JSON format with two fields:
 - "reason": A brief explanation of WHY this is a good time to follow up (1-2 sentences)
 - "message": The actual follow-up message to send (signed with {agent_name})
 
 Do NOT include any markdown formatting or code blocks in your response. Just return valid JSON."""
 
-    prompt = f"""Generate a follow-up {tone} for this real estate lead:
+    prompt = f"""Generate a follow-up {tone_desc} for this real estate lead:
 
 Agent Name: {agent_name}
 Lead Name: {lead_name}
