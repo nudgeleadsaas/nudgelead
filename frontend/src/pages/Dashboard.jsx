@@ -297,6 +297,7 @@ export const Dashboard = () => {
                       onView={handleViewLead}
                       onAISuggest={handleAISuggest}
                       onQuickUpdate={handleQuickUpdate}
+                      onLeadUpdate={handleLeadUpdate}
                     />
                   ))}
                 </div>
