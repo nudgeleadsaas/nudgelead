@@ -69,6 +69,23 @@ export const LeadCard = ({
     return { text: format(date, "MMM d"), urgent: false };
   };
 
+  const handleMarkContacted = async (e) => {
+    e.stopPropagation();
+    try {
+      const response = await axios.post(
+        `${API}/leads/${lead.lead_id}/mark-contacted`,
+        {},
+        { withCredentials: true }
+      );
+      toast.success(response.data.message);
+      if (onLeadUpdate) {
+        onLeadUpdate(response.data.lead);
+      }
+    } catch (error) {
+      toast.error("Failed to mark as contacted");
+    }
+  };
+
   const followUpInfo = getFollowUpText();
 
   return (
