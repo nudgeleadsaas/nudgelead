@@ -104,6 +104,11 @@ export const Dashboard = () => {
     }
   };
 
+  const handleLeadUpdate = (updatedLead) => {
+    // Refresh dashboard to reflect changes
+    fetchDashboard();
+  };
+
   const handleReschedule = (lead) => {
     setSelectedLead(lead);
     setShowReschedule(true);
