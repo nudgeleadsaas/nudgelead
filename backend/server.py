@@ -348,15 +348,57 @@ async def logout(request: Request, response: Response):
     response.delete_cookie(key="session_token", path="/")
     return {"message": "Logged out"}
 
+# ============ HELPER FUNCTIONS ============
+
+def calculate_suggested_followup_date(situation: str = None, is_after_contact: bool = False) -> str:
+    """Calculate suggested follow-up date based on lead situation and contact status"""
+    today = datetime.now(timezone.utc)
+    
+    if is_after_contact:
+        # After contact, suggest based on situation
+        if situation == "Actively looking":
+            days = 2
+        elif situation == "Looking soon (30–90 days)":
+            days = 7
+        elif situation == "Just browsing":
+            days = 14
+        elif situation == "Past client / referral":
+            days = 30
+        else:
+            days = 5  # Default after contact
+    else:
+        # New lead, suggest based on situation
+        if situation == "Actively looking":
+            days = 1
+        elif situation == "Looking soon (30–90 days)":
+            days = 3
+        elif situation == "Just browsing":
+            days = 7
+        elif situation == "Past client / referral":
+            days = 14
+        else:
+            days = 3  # Default for new leads
+    
+    return (today + timedelta(days=days)).strftime("%Y-%m-%d")
+
 # ============ LEAD ROUTES ============
 
 @api_router.post("/leads", response_model=LeadResponse)
 async def create_lead(lead: LeadCreate, user: dict = Depends(get_current_user)):
     lead_id = f"lead_{uuid.uuid4().hex[:12]}"
+    lead_data = lead.model_dump()
+    
+    # Auto-suggest follow-up date if not provided
+    if not lead_data.get("follow_up_date"):
+        lead_data["follow_up_date"] = calculate_suggested_followup_date(
+            situation=lead_data.get("situation"),
+            is_after_contact=False
+        )
+    
     lead_doc = {
         "lead_id": lead_id,
         "user_id": user["user_id"],
-        **lead.model_dump(),
+        **lead_data,
         "created_at": datetime.now(timezone.utc).isoformat()
     }
     await db.leads.insert_one(lead_doc)
