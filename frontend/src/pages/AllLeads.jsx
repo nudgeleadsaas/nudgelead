@@ -136,6 +136,11 @@ export const AllLeads = () => {
     }
   };
 
+  const handleLeadUpdate = (updatedLead) => {
+    // Refresh leads to reflect changes
+    fetchLeads();
+  };
+
   const handleAddLead = () => {
     setEditingLead(null);
     setIsLeadModalOpen(true);
