@@ -390,7 +390,26 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <Label className="text-[#57534E]">Suggested Message</Label>
-                    <span className="text-xs text-[#A8A29E]">Edit as needed</span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={handleCopy}
+                        className="flex items-center gap-1.5 text-xs text-[#0F4C3A] hover:text-[#0d3f30] transition-colors px-2 py-1 rounded-md hover:bg-[#E8F3F1]"
+                        data-testid="inline-copy-btn"
+                      >
+                        {copied ? (
+                          <>
+                            <Check className="w-3.5 h-3.5" />
+                            <span>Copied!</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-3.5 h-3.5" />
+                            <span>Copy</span>
+                          </>
+                        )}
+                      </button>
+                      <span className="text-xs text-[#A8A29E]">Edit as needed</span>
+                    </div>
                   </div>
                   <div className="ai-gradient-border">
                     <Textarea
