@@ -571,32 +571,38 @@ export const Landing = () => {
           <AnimatedSection className="space-y-8">
             <motion.div variants={fadeInUp} className="text-center space-y-4">
               <h2 className="text-3xl sm:text-4xl font-bold text-[#1C1917]" style={{ fontFamily: 'Manrope, sans-serif' }}>
-                Simple, honest pricing
+                Simple, Transparent Pricing
               </h2>
-              <p className="text-lg text-[#57534E]">
-                Start free. Upgrade when you're ready.
+              <p className="text-lg text-[#57534E] max-w-xl mx-auto">
+                Start your 14-day free trial and see how much easier lead follow-up can be. After the trial, your subscription automatically continues at $29/month. Cancel anytime — no surprises.
               </p>
             </motion.div>
 
             <motion.div variants={fadeInUp} className="bg-white rounded-3xl border border-stone-200 shadow-xl overflow-hidden">
               <div className="p-8 text-center border-b border-stone-100">
                 <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#E8F3F1] rounded-full text-[#0F4C3A] text-sm font-medium mb-4">
-                  14-day free trial
+                  14-Day Free Trial
                 </div>
-                <div className="text-5xl font-bold text-[#1C1917] mb-2">Free</div>
-                <p className="text-[#57534E]">No credit card required to start</p>
+                <div className="flex items-baseline justify-center gap-1 mb-2">
+                  <span className="text-5xl font-bold text-[#1C1917]">$29</span>
+                  <span className="text-xl text-[#57534E]">/month</span>
+                </div>
+                <p className="text-[#57534E]">after your free trial ends</p>
               </div>
               <div className="p-8 space-y-4">
                 {[
-                  "Unlimited leads",
-                  "Daily follow-up dashboard",
-                  "AI message suggestions",
-                  "Simple lead categorization",
-                  "Email & chat support"
+                  { text: "Save Time", desc: "Automatic follow-up reminders keep you on track" },
+                  { text: "Never Lose a Lead", desc: "Keep your contacts organized and prioritized" },
+                  { text: "Boost Conversions", desc: "Know exactly who to follow up with and when" },
+                  { text: "AI Message Suggestions", desc: "Get personalized messages in seconds" },
+                  { text: "Unlimited Leads", desc: "No caps on your growth" }
                 ].map((feature, i) => (
-                  <div key={i} className="flex items-center gap-3">
-                    <CheckCircle2 className="w-5 h-5 text-[#0F4C3A]" />
-                    <span className="text-[#1C1917]">{feature}</span>
+                  <div key={i} className="flex items-start gap-3">
+                    <CheckCircle2 className="w-5 h-5 text-[#0F4C3A] flex-shrink-0 mt-0.5" />
+                    <div>
+                      <span className="text-[#1C1917] font-medium">{feature.text}</span>
+                      <span className="text-[#57534E]"> — {feature.desc}</span>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -607,14 +613,57 @@ export const Landing = () => {
                   onClick={() => setShowAuthModal(true)}
                   data-testid="pricing-cta-btn"
                 >
-                  Start Your Free Trial
+                  Start Free Trial
                   <ArrowRight className="w-5 h-5 ml-2" />
                 </Button>
-                <p className="text-center text-sm text-[#A8A29E] mt-4">
-                  Cancel anytime • No long-term contracts
+                <p className="text-center text-sm text-[#57534E] mt-4">
+                  Enter your card now. No charge until your trial ends.
                 </p>
               </div>
             </motion.div>
+          </AnimatedSection>
+        </div>
+      </section>
+
+      {/* FAQ Section */}
+      <section className="py-16 md:py-24 px-4 sm:px-6 bg-white">
+        <div className="max-w-3xl mx-auto">
+          <AnimatedSection className="space-y-8">
+            <motion.div variants={fadeInUp} className="text-center space-y-4">
+              <h2 className="text-3xl sm:text-4xl font-bold text-[#1C1917]" style={{ fontFamily: 'Manrope, sans-serif' }}>
+                Frequently Asked Questions
+              </h2>
+            </motion.div>
+
+            <div className="space-y-4">
+              {[
+                {
+                  question: "Do I need a credit card to start?",
+                  answer: "Yes, we ask for your card upfront to ensure a seamless experience. Your card won't be charged until the 14-day trial ends."
+                },
+                {
+                  question: "What happens after the trial ends?",
+                  answer: "Your subscription automatically continues at $29/month unless canceled. You'll get full access to all features with no interruption."
+                },
+                {
+                  question: "Can I cancel anytime?",
+                  answer: "Absolutely. Cancel anytime during your trial or subscription — no long-term commitment, no questions asked."
+                },
+                {
+                  question: "Is my data secure?",
+                  answer: "Yes. We use industry-standard encryption and never share your data with third parties. Your leads are your business."
+                }
+              ].map((faq, i) => (
+                <motion.div
+                  key={i}
+                  variants={fadeInUp}
+                  className="p-6 rounded-2xl bg-stone-50 border border-stone-100"
+                >
+                  <h3 className="text-lg font-semibold text-[#1C1917] mb-2">{faq.question}</h3>
+                  <p className="text-[#57534E]">{faq.answer}</p>
+                </motion.div>
+              ))}
+            </div>
           </AnimatedSection>
         </div>
       </section>
