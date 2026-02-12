@@ -78,6 +78,16 @@ Build NudgeLead - an AI-powered follow-up assistant for real estate agents that 
 - ✅ How it works: 3-step process
 - ✅ Dashboard positioning: "At-a-glance snapshot, not analytics tool"
 - ✅ Features section: 6 time-saving features
+
+### Stripe Trial Copy Update (Feb 12, 2026)
+- ✅ Hero: "Never Miss a Lead Again — Try NudgeLead Free for 14 Days"
+- ✅ Subheadline: "Only $29/month after your trial. Cancel anytime."
+- ✅ CTA: "Start My Free Trial" with card required microcopy
+- ✅ How It Works: Updated 3 steps for trial flow
+- ✅ Pricing: "$29/month after your free trial ends" with benefit bullets
+- ✅ FAQ Section: Credit card, after trial, cancellation policy questions
+- ✅ Final CTA: "Start Free Trial – Cancel Anytime"
+- ✅ Auth Modal: Updated copy emphasizing 14-day trial + $29/month
 - ✅ Who it's for / Not for: Clear target audience definition
 - ✅ Pricing section: Free trial, no credit card required
 - ✅ Multiple CTAs throughout the page
