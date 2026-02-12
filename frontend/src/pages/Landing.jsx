@@ -898,8 +898,8 @@ export const Landing = () => {
                   </TabsContent>
                 </Tabs>
 
-                <p className="text-xs text-center text-[#A8A29E]">
-                  By continuing, you agree to our Terms of Service and Privacy Policy.
+                <p className="text-xs text-center text-[#57534E]">
+                  Your card won't be charged until your 14-day trial ends.
                 </p>
               </CardContent>
             </Card>
