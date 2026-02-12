@@ -187,7 +187,7 @@ export const Landing = () => {
                 onClick={() => setShowAuthModal(true)}
                 data-testid="nav-cta-btn"
               >
-                Start Free
+                Start Free Trial
               </Button>
             </div>
           </div>
@@ -205,17 +205,17 @@ export const Landing = () => {
           >
             <div className="inline-flex items-center gap-2 px-4 py-2 bg-[#E8F3F1] rounded-full text-[#0F4C3A] text-sm font-medium">
               <Clock className="w-4 h-4" />
-              Finish follow-ups in 5-10 minutes
+              14-Day Free Trial • Then $29/month
             </div>
             
             <h1 className="text-4xl sm:text-5xl md:text-6xl font-bold tracking-tight text-[#1C1917] leading-tight" style={{ fontFamily: 'Manrope, sans-serif' }}>
-              Get Hours Back Every Week —{" "}
-              <span className="text-[#0F4C3A]">Without Losing Leads</span>
+              Never Miss a Lead Again —{" "}
+              <span className="text-[#0F4C3A]">Try NudgeLead Free for 14 Days</span>
             </h1>
             
             <p className="text-lg sm:text-xl text-[#57534E] max-w-2xl mx-auto leading-relaxed">
-              Know who to follow up with. Know when. Stop rewriting the same messages.
-              <span className="block mt-2 font-medium text-[#1C1917]">No CRM. No complexity. Just results.</span>
+              Organize, automate, and follow up on your leads effortlessly.
+              <span className="block mt-2 font-medium text-[#1C1917]">Only $29/month after your trial. Cancel anytime.</span>
             </p>
             
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
@@ -225,13 +225,13 @@ export const Landing = () => {
                 onClick={() => setShowAuthModal(true)}
                 data-testid="hero-cta-btn"
               >
-                Start Free — No Credit Card Required
+                Start My Free Trial
                 <ArrowRight className="w-5 h-5 ml-2" />
               </Button>
             </div>
             
-            <p className="text-sm text-[#A8A29E]">
-              Free 14-day trial • Cancel anytime • Set up in 2 minutes
+            <p className="text-sm text-[#57534E]">
+              Enter your card to start your 14-day free trial. No charge until trial ends.
             </p>
           </motion.div>
         </div>
