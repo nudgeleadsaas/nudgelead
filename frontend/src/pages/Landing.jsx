@@ -377,7 +377,7 @@ export const Landing = () => {
                 How it works
               </h2>
               <p className="text-lg text-[#57534E]">
-                Three simple steps to never lose a lead again
+                Three simple steps to start converting more leads
               </p>
             </motion.div>
 
@@ -385,20 +385,20 @@ export const Landing = () => {
               {[
                 {
                   step: "1",
-                  title: "Add a lead in 30 seconds",
-                  description: "Name, contact info, and a simple categorization. That's it. No endless fields or required data.",
+                  title: "Sign Up in Seconds",
+                  description: "Enter your info + card to start your free trial. No charge for 14 days.",
                   icon: User
                 },
                 {
                   step: "2",
-                  title: "Check your daily dashboard",
-                  description: "See total leads, who needs follow-up today, and any overdue contacts at a glance.",
+                  title: "Automate Your Follow-Ups",
+                  description: "NudgeLead reminds you who to contact and when. Never forget a lead again.",
                   icon: Calendar
                 },
                 {
                   step: "3",
-                  title: "Send with suggested messages",
-                  description: "Use our message suggestions or write your own. Copy, edit, send. Done.",
+                  title: "Convert More Leads",
+                  description: "See results immediately. Continue for just $29/month after your trial.",
                   icon: Send
                 }
               ].map((item, index) => (
