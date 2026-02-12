@@ -674,23 +674,26 @@ export const Landing = () => {
           <AnimatedSection className="space-y-8">
             <motion.div variants={fadeInUp} className="space-y-4">
               <h2 className="text-3xl sm:text-4xl font-bold text-white" style={{ fontFamily: 'Manrope, sans-serif' }}>
-                Get hours back every week
+                Ready to convert more leads?
               </h2>
               <p className="text-lg text-[#A7C4BC] max-w-xl mx-auto">
-                Stop letting leads slip through the cracks. Stop rewriting the same messages. Start closing more deals with less stress.
+                Start your 14-day free trial today. No charge until your trial ends. Cancel anytime.
               </p>
             </motion.div>
             
-            <motion.div variants={fadeInUp}>
+            <motion.div variants={fadeInUp} className="space-y-3">
               <Button 
                 size="lg"
                 className="bg-white text-[#0F4C3A] hover:bg-stone-100 text-base px-8 h-14 rounded-xl font-semibold shadow-lg"
                 onClick={() => setShowAuthModal(true)}
                 data-testid="final-cta-btn"
               >
-                Start Free — No Credit Card Required
+                Start Free Trial – Cancel Anytime
                 <ArrowRight className="w-5 h-5 ml-2" />
               </Button>
+              <p className="text-sm text-[#A7C4BC]">
+                Enter your card now. No charge until your trial ends.
+              </p>
             </motion.div>
           </AnimatedSection>
         </div>
