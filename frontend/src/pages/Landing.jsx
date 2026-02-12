@@ -738,10 +738,10 @@ export const Landing = () => {
               </button>
               <CardHeader className="space-y-2 pb-4 pt-8">
                 <CardTitle className="text-2xl font-bold text-center" style={{ fontFamily: 'Manrope, sans-serif' }}>
-                  Get Started Free
+                  Start Your Free Trial
                 </CardTitle>
                 <CardDescription className="text-center text-[#57534E]">
-                  No credit card required • Set up in 2 minutes
+                  14 days free • Then $29/month • Cancel anytime
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6 pb-8">
