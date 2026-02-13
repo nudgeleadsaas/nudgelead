@@ -368,6 +368,107 @@ export const Landing = () => {
         </div>
       </section>
 
+      {/* AI Message Preview Section */}
+      <section className="py-16 md:py-24 px-4 sm:px-6 bg-white">
+        <div className="max-w-5xl mx-auto">
+          <AnimatedSection className="space-y-12">
+            <motion.div variants={fadeInUp} className="text-center space-y-4">
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-[#E8F3F1] rounded-full text-[#0F4C3A] text-sm font-medium">
+                <Zap className="w-4 h-4" />
+                AI-Powered Messages
+              </div>
+              <h2 className="text-3xl sm:text-4xl font-bold text-[#1C1917]" style={{ fontFamily: 'Manrope, sans-serif' }}>
+                Stop typing the same emails over and over
+              </h2>
+              <p className="text-lg text-[#57534E] max-w-2xl mx-auto">
+                Add a quick note about your lead, and NudgeLead writes personalized follow-up messages for you. Just copy, edit if needed, and send.
+              </p>
+            </motion.div>
+
+            <motion.div variants={fadeInUp} className="grid md:grid-cols-2 gap-8 items-start">
+              {/* Lead Note Input */}
+              <div className="space-y-4">
+                <div className="bg-stone-50 rounded-2xl border border-stone-200 p-6 space-y-4">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-full bg-[#0F4C3A] flex items-center justify-center text-white font-semibold text-sm">
+                      MR
+                    </div>
+                    <div>
+                      <div className="font-semibold text-[#1C1917]">Marcus Rodriguez</div>
+                      <div className="text-sm text-[#57534E]">marcus.r@email.com</div>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <div className="text-xs font-medium text-[#57534E] uppercase tracking-wide">Your Note</div>
+                    <div className="bg-white rounded-xl p-4 border border-stone-200 text-[#1C1917]">
+                      "Interested in buying a home in a few months. Looking at 3-4 bedroom houses in the Westside area. Budget around $650k. First-time buyer."
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 text-sm text-[#57534E]">
+                    <Calendar className="w-4 h-4" />
+                    <span>Last contacted: 5 days ago</span>
+                  </div>
+                </div>
+                <div className="flex items-center justify-center gap-2 text-[#0F4C3A] font-medium">
+                  <ArrowRight className="w-5 h-5" />
+                  <span>AI generates your message</span>
+                </div>
+              </div>
+
+              {/* AI Generated Message Preview */}
+              <div className="bg-white rounded-2xl border border-stone-200 shadow-xl overflow-hidden">
+                <div className="bg-gradient-to-r from-[#0F4C3A] to-[#1a6b52] p-4">
+                  <div className="flex items-center gap-2 text-white">
+                    <Zap className="w-5 h-5" />
+                    <span className="font-semibold">AI-Generated Follow-Up</span>
+                  </div>
+                </div>
+                <div className="p-6 space-y-4">
+                  <div className="space-y-1">
+                    <div className="text-xs font-medium text-[#A8A29E] uppercase tracking-wide">To</div>
+                    <div className="text-[#1C1917] font-medium">Marcus Rodriguez</div>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="text-xs font-medium text-[#A8A29E] uppercase tracking-wide">Subject</div>
+                    <div className="text-[#1C1917] font-medium">Quick update on Westside homes in your price range</div>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="text-xs font-medium text-[#A8A29E] uppercase tracking-wide">Message</div>
+                    <div className="bg-stone-50 rounded-xl p-4 text-[#57534E] text-sm leading-relaxed space-y-3">
+                      <p>Hi Marcus,</p>
+                      <p>Hope you're doing well! I wanted to check in since we last spoke about your home search. I know you mentioned looking for a 3-4 bedroom in the Westside area around $650k — great news, a few new listings just hit the market that could be a perfect fit.</p>
+                      <p>Since you're planning to buy in the next few months, now's actually a great time to get pre-approved if you haven't already. It'll put you in a stronger position when you find the right place.</p>
+                      <p>Would you have 15 minutes this week to catch up? I'd love to share what's available and answer any questions.</p>
+                      <p>Best,<br />Amanda Chen</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3 pt-2">
+                    <Button size="sm" className="bg-[#0F4C3A] hover:bg-[#0d3f30] text-white rounded-lg">
+                      <Send className="w-4 h-4 mr-2" />
+                      Copy Message
+                    </Button>
+                    <Button size="sm" variant="outline" className="rounded-lg border-stone-200">
+                      Regenerate
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+
+            <motion.div variants={fadeInUp} className="text-center">
+              <Button 
+                size="lg"
+                className="bg-[#0F4C3A] hover:bg-[#0d3f30] text-white text-base px-8 h-14 rounded-xl font-semibold shadow-lg shadow-[#0F4C3A]/20"
+                onClick={() => setShowAuthModal(true)}
+              >
+                Try AI Messages Free for 14 Days
+                <ArrowRight className="w-5 h-5 ml-2" />
+              </Button>
+            </motion.div>
+          </AnimatedSection>
+        </div>
+      </section>
+
       {/* How It Works */}
       <section id="how-it-works" className="py-16 md:py-24 px-4 sm:px-6 bg-white">
         <div className="max-w-5xl mx-auto">
