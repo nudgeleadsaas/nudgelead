@@ -651,7 +651,7 @@ export const Landing = () => {
                 },
                 {
                   question: "Is my data secure?",
-                  answer: "Yes. We use industry-standard encryption and never share your data with third parties. Your leads are your business."
+                  answer: "Yes. We use industry-standard security practices, including encrypted connections, to protect your data. We do not sell or share your lead data for marketing purposes. Your leads remain yours — always."
                 }
               ].map((faq, i) => (
                 <motion.div
