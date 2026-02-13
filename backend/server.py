@@ -334,6 +334,155 @@ async def process_google_session(request: Request, response: Response):
         "picture": picture
     }
 
+@api_router.get("/auth/google")
+async def google_login(request: Request):
+    """Initiate Google OAuth flow"""
+    if not GOOGLE_CLIENT_ID:
+        raise HTTPException(status_code=500, detail="Google OAuth not configured")
+    
+    # Get the redirect URI from the request origin
+    origin = request.headers.get("origin") or request.headers.get("referer", "").rstrip("/")
+    if not origin:
+        origin = os.environ.get("FRONTEND_URL", "https://realestate-ai-153.preview.emergentagent.com")
+    
+    # Clean up origin to get base URL
+    if "/api" in origin:
+        origin = origin.split("/api")[0]
+    
+    redirect_uri = f"{origin}/api/auth/google/callback"
+    
+    params = {
+        "client_id": GOOGLE_CLIENT_ID,
+        "redirect_uri": redirect_uri,
+        "response_type": "code",
+        "scope": "openid email profile",
+        "access_type": "offline",
+        "prompt": "consent"
+    }
+    
+    auth_url = f"https://accounts.google.com/o/oauth2/v2/auth?{urllib.parse.urlencode(params)}"
+    return {"auth_url": auth_url}
+
+@api_router.get("/auth/google/callback")
+async def google_callback(request: Request, response: Response, code: str = None, error: str = None):
+    """Handle Google OAuth callback"""
+    if error:
+        # Redirect to frontend with error
+        return Response(
+            status_code=302,
+            headers={"Location": f"/?error={error}"}
+        )
+    
+    if not code:
+        return Response(
+            status_code=302,
+            headers={"Location": "/?error=no_code"}
+        )
+    
+    # Get the redirect URI (must match what was used in auth request)
+    origin = str(request.url).split("/api/auth/google/callback")[0]
+    redirect_uri = f"{origin}/api/auth/google/callback"
+    
+    try:
+        # Exchange code for tokens
+        async with httpx.AsyncClient() as client:
+            token_response = await client.post(
+                "https://oauth2.googleapis.com/token",
+                data={
+                    "client_id": GOOGLE_CLIENT_ID,
+                    "client_secret": GOOGLE_CLIENT_SECRET,
+                    "code": code,
+                    "grant_type": "authorization_code",
+                    "redirect_uri": redirect_uri
+                }
+            )
+        
+        if token_response.status_code != 200:
+            logger.error(f"Token exchange failed: {token_response.text}")
+            return Response(
+                status_code=302,
+                headers={"Location": "/?error=token_exchange_failed"}
+            )
+        
+        tokens = token_response.json()
+        access_token = tokens.get("access_token")
+        
+        # Get user info from Google
+        async with httpx.AsyncClient() as client:
+            userinfo_response = await client.get(
+                "https://www.googleapis.com/oauth2/v2/userinfo",
+                headers={"Authorization": f"Bearer {access_token}"}
+            )
+        
+        if userinfo_response.status_code != 200:
+            logger.error(f"Userinfo request failed: {userinfo_response.text}")
+            return Response(
+                status_code=302,
+                headers={"Location": "/?error=userinfo_failed"}
+            )
+        
+        userinfo = userinfo_response.json()
+        email = userinfo.get("email")
+        name = userinfo.get("name", email.split("@")[0])
+        picture = userinfo.get("picture")
+        
+        # Check if user exists, create if not
+        user_doc = await db.users.find_one({"email": email}, {"_id": 0})
+        if user_doc:
+            user_id = user_doc["user_id"]
+            # Update user info
+            await db.users.update_one(
+                {"user_id": user_id},
+                {"$set": {"name": name, "picture": picture, "auth_provider": "google"}}
+            )
+        else:
+            user_id = f"user_{uuid.uuid4().hex[:12]}"
+            user_doc = {
+                "user_id": user_id,
+                "email": email,
+                "name": name,
+                "picture": picture,
+                "auth_provider": "google",
+                "created_at": datetime.now(timezone.utc).isoformat()
+            }
+            await db.users.insert_one(user_doc)
+        
+        # Create session token
+        session_token = f"sess_{uuid.uuid4().hex}"
+        expires_at = datetime.now(timezone.utc) + timedelta(days=7)
+        
+        await db.user_sessions.insert_one({
+            "user_id": user_id,
+            "session_token": session_token,
+            "expires_at": expires_at.isoformat(),
+            "created_at": datetime.now(timezone.utc).isoformat()
+        })
+        
+        # Create response with redirect and cookie
+        redirect_response = Response(
+            status_code=302,
+            headers={"Location": "/dashboard"}
+        )
+        
+        redirect_response.set_cookie(
+            key="session_token",
+            value=session_token,
+            httponly=True,
+            secure=True,
+            samesite="none",
+            path="/",
+            max_age=7*24*60*60
+        )
+        
+        return redirect_response
+        
+    except Exception as e:
+        logger.error(f"Google OAuth error: {e}")
+        return Response(
+            status_code=302,
+            headers={"Location": f"/?error=oauth_error"}
+        )
+
 @api_router.get("/auth/me", response_model=UserResponse)
 async def get_me(user: dict = Depends(get_current_user)):
     return UserResponse(
