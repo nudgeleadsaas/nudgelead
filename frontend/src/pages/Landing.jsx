@@ -96,9 +96,13 @@ export const Landing = () => {
     checkAuth();
   }, [navigate]);
 
-  const handleGoogleLogin = () => {
-    const redirectUrl = window.location.origin + '/dashboard';
-    window.location.href = `https://auth.emergentagent.com/?redirect=${encodeURIComponent(redirectUrl)}`;
+  const handleGoogleLogin = async () => {
+    try {
+      const response = await axios.get(`${API}/auth/google`, { withCredentials: true });
+      window.location.href = response.data.auth_url;
+    } catch (error) {
+      toast.error("Failed to initiate Google login");
+    }
   };
 
   const handleLogin = async (e) => {
