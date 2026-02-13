@@ -465,16 +465,24 @@ async def google_callback(request: Request, response: Response, code: str = None
             headers={"Location": "/dashboard"}
         )
         
+        # Get domain for cookie
+        host = request.headers.get("host", "")
+        domain = None
+        if "emergentagent.com" in host:
+            domain = ".preview.emergentagent.com"
+        
         redirect_response.set_cookie(
             key="session_token",
             value=session_token,
             httponly=True,
             secure=True,
-            samesite="none",
+            samesite="lax",
             path="/",
-            max_age=7*24*60*60
+            max_age=7*24*60*60,
+            domain=domain
         )
         
+        logger.info(f"Google OAuth successful for user {email}, session created")
         return redirect_response
         
     except Exception as e:
