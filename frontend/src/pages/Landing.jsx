@@ -823,8 +823,12 @@ export const Landing = () => {
                 className="h-8 w-auto object-contain"
               />
             </div>
+            <div className="flex items-center gap-6">
+              <a href="/privacy" className="text-sm text-[#57534E] hover:text-[#1C1917] transition-colors">Privacy Policy</a>
+              <a href="/terms" className="text-sm text-[#57534E] hover:text-[#1C1917] transition-colors">Terms of Service</a>
+            </div>
             <p className="text-sm text-[#A8A29E]">
-              © 2025 NudgeLead. Built for busy professionals who close deals.
+              © 2026 NudgeLead. All rights reserved.
             </p>
           </div>
         </div>
