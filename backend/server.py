@@ -405,10 +405,19 @@ async def google_callback(request: Request, response: Response, code: str = None
             )
         
         if token_response.status_code != 200:
-            logger.error(f"Token exchange failed: {token_response.status_code} - {token_response.text}")
+            error_detail = token_response.text
+            logger.error(f"Token exchange failed: {token_response.status_code} - {error_detail}")
+            # Parse Google's error response
+            try:
+                error_json = token_response.json()
+                error_code = error_json.get("error", "unknown")
+                error_desc = error_json.get("error_description", "")
+            except:
+                error_code = "token_exchange_failed"
+                error_desc = ""
             return Response(
                 status_code=302,
-                headers={"Location": "/?error=token_exchange_failed"}
+                headers={"Location": f"/?error={error_code}&desc={urllib.parse.quote(error_desc)}&redirect_used={urllib.parse.quote(redirect_uri)}"}
             )
         
         tokens = token_response.json()
