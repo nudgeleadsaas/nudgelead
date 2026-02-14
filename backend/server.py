@@ -1659,18 +1659,14 @@ Keep your leads warm and grow your business!
 """
     return text
 
-@api_router.post("/email/send-daily-summary")
-async def send_daily_summary_to_user(user_id: str, admin_key: str = None):
-    """Send daily follow-up summary email to a specific user (for testing or manual trigger)"""
-    # Simple admin key check for manual triggers
-    expected_key = os.environ.get("ADMIN_KEY", "nudgelead-admin-2024")
-    if admin_key != expected_key:
-        raise HTTPException(status_code=403, detail="Unauthorized")
-    
+# ============ INTERNAL EMAIL FUNCTIONS (NOT EXPOSED AS ENDPOINTS) ============
+
+async def _send_daily_summary_to_user(user_id: str) -> dict:
+    """Internal function to send daily follow-up summary email to a specific user"""
     # Get user
     user = await db.users.find_one({"user_id": user_id}, {"_id": 0})
     if not user:
-        raise HTTPException(status_code=404, detail="User not found")
+        return {"status": "skipped", "reason": "User not found"}
     
     # Get today's leads
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
@@ -1680,7 +1676,7 @@ async def send_daily_summary_to_user(user_id: str, admin_key: str = None):
     }, {"_id": 0}).to_list(100)
     
     if not leads:
-        return {"status": "skipped", "message": "No leads due today for this user"}
+        return {"status": "skipped", "reason": "No leads due today"}
     
     # Generate AI suggestions for each lead
     suggested_messages = []
@@ -1724,8 +1720,8 @@ async def send_daily_summary_to_user(user_id: str, admin_key: str = None):
         logger.info(f"Daily summary email sent to {user.get('email')} with {len(leads)} leads")
         
         return {
-            "status": "success",
-            "message": f"Email sent to {user.get('email')}",
+            "status": "sent",
+            "email": user.get("email"),
             "leads_count": len(leads),
             "resend_id": email_result.get("id") if isinstance(email_result, dict) else str(email_result)
         }
@@ -1748,14 +1744,12 @@ async def send_daily_summary_to_user(user_id: str, admin_key: str = None):
         await db.email_logs.insert_one(log_entry)
         
         logger.error(f"Failed to send daily summary to {user.get('email')}: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to send email: {str(e)}")
+        return {"status": "failed", "email": user.get("email"), "error": str(e)}
 
-@api_router.post("/email/trigger-daily-summaries")
-async def trigger_daily_summaries(admin_key: str = None):
-    """Trigger daily summary emails for all users with leads due today"""
-    expected_key = os.environ.get("ADMIN_KEY", "nudgelead-admin-2024")
-    if admin_key != expected_key:
-        raise HTTPException(status_code=403, detail="Unauthorized")
+async def run_daily_email_job():
+    """Scheduled job to send daily summary emails to all users with leads due today"""
+    job_start = datetime.now(timezone.utc)
+    logger.info(f"=== DAILY EMAIL JOB STARTED at {job_start.isoformat()} ===")
     
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     
@@ -1768,36 +1762,42 @@ async def trigger_daily_summaries(admin_key: str = None):
     users_with_leads = await db.leads.aggregate(pipeline).to_list(1000)
     
     results = {
-        "triggered_at": datetime.now(timezone.utc).isoformat(),
+        "job_started_at": job_start.isoformat(),
         "total_users": len(users_with_leads),
         "sent": 0,
         "failed": 0,
-        "skipped": 0,
-        "details": []
+        "skipped": 0
     }
     
     for user_data in users_with_leads:
         user_id = user_data["_id"]
         try:
-            # Get user email
-            user = await db.users.find_one({"user_id": user_id}, {"_id": 0, "email": 1, "name": 1})
-            if not user:
+            result = await _send_daily_summary_to_user(user_id)
+            if result["status"] == "sent":
+                results["sent"] += 1
+            elif result["status"] == "skipped":
                 results["skipped"] += 1
-                results["details"].append({"user_id": user_id, "status": "skipped", "reason": "User not found"})
-                continue
-            
-            # Send email
-            await send_daily_summary_to_user(user_id, admin_key)
-            results["sent"] += 1
-            results["details"].append({"user_id": user_id, "email": user.get("email"), "status": "sent", "leads_count": user_data["leads_count"]})
-            
+            else:
+                results["failed"] += 1
         except Exception as e:
             results["failed"] += 1
-            results["details"].append({"user_id": user_id, "status": "failed", "error": str(e)})
+            logger.error(f"Error processing user {user_id}: {e}")
     
-    logger.info(f"Daily summaries triggered: {results['sent']} sent, {results['failed']} failed, {results['skipped']} skipped")
+    job_end = datetime.now(timezone.utc)
+    results["job_ended_at"] = job_end.isoformat()
+    results["duration_seconds"] = (job_end - job_start).total_seconds()
     
-    return results
+    # Log job results to database
+    job_log = {
+        "log_id": f"job_{uuid.uuid4().hex[:12]}",
+        "job_type": "daily_email_summary",
+        **results
+    }
+    await db.job_logs.insert_one(job_log)
+    
+    logger.info(f"=== DAILY EMAIL JOB COMPLETED: {results['sent']} sent, {results['failed']} failed, {results['skipped']} skipped in {results['duration_seconds']:.2f}s ===")
+
+# ============ EMAIL LOG ENDPOINTS (User-facing only) ============
 
 @api_router.get("/email/logs")
 async def get_email_logs(user: dict = Depends(get_current_user), limit: int = 50):
@@ -1808,16 +1808,6 @@ async def get_email_logs(user: dict = Depends(get_current_user), limit: int = 50
     ).sort("sent_at", -1).to_list(limit)
     
     return {"logs": logs}
-
-@api_router.get("/email/admin/logs")
-async def get_all_email_logs(admin_key: str = None, limit: int = 100):
-    """Get all email logs (admin only)"""
-    expected_key = os.environ.get("ADMIN_KEY", "nudgelead-admin-2024")
-    if admin_key != expected_key:
-        raise HTTPException(status_code=403, detail="Unauthorized")
-    
-    logs = await db.email_logs.find({}, {"_id": 0}).sort("sent_at", -1).to_list(limit)
-    return {"logs": logs, "total": len(logs)}
 
 # Include the router in the main app
 app.include_router(api_router)
