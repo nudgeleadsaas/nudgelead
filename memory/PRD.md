@@ -14,12 +14,26 @@ Build NudgeLead - an AI-powered follow-up assistant for real estate agents that 
 3. Follow-Up Dashboard - Leads sorted by urgency (overdue, today, upcoming)
 4. AI Follow-Up Suggestions - Generate personalized messages using lead context
 5. Editable AI Output - Copy/edit suggestions, no automatic sending
+6. Daily Email Summaries - Send follow-up reminders via email
 
-## What's Been Implemented (Jan 31, 2026)
+## What's Been Implemented (Feb 14, 2026)
 ### Authentication
 - ✅ Email/password registration and login with JWT
-- ✅ Emergent-managed Google OAuth integration
+- ✅ Direct Google OAuth (using NudgeLead's own credentials)
 - ✅ Session management with httpOnly cookies
+- ✅ Production domain: nudgelead.com
+
+### Daily Email Summaries (Resend Integration)
+- ✅ Daily follow-up summary emails via Resend API
+- ✅ AI-generated suggested messages for each lead
+- ✅ HTML email template with NudgeLead branding
+- ✅ Email logging for tracking
+- ✅ Admin endpoints for triggering and monitoring
+- ✅ Endpoints:
+  - POST /api/email/trigger-daily-summaries - Trigger all daily emails
+  - POST /api/email/send-daily-summary - Send to specific user
+  - GET /api/email/logs - User's email history
+  - GET /api/email/admin/logs - All logs (admin)
 
 ### Lead Management
 - ✅ Create, read, update, delete leads
