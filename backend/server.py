@@ -15,6 +15,8 @@ import jwt
 import httpx
 import urllib.parse
 import resend
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from apscheduler.triggers.cron import CronTrigger
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -22,6 +24,9 @@ load_dotenv(ROOT_DIR / '.env')
 # Resend configuration
 resend.api_key = os.environ.get('RESEND_API_KEY')
 SENDER_EMAIL = os.environ.get('SENDER_EMAIL', 'Followup@team.nudgelead.com')
+
+# Scheduler for background jobs
+scheduler = AsyncIOScheduler()
 
 # MongoDB connection
 mongo_url = os.environ['MONGO_URL']
