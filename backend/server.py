@@ -384,9 +384,8 @@ async def google_callback(request: Request, response: Response, code: str = None
         )
     
     # Build redirect URI from the actual request URL
-    # This must match exactly what was sent to Google
-    full_url = str(request.url)
-    redirect_uri = full_url.split("?")[0]  # Remove query params
+    # Use hardcoded production URL to ensure consistency
+    redirect_uri = "https://nudgelead.com/api/auth/google/callback"
     
     logger.info(f"Using redirect_uri: {redirect_uri}")
     
