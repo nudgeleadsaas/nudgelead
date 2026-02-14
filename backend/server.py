@@ -367,22 +367,28 @@ async def google_login(request: Request):
 @api_router.get("/auth/google/callback")
 async def google_callback(request: Request, response: Response, code: str = None, error: str = None):
     """Handle Google OAuth callback"""
+    logger.info(f"Google callback received - code: {bool(code)}, error: {error}")
+    
     if error:
-        # Redirect to frontend with error
+        logger.error(f"Google OAuth error: {error}")
         return Response(
             status_code=302,
             headers={"Location": f"/?error={error}"}
         )
     
     if not code:
+        logger.error("No code received from Google")
         return Response(
             status_code=302,
             headers={"Location": "/?error=no_code"}
         )
     
-    # Get the redirect URI (must match what was used in auth request)
-    origin = str(request.url).split("/api/auth/google/callback")[0]
-    redirect_uri = f"{origin}/api/auth/google/callback"
+    # Build redirect URI from the actual request URL
+    # This must match exactly what was sent to Google
+    full_url = str(request.url)
+    redirect_uri = full_url.split("?")[0]  # Remove query params
+    
+    logger.info(f"Using redirect_uri: {redirect_uri}")
     
     try:
         # Exchange code for tokens
@@ -399,7 +405,7 @@ async def google_callback(request: Request, response: Response, code: str = None
             )
         
         if token_response.status_code != 200:
-            logger.error(f"Token exchange failed: {token_response.text}")
+            logger.error(f"Token exchange failed: {token_response.status_code} - {token_response.text}")
             return Response(
                 status_code=302,
                 headers={"Location": "/?error=token_exchange_failed"}
