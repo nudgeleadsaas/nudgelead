@@ -98,7 +98,7 @@ export const Landing = () => {
 
   const handleGoogleLogin = () => {
     const clientId = "582478940311-sv9n00ndrvplr8o916qog81o7tp4nk1n.apps.googleusercontent.com";
-    const redirectUri = `${window.location.origin}/api/auth/google/callback`;
+    const redirectUri = "https://nudgelead.com/api/auth/google/callback";
     const scope = "openid email profile";
     
     const params = new URLSearchParams({
