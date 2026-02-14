@@ -1528,6 +1528,292 @@ async def root():
 async def health():
     return {"status": "healthy", "timestamp": datetime.now(timezone.utc).isoformat()}
 
+# ============ DAILY EMAIL SUMMARY ROUTES ============
+
+async def generate_ai_message_for_lead(lead: dict, user_name: str) -> str:
+    """Generate a quick AI suggestion for the lead"""
+    from emergentintegrations.llm.chat import LlmChat, UserMessage
+    
+    api_key = os.environ.get("EMERGENT_LLM_KEY")
+    if not api_key:
+        return "Check in with them about their real estate needs."
+    
+    lead_name = f"{lead.get('first_name', '')} {lead.get('last_name', '')}".strip()
+    notes = lead.get('notes', 'No notes')
+    situation = lead.get('situation', 'Unknown')
+    
+    try:
+        chat = LlmChat(
+            api_key=api_key,
+            session_id=f"email_summary_{uuid.uuid4().hex[:8]}",
+            system_message="You are a helpful assistant. Generate a very brief, one-sentence follow-up suggestion for a real estate agent. Keep it under 100 characters."
+        ).with_model("openai", "gpt-4o-mini")
+        
+        prompt = f"Lead: {lead_name}, Situation: {situation}, Notes: {notes}. Suggest a brief follow-up message topic."
+        response = await chat.send_message(UserMessage(text=prompt))
+        return response.strip()[:150]
+    except Exception as e:
+        logger.error(f"AI message generation error: {e}")
+        return "Check in about their real estate search progress."
+
+def generate_email_html(user_name: str, leads: List[dict], suggested_messages: List[str]) -> str:
+    """Generate HTML email content for daily summary"""
+    leads_html = ""
+    for i, lead in enumerate(leads):
+        lead_name = f"{lead.get('first_name', '')} {lead.get('last_name', '')}".strip()
+        message = suggested_messages[i] if i < len(suggested_messages) else "Follow up on their interest."
+        leads_html += f"""
+        <tr>
+            <td style="padding: 15px; border-bottom: 1px solid #e5e5e5;">
+                <div style="font-weight: 600; color: #1C1917; font-size: 16px;">{lead_name}</div>
+                <div style="color: #57534E; font-size: 14px; margin-top: 5px;">Suggested message: "{message}"</div>
+                <div style="margin-top: 10px;">
+                    <a href="https://nudgelead.com/dashboard" style="display: inline-block; background-color: #0F4C3A; color: white; padding: 8px 16px; text-decoration: none; border-radius: 6px; font-size: 14px;">Send Message →</a>
+                </div>
+            </td>
+        </tr>
+        """
+    
+    html = f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    </head>
+    <body style="margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background-color: #FAFAF9;">
+        <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #FAFAF9; padding: 40px 20px;">
+            <tr>
+                <td align="center">
+                    <table width="600" cellpadding="0" cellspacing="0" style="background-color: white; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.05);">
+                        <!-- Header -->
+                        <tr>
+                            <td style="padding: 30px; text-align: center; border-bottom: 1px solid #e5e5e5;">
+                                <img src="https://customer-assets.emergentagent.com/job_realestate-ai-153/artifacts/s72b3dht_Photoroom_20260203_172516.png" alt="NudgeLead" style="height: 50px; width: auto;">
+                            </td>
+                        </tr>
+                        
+                        <!-- Greeting -->
+                        <tr>
+                            <td style="padding: 30px 30px 20px 30px;">
+                                <h1 style="margin: 0; color: #1C1917; font-size: 24px; font-weight: 700;">Hi {user_name},</h1>
+                                <p style="margin: 15px 0 0 0; color: #57534E; font-size: 16px; line-height: 1.5;">Here's your follow-up summary for today:</p>
+                            </td>
+                        </tr>
+                        
+                        <!-- Leads List -->
+                        <tr>
+                            <td style="padding: 0 30px;">
+                                <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #FAFAF9; border-radius: 8px;">
+                                    {leads_html}
+                                </table>
+                            </td>
+                        </tr>
+                        
+                        <!-- Footer -->
+                        <tr>
+                            <td style="padding: 30px; text-align: center;">
+                                <p style="margin: 0; color: #0F4C3A; font-size: 16px; font-weight: 600;">Keep your leads warm and grow your business! 🌱</p>
+                                <p style="margin: 20px 0 0 0; color: #A8A29E; font-size: 14px;">– NudgeLead</p>
+                            </td>
+                        </tr>
+                        
+                        <!-- Unsubscribe -->
+                        <tr>
+                            <td style="padding: 20px 30px; text-align: center; border-top: 1px solid #e5e5e5;">
+                                <p style="margin: 0; color: #A8A29E; font-size: 12px;">
+                                    You're receiving this because you have leads due for follow-up today.
+                                </p>
+                            </td>
+                        </tr>
+                    </table>
+                </td>
+            </tr>
+        </table>
+    </body>
+    </html>
+    """
+    return html
+
+def generate_email_text(user_name: str, leads: List[dict], suggested_messages: List[str]) -> str:
+    """Generate plain text email content for daily summary"""
+    leads_text = ""
+    for i, lead in enumerate(leads):
+        lead_name = f"{lead.get('first_name', '')} {lead.get('last_name', '')}".strip()
+        message = suggested_messages[i] if i < len(suggested_messages) else "Follow up on their interest."
+        leads_text += f"• {lead_name} – Suggested message: \"{message}\" – Send Message: https://nudgelead.com/dashboard\n\n"
+    
+    text = f"""Hi {user_name},
+
+Here's your follow-up summary for today:
+
+{leads_text}
+Keep your leads warm and grow your business!
+
+– NudgeLead
+"""
+    return text
+
+@api_router.post("/email/send-daily-summary")
+async def send_daily_summary_to_user(user_id: str, admin_key: str = None):
+    """Send daily follow-up summary email to a specific user (for testing or manual trigger)"""
+    # Simple admin key check for manual triggers
+    expected_key = os.environ.get("ADMIN_KEY", "nudgelead-admin-2024")
+    if admin_key != expected_key:
+        raise HTTPException(status_code=403, detail="Unauthorized")
+    
+    # Get user
+    user = await db.users.find_one({"user_id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    # Get today's leads
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    leads = await db.leads.find({
+        "user_id": user_id,
+        "follow_up_date": today
+    }, {"_id": 0}).to_list(100)
+    
+    if not leads:
+        return {"status": "skipped", "message": "No leads due today for this user"}
+    
+    # Generate AI suggestions for each lead
+    suggested_messages = []
+    for lead in leads:
+        msg = await generate_ai_message_for_lead(lead, user.get("name", "there"))
+        suggested_messages.append(msg)
+    
+    # Generate email content
+    user_name = user.get("name", "there")
+    html_content = generate_email_html(user_name, leads, suggested_messages)
+    text_content = generate_email_text(user_name, leads, suggested_messages)
+    
+    # Send via Resend
+    try:
+        params = {
+            "from": f"NudgeLead <{SENDER_EMAIL}>",
+            "to": [user.get("email")],
+            "subject": "Your NudgeLead Follow-Up Summary for Today",
+            "html": html_content,
+            "text": text_content
+        }
+        
+        email_result = await asyncio.to_thread(resend.Emails.send, params)
+        
+        # Log the email
+        log_entry = {
+            "log_id": f"log_{uuid.uuid4().hex[:12]}",
+            "user_id": user_id,
+            "user_email": user.get("email"),
+            "email_type": "daily_summary",
+            "recipient_email": user.get("email"),
+            "subject": "Your NudgeLead Follow-Up Summary for Today",
+            "leads_count": len(leads),
+            "resend_id": email_result.get("id") if isinstance(email_result, dict) else str(email_result),
+            "status": "sent",
+            "error_message": None,
+            "sent_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.email_logs.insert_one(log_entry)
+        
+        logger.info(f"Daily summary email sent to {user.get('email')} with {len(leads)} leads")
+        
+        return {
+            "status": "success",
+            "message": f"Email sent to {user.get('email')}",
+            "leads_count": len(leads),
+            "resend_id": email_result.get("id") if isinstance(email_result, dict) else str(email_result)
+        }
+        
+    except Exception as e:
+        # Log the failure
+        log_entry = {
+            "log_id": f"log_{uuid.uuid4().hex[:12]}",
+            "user_id": user_id,
+            "user_email": user.get("email"),
+            "email_type": "daily_summary",
+            "recipient_email": user.get("email"),
+            "subject": "Your NudgeLead Follow-Up Summary for Today",
+            "leads_count": len(leads),
+            "resend_id": None,
+            "status": "failed",
+            "error_message": str(e),
+            "sent_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.email_logs.insert_one(log_entry)
+        
+        logger.error(f"Failed to send daily summary to {user.get('email')}: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to send email: {str(e)}")
+
+@api_router.post("/email/trigger-daily-summaries")
+async def trigger_daily_summaries(admin_key: str = None):
+    """Trigger daily summary emails for all users with leads due today"""
+    expected_key = os.environ.get("ADMIN_KEY", "nudgelead-admin-2024")
+    if admin_key != expected_key:
+        raise HTTPException(status_code=403, detail="Unauthorized")
+    
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    
+    # Find all users who have leads due today
+    pipeline = [
+        {"$match": {"follow_up_date": today}},
+        {"$group": {"_id": "$user_id", "leads_count": {"$sum": 1}}}
+    ]
+    
+    users_with_leads = await db.leads.aggregate(pipeline).to_list(1000)
+    
+    results = {
+        "triggered_at": datetime.now(timezone.utc).isoformat(),
+        "total_users": len(users_with_leads),
+        "sent": 0,
+        "failed": 0,
+        "skipped": 0,
+        "details": []
+    }
+    
+    for user_data in users_with_leads:
+        user_id = user_data["_id"]
+        try:
+            # Get user email
+            user = await db.users.find_one({"user_id": user_id}, {"_id": 0, "email": 1, "name": 1})
+            if not user:
+                results["skipped"] += 1
+                results["details"].append({"user_id": user_id, "status": "skipped", "reason": "User not found"})
+                continue
+            
+            # Send email
+            await send_daily_summary_to_user(user_id, admin_key)
+            results["sent"] += 1
+            results["details"].append({"user_id": user_id, "email": user.get("email"), "status": "sent", "leads_count": user_data["leads_count"]})
+            
+        except Exception as e:
+            results["failed"] += 1
+            results["details"].append({"user_id": user_id, "status": "failed", "error": str(e)})
+    
+    logger.info(f"Daily summaries triggered: {results['sent']} sent, {results['failed']} failed, {results['skipped']} skipped")
+    
+    return results
+
+@api_router.get("/email/logs")
+async def get_email_logs(user: dict = Depends(get_current_user), limit: int = 50):
+    """Get email logs for the current user"""
+    logs = await db.email_logs.find(
+        {"user_id": user["user_id"]},
+        {"_id": 0}
+    ).sort("sent_at", -1).to_list(limit)
+    
+    return {"logs": logs}
+
+@api_router.get("/email/admin/logs")
+async def get_all_email_logs(admin_key: str = None, limit: int = 100):
+    """Get all email logs (admin only)"""
+    expected_key = os.environ.get("ADMIN_KEY", "nudgelead-admin-2024")
+    if admin_key != expected_key:
+        raise HTTPException(status_code=403, detail="Unauthorized")
+    
+    logs = await db.email_logs.find({}, {"_id": 0}).sort("sent_at", -1).to_list(limit)
+    return {"logs": logs, "total": len(logs)}
+
 # Include the router in the main app
 app.include_router(api_router)
 
