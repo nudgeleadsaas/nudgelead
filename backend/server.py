@@ -344,7 +344,7 @@ async def google_login(request: Request):
     # Get the redirect URI from the request origin
     origin = request.headers.get("origin") or request.headers.get("referer", "").rstrip("/")
     if not origin:
-        origin = os.environ.get("FRONTEND_URL", "https://realestate-ai-153.preview.emergentagent.com")
+        origin = os.environ.get("FRONTEND_URL", "https://nudgelead.com")
     
     # Clean up origin to get base URL
     if "/api" in origin:
@@ -474,7 +474,9 @@ async def google_callback(request: Request, response: Response, code: str = None
         # Get domain for cookie
         host = request.headers.get("host", "")
         domain = None
-        if "emergentagent.com" in host:
+        if "nudgelead.com" in host:
+            domain = ".nudgelead.com"
+        elif "emergentagent.com" in host:
             domain = ".preview.emergentagent.com"
         
         redirect_response.set_cookie(
