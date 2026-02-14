@@ -127,6 +127,19 @@ class SendEmailRequest(BaseModel):
     body: str  # HTML body
     bcc_self: bool = True
 
+class EmailLogEntry(BaseModel):
+    log_id: str
+    user_id: str
+    user_email: str
+    email_type: str  # "daily_summary", "manual", etc.
+    recipient_email: str
+    subject: str
+    leads_count: int = 0
+    resend_id: Optional[str] = None
+    status: str  # "sent", "failed"
+    error_message: Optional[str] = None
+    sent_at: str
+
 class TemplateBase(BaseModel):
     name: str
     category: str  # intro, check-in, market-update, price-reduction, just-listed, custom
