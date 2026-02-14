@@ -8,6 +8,8 @@ import { AllLeads } from "@/pages/AllLeads";
 import { LeadDetail } from "@/pages/LeadDetail";
 import { Settings } from "@/pages/Settings";
 import { Templates } from "@/pages/Templates";
+import Privacy from "@/pages/Privacy";
+import Terms from "@/pages/Terms";
 import { AuthCallback } from "@/components/AuthCallback";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 
@@ -24,6 +26,8 @@ function AppRouter() {
   return (
     <Routes>
       <Route path="/" element={<Landing />} />
+      <Route path="/privacy" element={<Privacy />} />
+      <Route path="/terms" element={<Terms />} />
       <Route path="/dashboard" element={
         <ProtectedRoute>
           <Dashboard />
