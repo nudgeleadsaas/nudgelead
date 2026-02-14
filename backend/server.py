@@ -1820,6 +1820,25 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# ============ SCHEDULER SETUP ============
+
+@app.on_event("startup")
+async def start_scheduler():
+    """Start the background scheduler on app startup"""
+    # Schedule daily email job at 8 AM server time
+    scheduler.add_job(
+        run_daily_email_job,
+        CronTrigger(hour=8, minute=0),
+        id="daily_email_summary",
+        name="Daily Follow-Up Email Summary",
+        replace_existing=True
+    )
+    scheduler.start()
+    logger.info("=== SCHEDULER STARTED: Daily email job scheduled for 8:00 AM ===")
+
 @app.on_event("shutdown")
-async def shutdown_db_client():
+async def shutdown_scheduler():
+    """Shutdown scheduler and database on app shutdown"""
+    scheduler.shutdown(wait=False)
+    logger.info("=== SCHEDULER STOPPED ===")
     client.close()
