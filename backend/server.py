@@ -1809,6 +1809,49 @@ async def get_email_logs(user: dict = Depends(get_current_user), limit: int = 50
     
     return {"logs": logs}
 
+# ============ INTERNAL API (Scheduler-triggered, not publicly documented) ============
+
+@api_router.post("/internal/daily-summary")
+async def internal_trigger_daily_summary(request: Request):
+    """
+    Internal endpoint for scheduled daily email summary.
+    - Requires X-Internal-Secret header matching INTERNAL_API_SECRET env var
+    - Not publicly documented or exposed in navigation
+    - Designed to be called by internal scheduler or cron job
+    """
+    # Validate internal secret from header (not query string)
+    internal_secret = os.environ.get("INTERNAL_API_SECRET")
+    if not internal_secret:
+        logger.error("INTERNAL_API_SECRET not configured")
+        raise HTTPException(status_code=500, detail="Internal configuration error")
+    
+    provided_secret = request.headers.get("X-Internal-Secret")
+    if not provided_secret or provided_secret != internal_secret:
+        logger.warning(f"Unauthorized internal API access attempt from {request.client.host}")
+        raise HTTPException(status_code=403, detail="Forbidden")
+    
+    # Execute the daily email job
+    logger.info(f"Internal daily summary triggered via API from {request.client.host}")
+    
+    try:
+        await run_daily_email_job()
+        
+        # Get latest job log
+        latest_log = await db.job_logs.find_one(
+            {"job_type": "daily_email_summary"},
+            {"_id": 0},
+            sort=[("job_started_at", -1)]
+        )
+        
+        return {
+            "status": "success",
+            "message": "Daily email summary job completed",
+            "results": latest_log
+        }
+    except Exception as e:
+        logger.error(f"Internal daily summary job failed: {e}")
+        raise HTTPException(status_code=500, detail=f"Job execution failed: {str(e)}")
+
 # Include the router in the main app
 app.include_router(api_router)
 
