@@ -207,47 +207,67 @@ export const Landing = () => {
         </div>
       </nav>
 
-      {/* Hero Section */}
-      <section className="pt-28 pb-16 md:pt-36 md:pb-24 px-4 sm:px-6">
+      {/* Hero Section - Optimized for mobile scroll discovery */}
+      <section className="pt-20 pb-8 md:pt-36 md:pb-24 px-4 sm:px-6 min-h-[auto] md:min-h-[85vh] flex flex-col justify-center">
         <div className="max-w-5xl mx-auto text-center">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6 }}
-            className="space-y-6"
+            className="space-y-4 md:space-y-6"
           >
-            <div className="inline-flex items-center gap-2 px-4 py-2 bg-[#E8F3F1] rounded-full text-[#0F4C3A] text-sm font-medium">
-              <Clock className="w-4 h-4" />
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 md:px-4 md:py-2 bg-[#E8F3F1] rounded-full text-[#0F4C3A] text-xs md:text-sm font-medium">
+              <Clock className="w-3 h-3 md:w-4 md:h-4" />
               14-Day Free Trial • Then $29/month
             </div>
             
-            <h1 className="text-4xl sm:text-5xl md:text-6xl font-bold tracking-tight text-[#1C1917] leading-tight" style={{ fontFamily: 'Manrope, sans-serif' }}>
-              Never Miss a Lead Again —{" "}
-              <span className="text-[#0F4C3A]">Try NudgeLead Free for 14 Days</span>
+            <h1 className="text-3xl sm:text-5xl md:text-6xl font-bold tracking-tight text-[#1C1917] leading-tight" style={{ fontFamily: 'Manrope, sans-serif' }}>
+              Follow up with every lead.{" "}
+              <span className="text-[#0F4C3A]">Close more deals.</span>
             </h1>
             
-            <p className="text-lg sm:text-xl text-[#57534E] max-w-2xl mx-auto leading-relaxed">
-              Organize, automate, and follow up on your leads effortlessly.
-              <span className="block mt-2 font-medium text-[#1C1917]">Only $29/month after your trial. Cancel anytime.</span>
+            <p className="text-base sm:text-xl text-[#57534E] max-w-2xl mx-auto leading-relaxed">
+              NudgeLead tells you who to contact today and writes the message for you. Try it free.
             </p>
             
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2 md:pt-4">
               <Button 
                 size="lg"
-                className="w-full sm:w-auto bg-[#0F4C3A] hover:bg-[#0d3f30] text-white text-base px-8 h-14 rounded-xl font-semibold shadow-lg shadow-[#0F4C3A]/20"
+                className="w-full sm:w-auto bg-[#0F4C3A] hover:bg-[#0d3f30] text-white text-base px-8 h-12 md:h-14 rounded-xl font-semibold shadow-lg shadow-[#0F4C3A]/20"
                 onClick={() => setShowAuthModal(true)}
                 data-testid="hero-cta-btn"
               >
-                Start My Free Trial
+                Start Free Trial
                 <ArrowRight className="w-5 h-5 ml-2" />
               </Button>
             </div>
             
-            <p className="text-sm text-[#57534E]">
-              Enter your card to start your 14-day free trial. No charge until trial ends.
+            <p className="text-xs md:text-sm text-[#57534E]">
+              No charge for 14 days. Cancel anytime.
             </p>
           </motion.div>
         </div>
+        
+        {/* Scroll Down Indicator - Mobile Only */}
+        <motion.div 
+          className="flex md:hidden flex-col items-center mt-6 pt-4"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 1, duration: 0.5 }}
+        >
+          <button 
+            onClick={() => scrollToSection('problem-section')}
+            className="flex flex-col items-center gap-1 text-[#57534E] hover:text-[#0F4C3A] transition-colors"
+          >
+            <span className="text-xs font-medium">See how it works</span>
+            <motion.div
+              animate={{ y: [0, 6, 0] }}
+              transition={{ duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
+            >
+              <ChevronDown className="w-5 h-5" />
+            </motion.div>
+          </button>
+        </motion.div>
       </section>
 
       {/* Problem Section */}
