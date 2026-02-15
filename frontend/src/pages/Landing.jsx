@@ -270,15 +270,15 @@ export const Landing = () => {
         </motion.div>
       </section>
 
-      {/* Problem Section */}
-      <section className="py-16 md:py-24 px-4 sm:px-6 bg-white">
+      {/* Problem Section - Higher contrast background for mobile scroll visibility */}
+      <section id="problem-section" className="py-12 md:py-24 px-4 sm:px-6 bg-[#F0EBE3]">
         <div className="max-w-5xl mx-auto">
-          <AnimatedSection className="space-y-12">
-            <motion.div variants={fadeInUp} className="text-center space-y-4">
-              <h2 className="text-3xl sm:text-4xl font-bold text-[#1C1917]" style={{ fontFamily: 'Manrope, sans-serif' }}>
+          <AnimatedSection className="space-y-8 md:space-y-12">
+            <motion.div variants={fadeInUp} className="text-center space-y-3 md:space-y-4">
+              <h2 className="text-2xl sm:text-4xl font-bold text-[#1C1917]" style={{ fontFamily: 'Manrope, sans-serif' }}>
                 Following up shouldn't feel like a second job
               </h2>
-              <p className="text-lg text-[#57534E] max-w-2xl mx-auto">
+              <p className="text-base md:text-lg text-[#57534E] max-w-2xl mx-auto">
                 You're already busy. But leads slip through the cracks, and that costs you money.
               </p>
             </motion.div>
