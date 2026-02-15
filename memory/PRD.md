@@ -98,6 +98,15 @@ Build NudgeLead - an AI-powered follow-up assistant for real estate agents that 
 - ✅ Subheadline: "Only $29/month after your trial. Cancel anytime."
 - ✅ CTA: "Start My Free Trial" with card required microcopy
 - ✅ How It Works: Updated 3 steps for trial flow
+
+### Mobile Homepage Conversion Fixes (Feb 15, 2026)
+- ✅ Reduced hero section height on mobile (pt-20 pb-8) to reveal next section
+- ✅ Added animated "See how it works" scroll indicator with bouncing chevron (mobile only)
+- ✅ Updated Problem section background to warm beige (#F0EBE3) for better scroll visibility
+- ✅ Rewrote hero headline: "Follow up with every lead. Close more deals."
+- ✅ Simplified hero subtext: "NudgeLead tells you who to contact today and writes the message for you. Try it free."
+- ✅ Shortened CTA text: "Start Free Trial" 
+- ✅ Simplified microcopy: "No charge for 14 days. Cancel anytime."
 - ✅ Pricing: "$29/month after your free trial ends" with benefit bullets
 - ✅ FAQ Section: Credit card, after trial, cancellation policy questions
 - ✅ Final CTA: "Start Free Trial – Cancel Anytime"
