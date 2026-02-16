@@ -319,6 +319,21 @@ async def login(user: UserLogin, response: Response):
     if not verify_password(user.password, user_doc["password_hash"]):
         raise HTTPException(status_code=401, detail="Invalid credentials")
     
+    # Update timezone if provided and user doesn't have one set (or has default)
+    if user.timezone:
+        current_tz = user_doc.get("timezone")
+        if not current_tz or current_tz == "America/Denver":
+            # Validate IANA timezone
+            try:
+                pytz.timezone(user.timezone)
+                await db.users.update_one(
+                    {"user_id": user_doc["user_id"]},
+                    {"$set": {"timezone": user.timezone}}
+                )
+                user_doc["timezone"] = user.timezone
+            except pytz.exceptions.UnknownTimeZoneError:
+                pass  # Invalid timezone, keep existing
+    
     token = create_jwt_token(user_doc["user_id"])
     response.set_cookie(
         key="session_token",
@@ -334,7 +349,8 @@ async def login(user: UserLogin, response: Response):
         user_id=user_doc["user_id"],
         email=user_doc["email"],
         name=user_doc["name"],
-        picture=user_doc.get("picture")
+        picture=user_doc.get("picture"),
+        timezone=user_doc.get("timezone", "America/Denver")
     )
 
 @api_router.post("/auth/session")
