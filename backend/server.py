@@ -86,6 +86,12 @@ class FISBreakdown(BaseModel):
     overdue_count: int
     overdue_score: float
     completion_rate: float
+    total_scheduled_30d: int = 0
+    is_provisional: bool = False  # True if < 3 follow-ups in 30 days
+
+class FISCoachingSuggestion(BaseModel):
+    type: str  # "overdue", "on_time", "completion", "provisional"
+    message: str
 
 class FISResponse(BaseModel):
     fis_score: int
@@ -94,6 +100,7 @@ class FISResponse(BaseModel):
     tier: str
     trend: str  # "up", "down", "neutral"
     breakdown: FISBreakdown
+    coaching: List[FISCoachingSuggestion] = []
 
 class LeadBase(BaseModel):
     first_name: str
