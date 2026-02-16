@@ -61,10 +61,12 @@ class UserCreate(BaseModel):
     email: EmailStr
     password: str
     name: str
+    timezone: Optional[str] = "America/Denver"
 
 class UserLogin(BaseModel):
     email: EmailStr
     password: str
+    timezone: Optional[str] = None  # Browser-detected timezone
 
 class UserResponse(BaseModel):
     user_id: str
@@ -73,6 +75,10 @@ class UserResponse(BaseModel):
     picture: Optional[str] = None
     signature: Optional[str] = None
     gmail_connected: bool = False
+    timezone: str = "America/Denver"
+
+class TimezoneUpdate(BaseModel):
+    timezone: str
 
 class FISBreakdown(BaseModel):
     on_time_percent: float
