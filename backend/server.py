@@ -84,6 +84,7 @@ class LeadBase(BaseModel):
     last_contacted: Optional[str] = None
     situation: Optional[str] = None  # Actively looking, Looking soon, Just browsing, Past client / referral, Unknown
     lead_source: Optional[str] = None  # Zillow, Realtor.com, Referral, Open house, Website, Other
+    follow_up_count: int = 0  # Number of times lead has been contacted
 
 class LeadCreate(LeadBase):
     pass
