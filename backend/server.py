@@ -1251,7 +1251,7 @@ async def mark_lead_contacted(lead_id: str, user: dict = Depends(get_current_use
     next_date_formatted = datetime.strptime(next_followup, "%Y-%m-%d").strftime("%B %d")
     
     # Trigger FIS recalculation (async, non-blocking)
-    asyncio.create_task(update_user_fis(user["user_id"]))
+    asyncio.create_task(update_user_fis(user["user_id"], force=True))
     
     return {
         "lead": LeadResponse(**updated),
@@ -1440,7 +1440,7 @@ async def complete_follow_up(followup_id: str, user: dict = Depends(get_current_
     updated = await db.follow_ups.find_one({"followup_id": followup_id}, {"_id": 0})
     
     # Trigger FIS recalculation
-    asyncio.create_task(update_user_fis(user["user_id"]))
+    asyncio.create_task(update_user_fis(user["user_id"], force=True))
     
     return {
         "follow_up": FollowUpResponse(**updated),
@@ -1460,7 +1460,7 @@ async def delete_follow_up(followup_id: str, user: dict = Depends(get_current_us
     await db.follow_ups.delete_one({"followup_id": followup_id})
     
     # Trigger FIS recalculation
-    asyncio.create_task(update_user_fis(user["user_id"]))
+    asyncio.create_task(update_user_fis(user["user_id"], force=True))
     return {"message": "Follow-up deleted"}
 
 @api_router.get("/leads/{lead_id}/follow-ups", response_model=List[FollowUpResponse])
