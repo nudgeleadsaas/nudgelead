@@ -625,6 +625,171 @@ def calculate_suggested_followup_date(situation: str = None, is_after_contact: b
     
     return (today + timedelta(days=days)).strftime("%Y-%m-%d")
 
+# ============ FIS (FOLLOW-UP INTELLIGENCE SCORE) ============
+
+def get_fis_tier(score: int) -> str:
+    """Get FIS tier label based on score"""
+    if score >= 90:
+        return "Elite Operator"
+    elif score >= 80:
+        return "Sharp Closer"
+    elif score >= 70:
+        return "Reliable Pro"
+    elif score >= 60:
+        return "Developing"
+    else:
+        return "Needs Attention"
+
+def get_overdue_score(overdue_count: int) -> float:
+    """Convert overdue count to 0-100 score"""
+    if overdue_count == 0:
+        return 100.0
+    elif overdue_count <= 2:
+        return 85.0
+    elif overdue_count <= 5:
+        return 70.0
+    else:
+        return 50.0
+
+async def calculate_fis_for_user(user_id: str) -> dict:
+    """
+    Calculate Follow-Up Intelligence Score for a user.
+    Returns score (0-100), breakdown, and tier.
+    """
+    now = datetime.now(timezone.utc)
+    today = now.strftime("%Y-%m-%d")
+    thirty_days_ago = (now - timedelta(days=30)).strftime("%Y-%m-%d")
+    
+    # ========== Metric 1: On-Time Execution (50%) ==========
+    # Get all follow-ups completed in last 30 days
+    completed_in_window = await db.follow_ups.find({
+        "user_id": user_id,
+        "status": FollowUpStatus.COMPLETED.value,
+        "completed_at": {"$gte": thirty_days_ago}
+    }, {"_id": 0}).to_list(1000)
+    
+    on_time_count = 0
+    total_completed = len(completed_in_window)
+    
+    for fu in completed_in_window:
+        scheduled = fu.get("scheduled_for", "")
+        completed = fu.get("completed_at", "")
+        
+        if scheduled and completed:
+            # Compare dates (completed_at is ISO datetime, scheduled_for is YYYY-MM-DD)
+            completed_date = completed[:10] if "T" in completed else completed
+            if completed_date <= scheduled:
+                on_time_count += 1
+    
+    on_time_percent = (on_time_count / total_completed * 100) if total_completed > 0 else 100.0
+    
+    # ========== Metric 2: Overdue Load (30%) ==========
+    # Count currently overdue follow-ups
+    overdue_count = await db.follow_ups.count_documents({
+        "user_id": user_id,
+        "status": FollowUpStatus.PENDING.value,
+        "scheduled_for": {"$lt": today}
+    })
+    
+    overdue_score = get_overdue_score(overdue_count)
+    
+    # ========== Metric 3: Completion Rate (20%) ==========
+    # Get all follow-ups scheduled in last 30 days
+    scheduled_in_window = await db.follow_ups.count_documents({
+        "user_id": user_id,
+        "scheduled_for": {"$gte": thirty_days_ago, "$lte": today}
+    })
+    
+    completed_in_scheduled_window = await db.follow_ups.count_documents({
+        "user_id": user_id,
+        "status": FollowUpStatus.COMPLETED.value,
+        "scheduled_for": {"$gte": thirty_days_ago, "$lte": today}
+    })
+    
+    completion_rate = (completed_in_scheduled_window / scheduled_in_window * 100) if scheduled_in_window > 0 else 100.0
+    
+    # ========== Calculate Final Score ==========
+    fis_score = (
+        (on_time_percent * 0.50) +
+        (overdue_score * 0.30) +
+        (completion_rate * 0.20)
+    )
+    
+    # Round and clamp
+    fis_score = max(0, min(100, round(fis_score)))
+    
+    return {
+        "fis_score": fis_score,
+        "tier": get_fis_tier(fis_score),
+        "breakdown": {
+            "on_time_percent": round(on_time_percent, 1),
+            "overdue_count": overdue_count,
+            "overdue_score": overdue_score,
+            "completion_rate": round(completion_rate, 1)
+        },
+        "calculated_at": now.isoformat()
+    }
+
+async def update_user_fis(user_id: str) -> dict:
+    """
+    Calculate and store FIS for a user.
+    Returns the full FIS data including trend.
+    """
+    # Get current user FIS data
+    user = await db.users.find_one({"user_id": user_id}, {"_id": 0, "fis_score": 1, "fis_previous_score": 1})
+    
+    current_score = user.get("fis_score") if user else None
+    
+    # Calculate new FIS
+    fis_data = await calculate_fis_for_user(user_id)
+    
+    # Determine trend
+    if current_score is None:
+        trend = "neutral"
+    elif fis_data["fis_score"] > current_score:
+        trend = "up"
+    elif fis_data["fis_score"] < current_score:
+        trend = "down"
+    else:
+        trend = "neutral"
+    
+    # Store in users collection
+    await db.users.update_one(
+        {"user_id": user_id},
+        {"$set": {
+            "fis_score": fis_data["fis_score"],
+            "fis_previous_score": current_score,
+            "fis_last_calculated_at": fis_data["calculated_at"]
+        }}
+    )
+    
+    return {
+        "fis_score": fis_data["fis_score"],
+        "fis_previous_score": current_score,
+        "fis_last_calculated_at": fis_data["calculated_at"],
+        "tier": fis_data["tier"],
+        "trend": trend,
+        "breakdown": fis_data["breakdown"]
+    }
+
+async def run_daily_fis_job():
+    """Daily job to recalculate FIS for all active users"""
+    job_start = datetime.now(timezone.utc)
+    logger.info(f"=== DAILY FIS JOB STARTED at {job_start.isoformat()} ===")
+    
+    # Get all users who have at least one follow-up
+    user_ids = await db.follow_ups.distinct("user_id")
+    
+    updated = 0
+    for user_id in user_ids:
+        try:
+            await update_user_fis(user_id)
+            updated += 1
+        except Exception as e:
+            logger.error(f"Failed to update FIS for user {user_id}: {e}")
+    
+    logger.info(f"=== DAILY FIS JOB COMPLETED: {updated} users updated ===")
+
 # ============ LEAD ROUTES ============
 
 @api_router.post("/leads", response_model=LeadResponse)
