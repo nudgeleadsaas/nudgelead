@@ -1227,6 +1227,10 @@ async def complete_follow_up(followup_id: str, user: dict = Depends(get_current_
     )
     
     updated = await db.follow_ups.find_one({"followup_id": followup_id}, {"_id": 0})
+    
+    # Trigger FIS recalculation
+    asyncio.create_task(update_user_fis(user["user_id"]))
+    
     return {
         "follow_up": FollowUpResponse(**updated),
         "message": "Follow-up marked as completed"
@@ -1243,6 +1247,9 @@ async def delete_follow_up(followup_id: str, user: dict = Depends(get_current_us
         raise HTTPException(status_code=404, detail="Follow-up not found")
     
     await db.follow_ups.delete_one({"followup_id": followup_id})
+    
+    # Trigger FIS recalculation
+    asyncio.create_task(update_user_fis(user["user_id"]))
     return {"message": "Follow-up deleted"}
 
 @api_router.get("/leads/{lead_id}/follow-ups", response_model=List[FollowUpResponse])
