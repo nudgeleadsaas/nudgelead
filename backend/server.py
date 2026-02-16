@@ -1546,7 +1546,7 @@ async def complete_follow_up(followup_id: str, user: dict = Depends(get_current_
 
 @api_router.delete("/follow-ups/{followup_id}")
 async def delete_follow_up(followup_id: str, user: dict = Depends(get_current_user)):
-    """Delete a follow-up"""
+    """Soft-delete a follow-up (marks as canceled instead of removing)"""
     existing = await db.follow_ups.find_one(
         {"followup_id": followup_id, "user_id": user["user_id"]},
         {"_id": 0}
@@ -1554,16 +1554,29 @@ async def delete_follow_up(followup_id: str, user: dict = Depends(get_current_us
     if not existing:
         raise HTTPException(status_code=404, detail="Follow-up not found")
     
-    await db.follow_ups.delete_one({"followup_id": followup_id})
+    # Check if it's being deleted while overdue (for FIS tracking)
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    is_overdue = existing.get("status") == FollowUpStatus.PENDING.value and existing.get("scheduled_for", "") < today
+    
+    # Soft-delete: set status to canceled instead of removing
+    now = datetime.now(timezone.utc)
+    await db.follow_ups.update_one(
+        {"followup_id": followup_id},
+        {"$set": {
+            "status": FollowUpStatus.CANCELED.value,
+            "canceled_at": now.isoformat(),
+            "canceled_while_overdue": is_overdue,
+            "updated_at": now.isoformat()
+        }}
+    )
     
     # Trigger FIS recalculation
     asyncio.create_task(update_user_fis(user["user_id"], force=True))
-    return {"message": "Follow-up deleted"}
+    return {"message": "Follow-up canceled"}
 
 @api_router.get("/leads/{lead_id}/follow-ups", response_model=List[FollowUpResponse])
 async def get_lead_follow_ups(lead_id: str, user: dict = Depends(get_current_user)):
-    """Get all follow-ups for a specific lead"""
-    # Verify lead exists and belongs to user
+    """Get all follow-ups for a specific lead (excludes canceled)"""
     lead = await db.leads.find_one(
         {"lead_id": lead_id, "user_id": user["user_id"]},
         {"_id": 0}
@@ -1571,8 +1584,13 @@ async def get_lead_follow_ups(lead_id: str, user: dict = Depends(get_current_use
     if not lead:
         raise HTTPException(status_code=404, detail="Lead not found")
     
+    # Exclude canceled follow-ups from normal listing
     follow_ups = await db.follow_ups.find(
-        {"lead_id": lead_id, "user_id": user["user_id"]},
+        {
+            "lead_id": lead_id, 
+            "user_id": user["user_id"],
+            "status": {"$ne": FollowUpStatus.CANCELED.value}
+        },
         {"_id": 0}
     ).sort("scheduled_for", -1).to_list(100)
     
