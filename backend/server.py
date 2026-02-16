@@ -2745,23 +2745,18 @@ async def start_scheduler():
         replace_existing=True
     )
     
-    # Schedule daily FIS recalculation at 2:00 AM America/Denver
-    scheduler.add_job(
-        run_daily_fis_job,
-        CronTrigger(hour=2, minute=0, timezone="America/Denver"),
-        id="daily_fis_recalculation",
-        name="Daily FIS Recalculation",
-        replace_existing=True
-    )
+    # NOTE: Daily FIS recalculation job removed - now using lazy evaluation
+    # FIS is recalculated on-demand when:
+    # - GET /api/fis is called and data is stale (>24h or has changes)
+    # - Any follow-up is created, completed, deleted, or rescheduled
     
     scheduler.start()
     
-    # Log next scheduled run times
+    # Log scheduled job
     email_job = scheduler.get_job("daily_email_summary")
-    fis_job = scheduler.get_job("daily_fis_recalculation")
     logger.info(f"=== SCHEDULER STARTED ===")
     logger.info(f"=== Daily email job: 7:00 AM America/Denver | Next: {email_job.next_run_time if email_job else 'N/A'} ===")
-    logger.info(f"=== Daily FIS job: 2:00 AM America/Denver | Next: {fis_job.next_run_time if fis_job else 'N/A'} ===")
+    logger.info(f"=== FIS: Using lazy evaluation (no cron job) ===")
 
 @app.on_event("shutdown")
 async def shutdown_scheduler():
