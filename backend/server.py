@@ -1868,16 +1868,21 @@ app.add_middleware(
 @app.on_event("startup")
 async def start_scheduler():
     """Start the background scheduler on app startup"""
-    # Schedule daily email job at 8 AM server time
+    # Schedule daily email job at 7:00 AM America/Denver (MST/MDT with automatic DST)
     scheduler.add_job(
         run_daily_email_job,
-        CronTrigger(hour=8, minute=0),
+        CronTrigger(hour=7, minute=0, timezone="America/Denver"),
         id="daily_email_summary",
         name="Daily Follow-Up Email Summary",
         replace_existing=True
     )
     scheduler.start()
-    logger.info("=== SCHEDULER STARTED: Daily email job scheduled for 8:00 AM ===")
+    
+    # Log next scheduled run time
+    job = scheduler.get_job("daily_email_summary")
+    next_run = job.next_run_time if job else None
+    logger.info(f"=== SCHEDULER STARTED: Daily email job scheduled for 7:00 AM America/Denver ===")
+    logger.info(f"=== NEXT SCHEDULED RUN: {next_run} ===")
 
 @app.on_event("shutdown")
 async def shutdown_scheduler():
