@@ -961,35 +961,36 @@ async def update_user_fis(user_id: str, force: bool = False) -> dict:
     """
     Calculate and store FIS for a user.
     Uses lazy evaluation - only recalculates if needed.
+    Applies score smoothing for non-provisional users with 5+ follow-ups.
     
     Args:
         user_id: The user's ID
         force: If True, always recalculate regardless of cache
     
     Returns:
-        Full FIS data including trend and coaching
+        Full FIS data including trend, coaching, and score_change
     """
     now = datetime.now(timezone.utc)
     
-    # Get current user FIS data
+    # Get current user FIS data including breakdown for comparison
     user = await db.users.find_one(
         {"user_id": user_id}, 
-        {"_id": 0, "fis_score": 1, "fis_previous_score": 1, "fis_last_calculated_at": 1, "fis_last_followup_change": 1}
+        {"_id": 0, "fis_score": 1, "fis_previous_score": 1, "fis_last_calculated_at": 1, 
+         "fis_last_followup_change": 1, "fis_last_breakdown": 1}
     )
     
     current_score = user.get("fis_score") if user else None
     last_calculated = user.get("fis_last_calculated_at") if user else None
     last_followup_change = user.get("fis_last_followup_change") if user else None
+    prev_breakdown = user.get("fis_last_breakdown") if user else None
     
     # Determine if recalculation is needed
     needs_recalc = force
     
     if not needs_recalc:
-        # Check if never calculated
         if last_calculated is None:
             needs_recalc = True
         else:
-            # Check if older than 24 hours
             try:
                 last_calc_dt = datetime.fromisoformat(last_calculated.replace("Z", "+00:00"))
                 if (now - last_calc_dt) > timedelta(hours=24):
@@ -997,7 +998,6 @@ async def update_user_fis(user_id: str, force: bool = False) -> dict:
             except (ValueError, TypeError):
                 needs_recalc = True
         
-        # Check if there have been follow-up changes since last calculation
         if not needs_recalc and last_followup_change and last_calculated:
             try:
                 change_dt = datetime.fromisoformat(last_followup_change.replace("Z", "+00:00"))
@@ -1010,41 +1010,61 @@ async def update_user_fis(user_id: str, force: bool = False) -> dict:
     if needs_recalc:
         # Calculate new FIS
         fis_data = await calculate_fis_for_user(user_id)
+        raw_score = fis_data["fis_score"]
+        breakdown = fis_data["breakdown"]
+        is_provisional = breakdown.get("is_provisional", True)
+        total_scheduled = breakdown.get("total_scheduled_30d", 0)
+        
+        # Apply smoothing only if:
+        # - Not provisional
+        # - Has 5+ scheduled follow-ups in 30 days
+        # - Has a previous score
+        if current_score is not None and not is_provisional and total_scheduled >= 5:
+            smoothed_score = round((current_score * 0.7) + (raw_score * 0.3))
+            final_score = max(0, min(100, smoothed_score))
+        else:
+            final_score = raw_score
         
         # Determine trend
         if current_score is None:
             trend = "neutral"
-        elif fis_data["fis_score"] > current_score:
+        elif final_score > current_score:
             trend = "up"
-        elif fis_data["fis_score"] < current_score:
+        elif final_score < current_score:
             trend = "down"
         else:
             trend = "neutral"
         
-        # Store in users collection
+        # Generate score change reason
+        delta = final_score - current_score if current_score is not None else 0
+        reason = generate_score_change_reason(delta, breakdown, prev_breakdown)
+        score_change = {"delta": delta, "reason": reason} if current_score is not None else None
+        
+        # Store in users collection (including breakdown for future comparisons)
         await db.users.update_one(
             {"user_id": user_id},
             {"$set": {
-                "fis_score": fis_data["fis_score"],
+                "fis_score": final_score,
                 "fis_previous_score": current_score,
-                "fis_last_calculated_at": fis_data["calculated_at"]
+                "fis_last_calculated_at": fis_data["calculated_at"],
+                "fis_last_breakdown": breakdown
             }}
         )
         
         return {
-            "fis_score": fis_data["fis_score"],
+            "fis_score": final_score,
             "fis_previous_score": current_score,
             "fis_last_calculated_at": fis_data["calculated_at"],
-            "tier": fis_data["tier"],
+            "tier": get_fis_tier(final_score),
             "trend": trend,
-            "breakdown": fis_data["breakdown"],
-            "coaching": fis_data["coaching"]
+            "breakdown": breakdown,
+            "coaching": fis_data["coaching"],
+            "score_change": score_change
         }
     else:
         # Return cached data - still need to fetch breakdown and coaching
         fis_data = await calculate_fis_for_user(user_id)
         
-        # Determine trend from stored data
         prev_score = user.get("fis_previous_score")
         if prev_score is None:
             trend = "neutral"
@@ -1055,6 +1075,11 @@ async def update_user_fis(user_id: str, force: bool = False) -> dict:
         else:
             trend = "neutral"
         
+        # Calculate delta for display
+        delta = current_score - prev_score if prev_score is not None else 0
+        reason = generate_score_change_reason(delta, fis_data["breakdown"], prev_breakdown)
+        score_change = {"delta": delta, "reason": reason} if prev_score is not None else None
+        
         return {
             "fis_score": current_score,
             "fis_previous_score": prev_score,
@@ -1062,7 +1087,8 @@ async def update_user_fis(user_id: str, force: bool = False) -> dict:
             "tier": get_fis_tier(current_score),
             "trend": trend,
             "breakdown": fis_data["breakdown"],
-            "coaching": fis_data["coaching"]
+            "coaching": fis_data["coaching"],
+            "score_change": score_change
         }
 
 async def mark_fis_followup_change(user_id: str):
