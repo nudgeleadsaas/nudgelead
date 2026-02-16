@@ -166,6 +166,33 @@ export const FISCard = () => {
           </span>
         </div>
       </div>
+
+      {/* Coaching Suggestions */}
+      {fisData.coaching && fisData.coaching.length > 0 && (
+        <div className="mt-4 pt-4 border-t border-stone-100">
+          <h4 className="text-xs font-semibold text-[#57534E] uppercase tracking-wide mb-3">
+            How to Improve
+          </h4>
+          <div className="space-y-2">
+            {fisData.coaching.map((suggestion, index) => (
+              <div 
+                key={index}
+                className="flex items-start gap-2 text-sm text-[#57534E] bg-stone-50 rounded-lg p-3"
+              >
+                <span className="text-[#0F4C3A] mt-0.5">•</span>
+                <span>{suggestion.message}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Provisional indicator */}
+      {breakdown.is_provisional && (
+        <div className="mt-3 text-xs text-[#A8A29E] text-center">
+          Provisional score ({breakdown.total_scheduled_30d}/3 follow-ups)
+        </div>
+      )}
     </motion.div>
   );
 };
