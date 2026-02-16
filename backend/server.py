@@ -1159,6 +1159,25 @@ async def get_leads(
         query["lead_source"] = lead_source
     
     leads = await db.leads.find(query, {"_id": 0}).to_list(1000)
+    
+    # Defensive check: fix mismatched contact_status
+    for lead in leads:
+        # If contact_status is "new" but last_contacted is set, fix it
+        if lead.get("contact_status") == "new" and lead.get("last_contacted"):
+            await db.leads.update_one(
+                {"lead_id": lead["lead_id"]},
+                {"$set": {"contact_status": "contacted"}}
+            )
+            lead["contact_status"] = "contacted"
+        # If contact_status is missing, set it based on last_contacted
+        if "contact_status" not in lead:
+            new_status = "contacted" if lead.get("last_contacted") else "new"
+            await db.leads.update_one(
+                {"lead_id": lead["lead_id"]},
+                {"$set": {"contact_status": new_status}}
+            )
+            lead["contact_status"] = new_status
+    
     return [LeadResponse(**lead) for lead in leads]
 
 @api_router.get("/leads/dashboard")
