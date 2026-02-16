@@ -708,7 +708,7 @@ async def delete_lead(lead_id: str, user: dict = Depends(get_current_user)):
 
 @api_router.post("/leads/{lead_id}/mark-contacted")
 async def mark_lead_contacted(lead_id: str, user: dict = Depends(get_current_user)):
-    """Mark a lead as contacted and auto-suggest next follow-up date"""
+    """Mark a lead as contacted and auto-suggest next follow-up date based on follow_up_count"""
     existing = await db.leads.find_one(
         {"lead_id": lead_id, "user_id": user["user_id"]},
         {"_id": 0}
@@ -717,28 +717,45 @@ async def mark_lead_contacted(lead_id: str, user: dict = Depends(get_current_use
         raise HTTPException(status_code=404, detail="Lead not found")
     
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    situation = existing.get("situation")
     
-    # Calculate next follow-up date
-    next_followup = calculate_suggested_followup_date(
-        situation=situation,
-        is_after_contact=True
-    )
+    # Get current follow_up_count and increment
+    current_count = existing.get("follow_up_count", 0)
+    new_count = current_count + 1
+    
+    # Calculate next follow-up date based on follow_up_count
+    # If follow_up_count = 1 → +3 days
+    # If follow_up_count = 2 → +5 days
+    # If follow_up_count >= 3 → +7 days
+    if new_count == 1:
+        days_to_add = 3
+    elif new_count == 2:
+        days_to_add = 5
+    else:
+        days_to_add = 7
+    
+    next_followup = (datetime.now(timezone.utc) + timedelta(days=days_to_add)).strftime("%Y-%m-%d")
     
     # Update lead
     await db.leads.update_one(
         {"lead_id": lead_id},
         {"$set": {
             "last_contacted": today,
-            "follow_up_date": next_followup
+            "follow_up_date": next_followup,
+            "follow_up_count": new_count,
+            "updated_at": datetime.now(timezone.utc).isoformat()
         }}
     )
     
     updated = await db.leads.find_one({"lead_id": lead_id}, {"_id": 0})
+    
+    # Format date for display
+    next_date_formatted = datetime.strptime(next_followup, "%Y-%m-%d").strftime("%B %d")
+    
     return {
         "lead": LeadResponse(**updated),
         "next_followup_date": next_followup,
-        "message": f"Marked as contacted. Next follow-up suggested for {next_followup}"
+        "follow_up_count": new_count,
+        "message": f"Follow-up recorded. Next reminder scheduled for {next_date_formatted}."
     }
 
 # ============ AI FOLLOW-UP ROUTES ============
