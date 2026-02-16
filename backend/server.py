@@ -744,47 +744,98 @@ def calculate_deadline_utc(scheduled_date_str: str, user_tz) -> datetime:
     
     return deadline_utc
 
-def generate_coaching_suggestions(on_time_percent: float, overdue_count: int, completion_rate: float, total_scheduled: int) -> list:
+def generate_coaching_suggestions(on_time_percent: float, overdue_count: int, completion_rate: float, total_scheduled: int, canceled_overdue: int = 0) -> list:
     """
-    Generate 1-3 actionable coaching suggestions based on FIS breakdown.
-    Prioritizes: Overdue > On-Time > Completion > Provisional
+    Generate 1-2 actionable coaching suggestions based on FIS breakdown.
+    Prioritizes by estimated score impact.
     """
     suggestions = []
     
-    # Priority 1: Overdue
+    # Calculate estimated impacts
+    # Overdue impact: difference between current overdue score and 100
+    current_overdue_score = get_overdue_score(overdue_count)
+    overdue_impact = (100 - current_overdue_score) * 0.30 if overdue_count > 0 else 0
+    
+    # On-time impact: estimate from +5% improvement (0.50 weight)
+    on_time_gap = 85 - on_time_percent if on_time_percent < 85 else 0
+    on_time_impact = min(5, on_time_gap) * 0.50 if on_time_gap > 0 else 0
+    
+    # Completion rate impact: estimate from +10% improvement (0.20 weight)
+    completion_gap = 75 - completion_rate if completion_rate < 75 else 0
+    completion_impact = min(10, completion_gap) * 0.20 if completion_gap > 0 else 0
+    
+    # Provisional impact (rough estimate)
+    provisional_impact = 5 if total_scheduled < 3 else 0
+    
+    # Build suggestion candidates with estimated impacts
+    candidates = []
+    
     if overdue_count > 0:
-        suggestions.append({
+        candidates.append({
             "type": "overdue",
-            "message": f"Clear {overdue_count} overdue follow-up{'s' if overdue_count > 1 else ''} to immediately boost your score."
+            "message": f"Clear {overdue_count} overdue follow-up{'s' if overdue_count > 1 else ''} to boost your score by up to {round(overdue_impact)} points.",
+            "estimated_impact": overdue_impact
         })
     
-    # Priority 2: On-Time
-    if on_time_percent < 85 and len(suggestions) < 3:
-        suggestions.append({
+    if on_time_percent < 85:
+        candidates.append({
             "type": "on_time",
-            "message": "Improve on-time execution by completing follow-ups before their scheduled deadline."
+            "message": "Complete follow-ups before their deadline to improve on-time execution.",
+            "estimated_impact": on_time_impact
         })
     
-    # Priority 3: Completion Rate
-    if completion_rate < 75 and len(suggestions) < 3:
-        suggestions.append({
+    if completion_rate < 75:
+        candidates.append({
             "type": "completion",
-            "message": "Finish scheduled follow-ups to strengthen execution consistency."
+            "message": "Finish scheduled follow-ups to strengthen your completion rate.",
+            "estimated_impact": completion_impact
         })
     
-    # Priority 4: Provisional
-    if total_scheduled < 3 and len(suggestions) < 3:
-        suggestions.append({
+    if total_scheduled < 3:
+        candidates.append({
             "type": "provisional",
-            "message": "Schedule at least 3 follow-ups in a 30-day window for a fully qualified score."
+            "message": f"Schedule {3 - total_scheduled} more follow-up{'s' if (3 - total_scheduled) > 1 else ''} this month for a fully qualified score.",
+            "estimated_impact": provisional_impact
         })
     
-    return suggestions[:3]  # Limit to max 3 suggestions
+    # Sort by estimated impact (highest first)
+    candidates.sort(key=lambda x: x["estimated_impact"], reverse=True)
+    
+    return candidates[:2]  # Limit to max 2 suggestions
+
+def generate_score_change_reason(delta: int, breakdown: dict, prev_breakdown: dict = None) -> str:
+    """Generate explanation for score change"""
+    if delta == 0:
+        return "Score unchanged."
+    
+    if delta > 0:
+        # Score increased - find the reason
+        if prev_breakdown:
+            if breakdown.get("overdue_count", 0) < prev_breakdown.get("overdue_count", 0):
+                cleared = prev_breakdown.get("overdue_count", 0) - breakdown.get("overdue_count", 0)
+                return f"Cleared {cleared} overdue follow-up{'s' if cleared > 1 else ''}."
+            if breakdown.get("on_time_percent", 0) > prev_breakdown.get("on_time_percent", 0):
+                return "Improved on-time completion rate."
+            if breakdown.get("completion_rate", 0) > prev_breakdown.get("completion_rate", 0):
+                return "Improved completion rate."
+        return "Overall execution improved."
+    else:
+        # Score decreased - find the reason
+        if prev_breakdown:
+            if breakdown.get("overdue_count", 0) > prev_breakdown.get("overdue_count", 0):
+                new_overdue = breakdown.get("overdue_count", 0) - prev_breakdown.get("overdue_count", 0)
+                return f"New overdue follow-up{'s' if new_overdue > 1 else ''} detected."
+            if breakdown.get("on_time_percent", 0) < prev_breakdown.get("on_time_percent", 0):
+                return "Late completion impacted on-time rate."
+            if breakdown.get("completion_rate", 0) < prev_breakdown.get("completion_rate", 0):
+                return "Completion rate decreased."
+        return "Execution metrics declined."
 
 async def calculate_fis_for_user(user_id: str) -> dict:
     """
     Calculate Follow-Up Intelligence Score for a user.
     Fully timezone-aware with proper DST handling.
+    Includes soft-deleted (canceled) follow-ups in calculations.
     Returns score (0-100), breakdown, tier, and coaching suggestions.
     """
     now = datetime.now(timezone.utc)
@@ -800,6 +851,7 @@ async def calculate_fis_for_user(user_id: str) -> dict:
         user_tz = pytz.timezone("America/Denver")
     
     # ========== Metric 1: On-Time Execution (50%) ==========
+    # Only count completed follow-ups (NOT canceled)
     completed_in_window = await db.follow_ups.find({
         "user_id": user_id,
         "status": FollowUpStatus.COMPLETED.value,
@@ -815,10 +867,7 @@ async def calculate_fis_for_user(user_id: str) -> dict:
         
         if scheduled and completed:
             try:
-                # Calculate deadline using timezone-aware function
                 deadline_utc = calculate_deadline_utc(scheduled, user_tz)
-                
-                # Parse completed_at (stored in UTC as ISO datetime string)
                 if "T" in completed:
                     completed_dt = datetime.fromisoformat(completed.replace("Z", "+00:00"))
                     if completed_dt.tzinfo is None:
@@ -826,11 +875,9 @@ async def calculate_fis_for_user(user_id: str) -> dict:
                 else:
                     completed_dt = pytz.UTC.localize(datetime.strptime(completed, "%Y-%m-%d"))
                 
-                # On-time if completed before or at deadline
                 if completed_dt <= deadline_utc:
                     on_time_count += 1
             except (ValueError, TypeError, pytz.exceptions.AmbiguousTimeError, pytz.exceptions.NonExistentTimeError):
-                # Fallback for edge cases
                 completed_date = completed[:10] if "T" in completed else completed
                 if completed_date <= scheduled:
                     on_time_count += 1
@@ -838,6 +885,7 @@ async def calculate_fis_for_user(user_id: str) -> dict:
     on_time_percent = (on_time_count / total_completed * 100) if total_completed > 0 else 100.0
     
     # ========== Metric 2: Overdue Load (30%) ==========
+    # Only count currently pending overdue (not canceled)
     overdue_count = await db.follow_ups.count_documents({
         "user_id": user_id,
         "status": FollowUpStatus.PENDING.value,
@@ -847,11 +895,16 @@ async def calculate_fis_for_user(user_id: str) -> dict:
     overdue_score = get_overdue_score(overdue_count)
     
     # ========== Metric 3: Completion Rate (20%) ==========
+    # Include canceled follow-ups in denominator (they count as incomplete)
+    # This prevents gaming by deleting overdue follow-ups
+    
+    # Total scheduled in window (includes pending, completed, AND canceled)
     scheduled_in_window = await db.follow_ups.count_documents({
         "user_id": user_id,
         "scheduled_for": {"$gte": thirty_days_ago, "$lte": today}
     })
     
+    # Only completed count as "done"
     completed_in_scheduled_window = await db.follow_ups.count_documents({
         "user_id": user_id,
         "status": FollowUpStatus.COMPLETED.value,
@@ -860,35 +913,45 @@ async def calculate_fis_for_user(user_id: str) -> dict:
     
     completion_rate = (completed_in_scheduled_window / scheduled_in_window * 100) if scheduled_in_window > 0 else 100.0
     
+    # Count canceled-while-overdue in last 30 days (for breakdown info)
+    canceled_while_overdue = await db.follow_ups.count_documents({
+        "user_id": user_id,
+        "status": FollowUpStatus.CANCELED.value,
+        "scheduled_for": {"$gte": thirty_days_ago, "$lt": today},
+        "canceled_while_overdue": True
+    })
+    
     # Check if provisional (< 3 follow-ups in 30 days)
     is_provisional = scheduled_in_window < 3
     
-    # ========== Calculate Final Score ==========
-    fis_score = (
+    # ========== Calculate Raw Score ==========
+    raw_score = (
         (on_time_percent * 0.50) +
         (overdue_score * 0.30) +
         (completion_rate * 0.20)
     )
-    fis_score = max(0, min(100, round(fis_score)))
+    raw_score = max(0, min(100, round(raw_score)))
     
     # ========== Generate Coaching Suggestions ==========
     coaching = generate_coaching_suggestions(
         on_time_percent, 
         overdue_count, 
         completion_rate, 
-        scheduled_in_window
+        scheduled_in_window,
+        canceled_while_overdue
     )
     
     return {
-        "fis_score": fis_score,
-        "tier": get_fis_tier(fis_score),
+        "fis_score": raw_score,
+        "tier": get_fis_tier(raw_score),
         "breakdown": {
             "on_time_percent": round(on_time_percent, 1),
             "overdue_count": overdue_count,
             "overdue_score": overdue_score,
             "completion_rate": round(completion_rate, 1),
             "total_scheduled_30d": scheduled_in_window,
-            "is_provisional": is_provisional
+            "is_provisional": is_provisional,
+            "canceled_while_overdue_30d": canceled_while_overdue
         },
         "coaching": coaching,
         "calculated_at": now.isoformat()
