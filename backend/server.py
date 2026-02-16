@@ -676,10 +676,29 @@ async def calculate_fis_for_user(user_id: str) -> dict:
         completed = fu.get("completed_at", "")
         
         if scheduled and completed:
-            # Compare dates (completed_at is ISO datetime, scheduled_for is YYYY-MM-DD)
-            completed_date = completed[:10] if "T" in completed else completed
-            if completed_date <= scheduled:
-                on_time_count += 1
+            # Calculate deadline: end of scheduled day (23:59:59) + 12 hour grace period
+            # scheduled_for is YYYY-MM-DD, treat as end of day UTC then add 12 hours
+            try:
+                scheduled_date = datetime.strptime(scheduled, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+                # End of scheduled day + 12 hour grace = next day at noon (12:00)
+                deadline = scheduled_date + timedelta(days=1, hours=12)
+                
+                # Parse completed_at (ISO datetime string)
+                if "T" in completed:
+                    # Handle ISO format with timezone
+                    completed_dt = datetime.fromisoformat(completed.replace("Z", "+00:00"))
+                else:
+                    # Fallback: treat as date string at start of day
+                    completed_dt = datetime.strptime(completed, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+                
+                # On-time if completed before or at deadline (scheduled_for + 12 hours grace)
+                if completed_dt <= deadline:
+                    on_time_count += 1
+            except (ValueError, TypeError):
+                # If parsing fails, fall back to simple date comparison
+                completed_date = completed[:10] if "T" in completed else completed
+                if completed_date <= scheduled:
+                    on_time_count += 1
     
     on_time_percent = (on_time_count / total_completed * 100) if total_completed > 0 else 100.0
     
