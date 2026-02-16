@@ -169,6 +169,32 @@ class TemplateResponse(TemplateBase):
     is_default: bool = False
     created_at: str
 
+# ============ FOLLOW-UP TRACKING MODELS ============
+
+class FollowUpStatus(str, Enum):
+    PENDING = "pending"
+    COMPLETED = "completed"
+
+class FollowUpCreate(BaseModel):
+    lead_id: str
+    scheduled_for: str  # ISO date string YYYY-MM-DD
+    notes: Optional[str] = None
+
+class FollowUpUpdate(BaseModel):
+    scheduled_for: Optional[str] = None
+    notes: Optional[str] = None
+
+class FollowUpResponse(BaseModel):
+    followup_id: str
+    lead_id: str
+    user_id: str
+    scheduled_for: str
+    completed_at: Optional[str] = None
+    status: str  # "pending" or "completed"
+    notes: Optional[str] = None
+    created_at: str
+    updated_at: str
+
 # ============ AUTH HELPERS ============
 
 def hash_password(password: str) -> str:
