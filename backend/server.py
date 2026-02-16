@@ -832,6 +832,205 @@ async def mark_lead_contacted(lead_id: str, user: dict = Depends(get_current_use
         "message": f"Follow-up recorded. Next reminder scheduled for {next_date_formatted}."
     }
 
+# ============ FOLLOW-UPS ROUTES ============
+
+@api_router.get("/follow-ups", response_model=List[FollowUpResponse])
+async def get_follow_ups(
+    lead_id: Optional[str] = None,
+    status: Optional[str] = None,
+    user: dict = Depends(get_current_user)
+):
+    """Get all follow-ups for the current user, optionally filtered by lead_id or status"""
+    query = {"user_id": user["user_id"]}
+    if lead_id:
+        query["lead_id"] = lead_id
+    if status:
+        query["status"] = status
+    
+    follow_ups = await db.follow_ups.find(query, {"_id": 0}).sort("scheduled_for", 1).to_list(1000)
+    return [FollowUpResponse(**fu) for fu in follow_ups]
+
+@api_router.get("/follow-ups/pending")
+async def get_pending_follow_ups(user: dict = Depends(get_current_user)):
+    """Get pending follow-ups organized by urgency (overdue, today, upcoming)"""
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    
+    pending = await db.follow_ups.find(
+        {"user_id": user["user_id"], "status": FollowUpStatus.PENDING.value},
+        {"_id": 0}
+    ).to_list(1000)
+    
+    overdue = []
+    today_list = []
+    upcoming = []
+    
+    for fu in pending:
+        scheduled = fu.get("scheduled_for", "")
+        if scheduled < today:
+            overdue.append(fu)
+        elif scheduled == today:
+            today_list.append(fu)
+        else:
+            upcoming.append(fu)
+    
+    # Sort each list
+    overdue.sort(key=lambda x: x.get("scheduled_for", ""))
+    upcoming.sort(key=lambda x: x.get("scheduled_for", ""))
+    
+    return {
+        "overdue": [FollowUpResponse(**fu) for fu in overdue],
+        "today": [FollowUpResponse(**fu) for fu in today_list],
+        "upcoming": [FollowUpResponse(**fu) for fu in upcoming],
+        "stats": {
+            "overdue_count": len(overdue),
+            "today_count": len(today_list),
+            "upcoming_count": len(upcoming),
+            "total_pending": len(pending)
+        }
+    }
+
+@api_router.get("/follow-ups/{followup_id}", response_model=FollowUpResponse)
+async def get_follow_up(followup_id: str, user: dict = Depends(get_current_user)):
+    """Get a specific follow-up by ID"""
+    follow_up = await db.follow_ups.find_one(
+        {"followup_id": followup_id, "user_id": user["user_id"]},
+        {"_id": 0}
+    )
+    if not follow_up:
+        raise HTTPException(status_code=404, detail="Follow-up not found")
+    return FollowUpResponse(**follow_up)
+
+@api_router.post("/follow-ups", response_model=FollowUpResponse)
+async def create_follow_up(follow_up: FollowUpCreate, user: dict = Depends(get_current_user)):
+    """Create a new follow-up for a lead"""
+    # Verify lead exists and belongs to user
+    lead = await db.leads.find_one(
+        {"lead_id": follow_up.lead_id, "user_id": user["user_id"]},
+        {"_id": 0}
+    )
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    
+    now = datetime.now(timezone.utc)
+    followup_doc = {
+        "followup_id": f"fu_{uuid.uuid4().hex[:12]}",
+        "lead_id": follow_up.lead_id,
+        "user_id": user["user_id"],
+        "scheduled_for": follow_up.scheduled_for,
+        "completed_at": None,
+        "status": FollowUpStatus.PENDING.value,
+        "notes": follow_up.notes,
+        "created_at": now.isoformat(),
+        "updated_at": now.isoformat()
+    }
+    await db.follow_ups.insert_one(followup_doc)
+    
+    # Also update lead's follow_up_date for backwards compatibility
+    await db.leads.update_one(
+        {"lead_id": follow_up.lead_id},
+        {"$set": {
+            "follow_up_date": follow_up.scheduled_for,
+            "updated_at": now.isoformat()
+        }}
+    )
+    
+    return FollowUpResponse(**{k: v for k, v in followup_doc.items() if k != "_id"})
+
+@api_router.put("/follow-ups/{followup_id}", response_model=FollowUpResponse)
+async def update_follow_up(followup_id: str, update: FollowUpUpdate, user: dict = Depends(get_current_user)):
+    """Update a follow-up (reschedule or add notes)"""
+    existing = await db.follow_ups.find_one(
+        {"followup_id": followup_id, "user_id": user["user_id"]},
+        {"_id": 0}
+    )
+    if not existing:
+        raise HTTPException(status_code=404, detail="Follow-up not found")
+    
+    update_data = {k: v for k, v in update.model_dump().items() if v is not None}
+    if not update_data:
+        raise HTTPException(status_code=400, detail="No update data provided")
+    
+    update_data["updated_at"] = datetime.now(timezone.utc).isoformat()
+    
+    await db.follow_ups.update_one(
+        {"followup_id": followup_id},
+        {"$set": update_data}
+    )
+    
+    # If scheduled_for changed, also update lead's follow_up_date
+    if "scheduled_for" in update_data:
+        await db.leads.update_one(
+            {"lead_id": existing["lead_id"]},
+            {"$set": {
+                "follow_up_date": update_data["scheduled_for"],
+                "updated_at": update_data["updated_at"]
+            }}
+        )
+    
+    updated = await db.follow_ups.find_one({"followup_id": followup_id}, {"_id": 0})
+    return FollowUpResponse(**updated)
+
+@api_router.post("/follow-ups/{followup_id}/complete")
+async def complete_follow_up(followup_id: str, user: dict = Depends(get_current_user)):
+    """Mark a specific follow-up as completed"""
+    existing = await db.follow_ups.find_one(
+        {"followup_id": followup_id, "user_id": user["user_id"]},
+        {"_id": 0}
+    )
+    if not existing:
+        raise HTTPException(status_code=404, detail="Follow-up not found")
+    
+    if existing["status"] == FollowUpStatus.COMPLETED.value:
+        raise HTTPException(status_code=400, detail="Follow-up already completed")
+    
+    now = datetime.now(timezone.utc)
+    
+    await db.follow_ups.update_one(
+        {"followup_id": followup_id},
+        {"$set": {
+            "completed_at": now.isoformat(),
+            "status": FollowUpStatus.COMPLETED.value,
+            "updated_at": now.isoformat()
+        }}
+    )
+    
+    updated = await db.follow_ups.find_one({"followup_id": followup_id}, {"_id": 0})
+    return {
+        "follow_up": FollowUpResponse(**updated),
+        "message": "Follow-up marked as completed"
+    }
+
+@api_router.delete("/follow-ups/{followup_id}")
+async def delete_follow_up(followup_id: str, user: dict = Depends(get_current_user)):
+    """Delete a follow-up"""
+    existing = await db.follow_ups.find_one(
+        {"followup_id": followup_id, "user_id": user["user_id"]},
+        {"_id": 0}
+    )
+    if not existing:
+        raise HTTPException(status_code=404, detail="Follow-up not found")
+    
+    await db.follow_ups.delete_one({"followup_id": followup_id})
+    return {"message": "Follow-up deleted"}
+
+@api_router.get("/leads/{lead_id}/follow-ups", response_model=List[FollowUpResponse])
+async def get_lead_follow_ups(lead_id: str, user: dict = Depends(get_current_user)):
+    """Get all follow-ups for a specific lead"""
+    # Verify lead exists and belongs to user
+    lead = await db.leads.find_one(
+        {"lead_id": lead_id, "user_id": user["user_id"]},
+        {"_id": 0}
+    )
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    
+    follow_ups = await db.follow_ups.find(
+        {"lead_id": lead_id, "user_id": user["user_id"]},
+        {"_id": 0}
+    ).sort("scheduled_for", -1).to_list(100)
+    
+    return [FollowUpResponse(**fu) for fu in follow_ups]
+
 # ============ AI FOLLOW-UP ROUTES ============
 
 @api_router.post("/ai/suggest", response_model=AIFollowUpResponse)
