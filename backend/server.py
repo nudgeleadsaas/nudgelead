@@ -115,7 +115,8 @@ class LeadBase(BaseModel):
     email: Optional[str] = None
     phone: Optional[str] = None
     notes: Optional[str] = None
-    status: str = "New"  # New, Nurturing, Active, Closed
+    status: str = "New"  # Pipeline status: New, Nurturing, Active, Closed
+    contact_status: str = "new"  # Contact status: "new" or "contacted"
     follow_up_date: Optional[str] = None
     last_contacted: Optional[str] = None
     situation: Optional[str] = None  # Actively looking, Looking soon, Just browsing, Past client / referral, Unknown
@@ -132,6 +133,7 @@ class LeadUpdate(BaseModel):
     phone: Optional[str] = None
     notes: Optional[str] = None
     status: Optional[str] = None
+    contact_status: Optional[str] = None
     follow_up_date: Optional[str] = None
     last_contacted: Optional[str] = None
     situation: Optional[str] = None
