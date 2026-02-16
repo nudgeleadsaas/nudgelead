@@ -45,6 +45,39 @@ export const Dashboard = () => {
     }
   }, [searchParams, navigate]);
 
+  // Handle deep link from email (mark as contacted)
+  useEffect(() => {
+    const handleDeepLink = async () => {
+      const leadId = searchParams.get("lead");
+      const action = searchParams.get("action");
+      
+      if (leadId && action === "contacted") {
+        try {
+          const response = await axios.post(
+            `${API}/leads/${leadId}/mark-contacted`,
+            {},
+            { withCredentials: true }
+          );
+          toast.success(response.data.message);
+          // Clear URL params
+          navigate("/dashboard", { replace: true });
+          // Refresh dashboard
+          fetchDashboard();
+        } catch (error) {
+          toast.error("Failed to mark lead as contacted");
+          navigate("/dashboard", { replace: true });
+        }
+      } else if (leadId && !action) {
+        // Just open the lead view
+        navigate(`/leads/${leadId}`, { replace: true });
+      }
+    };
+    
+    if (user && searchParams.get("lead")) {
+      handleDeepLink();
+    }
+  }, [user, searchParams, navigate]);
+
   // Fetch user and profile if not in state
   useEffect(() => {
     const fetchUserAndProfile = async () => {
