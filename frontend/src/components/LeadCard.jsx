@@ -1,76 +1,70 @@
 import { motion } from "framer-motion";
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Sparkles, Phone, Mail, Calendar, Clock, MoreHorizontal, CheckCircle2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { format, parseISO, differenceInDays, isToday, isPast } from "date-fns";
+import { 
+  Phone, 
+  Mail, 
+  MoreVertical, 
+  Edit, 
+  Trash2, 
+  Calendar, 
+  Brain,
+  Clock,
+  CheckCircle2,
+  Circle
+} from "lucide-react";
+import { format, formatDistanceToNow, parseISO, isValid } from "date-fns";
 import { toast } from "sonner";
 import axios from "axios";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
-export const LeadCard = ({ 
-  lead, 
-  onView, 
-  onAISuggest, 
-  onQuickUpdate,
-  onLeadUpdate,
-  urgency = "normal" // "overdue", "today", "upcoming", "normal"
-}) => {
-  const getStatusColor = (status) => {
-    const colors = {
-      "New": "bg-blue-100 text-blue-800",
-      "Nurturing": "bg-purple-100 text-purple-800",
-      "Active": "bg-green-100 text-green-800",
-      "Closed": "bg-stone-100 text-stone-600"
-    };
-    return colors[status] || colors["New"];
-  };
-
-  const getTagColor = (tag) => {
-    const colors = {
-      "Hot": "bg-red-100 text-red-700",
-      "Cold": "bg-sky-100 text-sky-700",
-      "Long-term": "bg-amber-100 text-amber-700"
-    };
-    return colors[tag] || "bg-stone-100 text-stone-600";
-  };
-
-  const getUrgencyBorder = () => {
-    switch (urgency) {
-      case "overdue": return "border-l-4 border-l-[#D97757]";
-      case "today": return "border-l-4 border-l-[#0F4C3A]";
-      case "upcoming": return "border-l-4 border-l-[#E8F3F1]";
-      default: return "";
+export const LeadCard = ({ lead, onEdit, onDelete, onAISuggest, onRefresh }) => {
+  
+  const getFollowUpBadge = () => {
+    if (!lead.follow_up_date) return null;
+    
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const followUp = new Date(lead.follow_up_date + "T00:00:00");
+    
+    if (followUp < today) {
+      const daysOverdue = Math.ceil((today - followUp) / (1000 * 60 * 60 * 24));
+      return (
+        <Badge className="bg-red-100 text-red-700 hover:bg-red-100 whitespace-nowrap">
+          <Clock className="w-3 h-3 mr-1" />
+          {daysOverdue}d overdue
+        </Badge>
+      );
+    } else if (followUp.getTime() === today.getTime()) {
+      return (
+        <Badge className="bg-amber-100 text-amber-700 hover:bg-amber-100 whitespace-nowrap">
+          <Clock className="w-3 h-3 mr-1" />
+          Due today
+        </Badge>
+      );
     }
+    return null;
   };
 
   const getLastContactedText = () => {
     if (!lead.last_contacted) return "Never contacted";
-    const days = differenceInDays(new Date(), parseISO(lead.last_contacted));
-    if (days === 0) return "Contacted today";
-    if (days === 1) return "Contacted yesterday";
-    return `${days} days ago`;
-  };
-
-  const getFollowUpText = () => {
-    if (!lead.follow_up_date) return null;
-    const date = parseISO(lead.follow_up_date);
-    if (isToday(date)) return { text: "Today", urgent: true };
-    if (isPast(date)) {
-      const days = differenceInDays(new Date(), date);
-      return { text: `${days} day${days > 1 ? 's' : ''} overdue`, urgent: true };
+    try {
+      const date = parseISO(lead.last_contacted);
+      if (!isValid(date)) return "Never contacted";
+      return `Contacted ${formatDistanceToNow(date, { addSuffix: true })}`;
+    } catch {
+      return "Never contacted";
     }
-    return { text: format(date, "MMM d"), urgent: false };
   };
 
-  const handleMarkContacted = async (e) => {
-    e.stopPropagation();
+  const handleMarkContacted = async () => {
     try {
       const response = await axios.post(
         `${API}/leads/${lead.lead_id}/mark-contacted`,
@@ -78,132 +72,145 @@ export const LeadCard = ({
         { withCredentials: true }
       );
       toast.success(response.data.message);
-      if (onLeadUpdate) {
-        onLeadUpdate(response.data.lead);
-      }
+      if (onRefresh) onRefresh();
     } catch (error) {
       toast.error("Failed to mark as contacted");
     }
   };
 
-  const followUpInfo = getFollowUpText();
+  // Determine contact status - use explicit field, with fallback for old data
+  const contactStatus = lead.contact_status || (lead.last_contacted ? "contacted" : "new");
+  const isContacted = contactStatus === "contacted";
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      whileHover={{ scale: 1.01 }}
-      className={`bg-white rounded-xl border border-stone-100 shadow-soft p-5 cursor-pointer transition-all duration-300 hover:shadow-md ${getUrgencyBorder()}`}
-      onClick={() => onView(lead)}
+      className="bg-white rounded-2xl border border-stone-100 shadow-soft p-4 hover:shadow-md transition-shadow"
       data-testid={`lead-card-${lead.lead_id}`}
     >
-      <div className="flex items-start justify-between gap-4">
+      {/* Header Row */}
+      <div className="flex items-start justify-between mb-3">
         <div className="flex-1 min-w-0">
-          {/* Name and Status */}
-          <div className="flex items-center gap-3 mb-2">
-            <h3 className="font-semibold text-[#1C1917] truncate" style={{ fontFamily: 'Manrope, sans-serif' }}>
-              {lead.first_name} {lead.last_name}
-            </h3>
-            <Badge className={`${getStatusColor(lead.status)} font-medium text-xs`}>
-              {lead.status}
-            </Badge>
-          </div>
-
-          {/* Contact Info */}
-          <div className="flex flex-wrap items-center gap-4 text-sm text-[#57534E] mb-3">
-            {lead.email && (
-              <span className="flex items-center gap-1.5">
-                <Mail className="w-3.5 h-3.5 text-[#A8A29E]" />
-                <span className="truncate max-w-[150px]">{lead.email}</span>
-              </span>
-            )}
-            {lead.phone && (
-              <span className="flex items-center gap-1.5">
-                <Phone className="w-3.5 h-3.5 text-[#A8A29E]" />
-                {lead.phone}
-              </span>
-            )}
-          </div>
-
-          {/* Tags */}
-          {lead.tags && lead.tags.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 mb-3">
-              {lead.tags.map((tag, idx) => (
-                <Badge key={idx} variant="secondary" className={`${getTagColor(tag)} text-xs`}>
-                  {tag}
-                </Badge>
-              ))}
-            </div>
-          )}
-
-          {/* Follow-up and Last Contact */}
-          <div className="flex items-center gap-4 text-xs">
-            <span className="flex items-center gap-1.5 text-[#A8A29E]">
-              <Clock className="w-3.5 h-3.5" />
-              {getLastContactedText()}
-            </span>
-            {followUpInfo && (
-              <span className={`flex items-center gap-1.5 ${followUpInfo.urgent ? 'text-[#D97757] font-medium' : 'text-[#57534E]'}`}>
-                <Calendar className="w-3.5 h-3.5" />
-                Follow-up: {followUpInfo.text}
-              </span>
-            )}
-          </div>
+          <h3 className="font-semibold text-[#1C1917] truncate" style={{ fontFamily: 'Manrope, sans-serif' }}>
+            {lead.first_name} {lead.last_name}
+          </h3>
+          <p className="text-sm text-[#A8A29E]">{getLastContactedText()}</p>
         </div>
+        
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon" className="h-8 w-8 text-[#A8A29E]" data-testid={`lead-menu-${lead.lead_id}`}>
+              <MoreVertical className="h-4 w-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="rounded-xl">
+            <DropdownMenuItem onClick={() => onEdit(lead)} data-testid={`edit-lead-${lead.lead_id}`}>
+              <Edit className="w-4 h-4 mr-2" />
+              Edit
+            </DropdownMenuItem>
+            <DropdownMenuItem 
+              onClick={() => onDelete(lead.lead_id)}
+              className="text-red-600"
+              data-testid={`delete-lead-${lead.lead_id}`}
+            >
+              <Trash2 className="w-4 h-4 mr-2" />
+              Delete
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
 
-        {/* Actions */}
-        <div className="flex items-center gap-2">
+      {/* Contact Info */}
+      <div className="space-y-1 mb-3">
+        {lead.email && (
+          <div className="flex items-center gap-2 text-sm text-[#57534E]">
+            <Mail className="w-3.5 h-3.5 text-[#A8A29E]" />
+            <span className="truncate">{lead.email}</span>
+          </div>
+        )}
+        {lead.phone && (
+          <div className="flex items-center gap-2 text-sm text-[#57534E]">
+            <Phone className="w-3.5 h-3.5 text-[#A8A29E]" />
+            <span>{lead.phone}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Status Row - Single badge based on contact_status */}
+      <div className="flex items-center flex-wrap gap-2 mb-3">
+        {/* Contact Status Badge - Only show ONE */}
+        {isContacted ? (
+          <Badge 
+            className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100 whitespace-nowrap"
+            data-testid={`contact-status-badge-${lead.lead_id}`}
+          >
+            <CheckCircle2 className="w-3 h-3 mr-1" />
+            Contacted
+          </Badge>
+        ) : (
+          <Badge 
+            className="bg-blue-100 text-blue-700 hover:bg-blue-100 cursor-pointer whitespace-nowrap"
+            onClick={handleMarkContacted}
+            data-testid={`contact-status-badge-${lead.lead_id}`}
+          >
+            <Circle className="w-3 h-3 mr-1" />
+            New - Click to mark contacted
+          </Badge>
+        )}
+        
+        {/* Follow-up urgency badge */}
+        {getFollowUpBadge()}
+        
+        {/* Situation badge */}
+        {lead.situation && (
+          <Badge variant="outline" className="text-[#57534E] whitespace-nowrap">
+            {lead.situation}
+          </Badge>
+        )}
+      </div>
+
+      {/* Follow-up Date */}
+      {lead.follow_up_date && (
+        <div className="flex items-center gap-2 text-sm text-[#57534E] mb-3">
+          <Calendar className="w-3.5 h-3.5 text-[#A8A29E]" />
+          <span>Follow up: {format(new Date(lead.follow_up_date + "T00:00:00"), "MMM d, yyyy")}</span>
+        </div>
+      )}
+
+      {/* Notes Preview */}
+      {lead.notes && (
+        <p className="text-sm text-[#A8A29E] line-clamp-2 mb-3">
+          {lead.notes}
+        </p>
+      )}
+
+      {/* Actions */}
+      <div className="flex items-center gap-2 pt-2 border-t border-stone-100">
+        <Button
+          variant="outline"
+          size="sm"
+          className="flex-1 h-9 rounded-xl text-[#0F4C3A] border-[#0F4C3A] hover:bg-[#E8F3F1]"
+          onClick={() => onAISuggest(lead)}
+          data-testid={`ai-suggest-btn-${lead.lead_id}`}
+        >
+          <Brain className="w-4 h-4 mr-1.5" />
+          AI Suggest
+        </Button>
+        
+        {/* Only show Mark Contacted button if not already contacted */}
+        {!isContacted && (
           <Button
-            variant="outline"
             size="sm"
-            className="h-9 px-3 rounded-lg border-stone-200 text-[#57534E] hover:bg-stone-50 font-medium"
+            className="h-9 rounded-xl bg-[#0F4C3A] hover:bg-[#0d3f30] text-white"
             onClick={handleMarkContacted}
             data-testid={`mark-contacted-btn-${lead.lead_id}`}
           >
             <CheckCircle2 className="w-4 h-4 mr-1.5" />
-            Contacted
+            Mark Contacted
           </Button>
-          
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-9 px-3 rounded-lg bg-[#E8F3F1] border-[#E8F3F1] text-[#0F4C3A] hover:bg-[#d9ebe8] font-medium"
-            onClick={(e) => {
-              e.stopPropagation();
-              onAISuggest(lead);
-            }}
-            data-testid={`ai-suggest-btn-${lead.lead_id}`}
-          >
-            <Sparkles className="w-4 h-4 mr-1.5" />
-            Nudge
-          </Button>
-          
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-              <Button variant="ghost" size="icon" className="h-9 w-9 rounded-lg">
-                <MoreHorizontal className="w-4 h-4 text-[#A8A29E]" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="rounded-xl">
-              <DropdownMenuItem 
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onView(lead);
-                }}
-              >
-                View Details
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
+        )}
       </div>
-
-      {/* Notes Preview */}
-      {lead.notes && (
-        <div className="mt-3 pt-3 border-t border-stone-100">
-          <p className="text-sm text-[#57534E] line-clamp-2">{lead.notes}</p>
-        </div>
-      )}
     </motion.div>
   );
 };
