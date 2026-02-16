@@ -760,7 +760,8 @@ async def mark_lead_contacted(lead_id: str, user: dict = Depends(get_current_use
     if not existing:
         raise HTTPException(status_code=404, detail="Lead not found")
     
-    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    now = datetime.now(timezone.utc)
+    today = now.strftime("%Y-%m-%d")
     
     # Get current follow_up_count and increment
     current_count = existing.get("follow_up_count", 0)
@@ -777,16 +778,44 @@ async def mark_lead_contacted(lead_id: str, user: dict = Depends(get_current_use
     else:
         days_to_add = 7
     
-    next_followup = (datetime.now(timezone.utc) + timedelta(days=days_to_add)).strftime("%Y-%m-%d")
+    next_followup = (now + timedelta(days=days_to_add)).strftime("%Y-%m-%d")
     
-    # Update lead
+    # Complete any pending follow-ups for this lead in follow_ups collection
+    await db.follow_ups.update_many(
+        {
+            "lead_id": lead_id,
+            "user_id": user["user_id"],
+            "status": FollowUpStatus.PENDING.value
+        },
+        {"$set": {
+            "completed_at": now.isoformat(),
+            "status": FollowUpStatus.COMPLETED.value,
+            "updated_at": now.isoformat()
+        }}
+    )
+    
+    # Create new follow-up record for next scheduled date
+    new_followup_doc = {
+        "followup_id": f"fu_{uuid.uuid4().hex[:12]}",
+        "lead_id": lead_id,
+        "user_id": user["user_id"],
+        "scheduled_for": next_followup,
+        "completed_at": None,
+        "status": FollowUpStatus.PENDING.value,
+        "notes": f"Auto-scheduled after contact #{new_count}",
+        "created_at": now.isoformat(),
+        "updated_at": now.isoformat()
+    }
+    await db.follow_ups.insert_one(new_followup_doc)
+    
+    # Update lead (keep for backwards compatibility)
     await db.leads.update_one(
         {"lead_id": lead_id},
         {"$set": {
             "last_contacted": today,
             "follow_up_date": next_followup,
             "follow_up_count": new_count,
-            "updated_at": datetime.now(timezone.utc).isoformat()
+            "updated_at": now.isoformat()
         }}
     )
     
@@ -799,6 +828,7 @@ async def mark_lead_contacted(lead_id: str, user: dict = Depends(get_current_use
         "lead": LeadResponse(**updated),
         "next_followup_date": next_followup,
         "follow_up_count": new_count,
+        "followup_id": new_followup_doc["followup_id"],
         "message": f"Follow-up recorded. Next reminder scheduled for {next_date_formatted}."
     }
 
