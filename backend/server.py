@@ -1602,6 +1602,7 @@ def generate_email_html(user_name: str, leads: List[dict], suggested_messages: L
         lead_context = " | ".join(context_parts) if context_parts else "No additional context"
         
         message = suggested_messages[i] if i < len(suggested_messages) else "Follow up on their interest."
+        lead_id = lead.get("lead_id", "")
         
         # Generate AI reasoning based on lead data
         if situation == "Actively looking":
@@ -1640,7 +1641,12 @@ def generate_email_html(user_name: str, leads: List[dict], suggested_messages: L
                                             <table width="100%" cellpadding="0" cellspacing="0">
                                                 <tr>
                                                     <td>
-                                                        <a href="https://nudgelead.com/dashboard" style="display: block; background-color: #0F4C3A; color: #FFFFFF; padding: 12px 20px; text-decoration: none; border-radius: 6px; font-size: 15px; font-weight: 600; text-align: center;">Send This Follow-Up</a>
+                                                        <a href="https://nudgelead.com/dashboard?lead={lead_id}" style="display: block; background-color: #0F4C3A; color: #FFFFFF; padding: 12px 20px; text-decoration: none; border-radius: 6px; font-size: 15px; font-weight: 600; text-align: center;">Send This Follow-Up</a>
+                                                    </td>
+                                                </tr>
+                                                <tr>
+                                                    <td style="padding-top: 12px; text-align: center;">
+                                                        <a href="https://nudgelead.com/dashboard?lead={lead_id}&action=contacted" style="color: #6B7280; font-size: 13px; text-decoration: none;">Already contacted? Mark as done</a>
                                                     </td>
                                                 </tr>
                                             </table>
