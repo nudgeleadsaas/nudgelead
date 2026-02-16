@@ -5,6 +5,7 @@ import { Sidebar } from "@/components/Sidebar";
 import { LeadCard } from "@/components/LeadCard";
 import { AIModal } from "@/components/AIModal";
 import { LeadFormModal } from "@/components/LeadFormModal";
+import { FISCard } from "@/components/FISCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
