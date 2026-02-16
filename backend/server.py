@@ -282,6 +282,13 @@ async def register(user: UserCreate, response: Response):
     if existing:
         raise HTTPException(status_code=400, detail="Email already registered")
     
+    # Validate timezone if provided
+    user_timezone = user.timezone or "America/Denver"
+    try:
+        pytz.timezone(user_timezone)
+    except pytz.exceptions.UnknownTimeZoneError:
+        user_timezone = "America/Denver"
+    
     user_id = f"user_{uuid.uuid4().hex[:12]}"
     user_doc = {
         "user_id": user_id,
@@ -289,6 +296,7 @@ async def register(user: UserCreate, response: Response):
         "name": user.name,
         "password_hash": hash_password(user.password),
         "picture": None,
+        "timezone": user_timezone,
         "created_at": datetime.now(timezone.utc).isoformat()
     }
     await db.users.insert_one(user_doc)
@@ -305,7 +313,7 @@ async def register(user: UserCreate, response: Response):
         max_age=7*24*60*60
     )
     
-    return UserResponse(user_id=user_id, email=user.email, name=user.name)
+    return UserResponse(user_id=user_id, email=user.email, name=user.name, timezone=user_timezone)
 
 @api_router.post("/auth/login", response_model=UserResponse)
 async def login(user: UserLogin, response: Response):
