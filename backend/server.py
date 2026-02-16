@@ -1190,6 +1190,21 @@ async def get_dashboard_leads(user: dict = Depends(get_current_user)):
         {"_id": 0}
     ).to_list(1000)
     
+    # Defensive check: fix mismatched contact_status for all leads
+    for lead in all_leads:
+        needs_update = False
+        if lead.get("contact_status") == "new" and lead.get("last_contacted"):
+            lead["contact_status"] = "contacted"
+            needs_update = True
+        if "contact_status" not in lead:
+            lead["contact_status"] = "contacted" if lead.get("last_contacted") else "new"
+            needs_update = True
+        if needs_update:
+            await db.leads.update_one(
+                {"lead_id": lead["lead_id"]},
+                {"$set": {"contact_status": lead["contact_status"]}}
+            )
+    
     overdue = []
     today_list = []
     upcoming = []
