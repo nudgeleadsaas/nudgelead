@@ -1047,6 +1047,20 @@ async def mark_lead_contacted(lead_id: str, user: dict = Depends(get_current_use
         "message": f"Follow-up recorded. Next reminder scheduled for {next_date_formatted}."
     }
 
+# ============ FIS (FOLLOW-UP INTELLIGENCE SCORE) ROUTES ============
+
+@api_router.get("/fis", response_model=FISResponse)
+async def get_user_fis(user: dict = Depends(get_current_user)):
+    """Get the current user's Follow-Up Intelligence Score"""
+    fis_data = await update_user_fis(user["user_id"])
+    return FISResponse(**fis_data)
+
+@api_router.post("/fis/recalculate", response_model=FISResponse)
+async def recalculate_user_fis(user: dict = Depends(get_current_user)):
+    """Force recalculation of the user's FIS"""
+    fis_data = await update_user_fis(user["user_id"])
+    return FISResponse(**fis_data)
+
 # ============ FOLLOW-UPS ROUTES ============
 
 @api_router.get("/follow-ups", response_model=List[FollowUpResponse])
