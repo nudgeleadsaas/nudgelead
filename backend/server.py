@@ -1039,6 +1039,9 @@ async def mark_lead_contacted(lead_id: str, user: dict = Depends(get_current_use
     # Format date for display
     next_date_formatted = datetime.strptime(next_followup, "%Y-%m-%d").strftime("%B %d")
     
+    # Trigger FIS recalculation (async, non-blocking)
+    asyncio.create_task(update_user_fis(user["user_id"]))
+    
     return {
         "lead": LeadResponse(**updated),
         "next_followup_date": next_followup,
