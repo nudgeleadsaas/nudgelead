@@ -1107,6 +1107,10 @@ async def create_lead(lead: LeadCreate, user: dict = Depends(get_current_user)):
     lead_id = f"lead_{uuid.uuid4().hex[:12]}"
     lead_data = lead.model_dump()
     
+    # Ensure new leads have correct initial state
+    lead_data["contact_status"] = "new"  # Always start as "new"
+    lead_data["last_contacted"] = None   # Never auto-set last_contacted
+    
     # Auto-suggest follow-up date if not provided
     if not lead_data.get("follow_up_date"):
         lead_data["follow_up_date"] = calculate_suggested_followup_date(
