@@ -705,11 +705,79 @@ def get_overdue_score(overdue_count: int) -> float:
     else:
         return 50.0
 
+def calculate_deadline_utc(scheduled_date_str: str, user_tz) -> datetime:
+    """
+    Calculate the deadline for a follow-up in UTC.
+    Fully timezone-aware with proper DST handling.
+    
+    Args:
+        scheduled_date_str: Date string in YYYY-MM-DD format
+        user_tz: pytz timezone object for user's timezone
+    
+    Returns:
+        datetime: Deadline in UTC (end of scheduled day + 12h grace, in user's local time, converted to UTC)
+    """
+    # Parse the date
+    scheduled_date = datetime.strptime(scheduled_date_str, "%Y-%m-%d")
+    
+    # Create end of day in user's local timezone (23:59:59.999999)
+    # Using localize() properly handles DST transitions
+    local_end_of_day = user_tz.localize(
+        datetime(scheduled_date.year, scheduled_date.month, scheduled_date.day, 23, 59, 59, 999999),
+        is_dst=None  # Let pytz figure out DST based on the date
+    )
+    
+    # Add 12-hour grace period using normalize() to handle DST boundaries
+    # This ensures if the grace period crosses a DST boundary, it's handled correctly
+    deadline_local = user_tz.normalize(local_end_of_day + timedelta(hours=12))
+    
+    # Convert to UTC
+    deadline_utc = deadline_local.astimezone(pytz.UTC)
+    
+    return deadline_utc
+
+def generate_coaching_suggestions(on_time_percent: float, overdue_count: int, completion_rate: float, total_scheduled: int) -> list:
+    """
+    Generate 1-3 actionable coaching suggestions based on FIS breakdown.
+    Prioritizes: Overdue > On-Time > Completion > Provisional
+    """
+    suggestions = []
+    
+    # Priority 1: Overdue
+    if overdue_count > 0:
+        suggestions.append({
+            "type": "overdue",
+            "message": f"Clear {overdue_count} overdue follow-up{'s' if overdue_count > 1 else ''} to immediately boost your score."
+        })
+    
+    # Priority 2: On-Time
+    if on_time_percent < 85 and len(suggestions) < 3:
+        suggestions.append({
+            "type": "on_time",
+            "message": "Improve on-time execution by completing follow-ups before their scheduled deadline."
+        })
+    
+    # Priority 3: Completion Rate
+    if completion_rate < 75 and len(suggestions) < 3:
+        suggestions.append({
+            "type": "completion",
+            "message": "Finish scheduled follow-ups to strengthen execution consistency."
+        })
+    
+    # Priority 4: Provisional
+    if total_scheduled < 3 and len(suggestions) < 3:
+        suggestions.append({
+            "type": "provisional",
+            "message": "Schedule at least 3 follow-ups in a 30-day window for a fully qualified score."
+        })
+    
+    return suggestions[:3]  # Limit to max 3 suggestions
+
 async def calculate_fis_for_user(user_id: str) -> dict:
     """
     Calculate Follow-Up Intelligence Score for a user.
-    Returns score (0-100), breakdown, and tier.
-    Timezone-aware: interprets scheduled_for in user's local timezone.
+    Fully timezone-aware with proper DST handling.
+    Returns score (0-100), breakdown, tier, and coaching suggestions.
     """
     now = datetime.now(timezone.utc)
     today = now.strftime("%Y-%m-%d")
@@ -724,7 +792,6 @@ async def calculate_fis_for_user(user_id: str) -> dict:
         user_tz = pytz.timezone("America/Denver")
     
     # ========== Metric 1: On-Time Execution (50%) ==========
-    # Get all follow-ups completed in last 30 days
     completed_in_window = await db.follow_ups.find({
         "user_id": user_id,
         "status": FollowUpStatus.COMPLETED.value,
@@ -740,30 +807,22 @@ async def calculate_fis_for_user(user_id: str) -> dict:
         
         if scheduled and completed:
             try:
-                # Parse scheduled_for as a date in user's local timezone
-                # Create end of day in user's timezone (23:59:59.999999)
-                scheduled_date = datetime.strptime(scheduled, "%Y-%m-%d")
-                local_end_of_day = user_tz.localize(
-                    scheduled_date.replace(hour=23, minute=59, second=59, microsecond=999999)
-                )
-                
-                # Add 12-hour grace period and convert to UTC
-                deadline_utc = local_end_of_day + timedelta(hours=12)
-                deadline_utc = deadline_utc.astimezone(pytz.UTC)
+                # Calculate deadline using timezone-aware function
+                deadline_utc = calculate_deadline_utc(scheduled, user_tz)
                 
                 # Parse completed_at (stored in UTC as ISO datetime string)
                 if "T" in completed:
                     completed_dt = datetime.fromisoformat(completed.replace("Z", "+00:00"))
                     if completed_dt.tzinfo is None:
-                        completed_dt = completed_dt.replace(tzinfo=timezone.utc)
+                        completed_dt = pytz.UTC.localize(completed_dt)
                 else:
-                    completed_dt = datetime.strptime(completed, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+                    completed_dt = pytz.UTC.localize(datetime.strptime(completed, "%Y-%m-%d"))
                 
-                # On-time if completed before or at deadline (local end of day + 12h grace)
+                # On-time if completed before or at deadline
                 if completed_dt <= deadline_utc:
                     on_time_count += 1
-            except (ValueError, TypeError) as e:
-                # If parsing fails, fall back to simple date comparison
+            except (ValueError, TypeError, pytz.exceptions.AmbiguousTimeError, pytz.exceptions.NonExistentTimeError):
+                # Fallback for edge cases
                 completed_date = completed[:10] if "T" in completed else completed
                 if completed_date <= scheduled:
                     on_time_count += 1
@@ -771,7 +830,6 @@ async def calculate_fis_for_user(user_id: str) -> dict:
     on_time_percent = (on_time_count / total_completed * 100) if total_completed > 0 else 100.0
     
     # ========== Metric 2: Overdue Load (30%) ==========
-    # Count currently overdue follow-ups
     overdue_count = await db.follow_ups.count_documents({
         "user_id": user_id,
         "status": FollowUpStatus.PENDING.value,
@@ -781,7 +839,6 @@ async def calculate_fis_for_user(user_id: str) -> dict:
     overdue_score = get_overdue_score(overdue_count)
     
     # ========== Metric 3: Completion Rate (20%) ==========
-    # Get all follow-ups scheduled in last 30 days
     scheduled_in_window = await db.follow_ups.count_documents({
         "user_id": user_id,
         "scheduled_for": {"$gte": thirty_days_ago, "$lte": today}
@@ -795,15 +852,24 @@ async def calculate_fis_for_user(user_id: str) -> dict:
     
     completion_rate = (completed_in_scheduled_window / scheduled_in_window * 100) if scheduled_in_window > 0 else 100.0
     
+    # Check if provisional (< 3 follow-ups in 30 days)
+    is_provisional = scheduled_in_window < 3
+    
     # ========== Calculate Final Score ==========
     fis_score = (
         (on_time_percent * 0.50) +
         (overdue_score * 0.30) +
         (completion_rate * 0.20)
     )
-    
-    # Round and clamp
     fis_score = max(0, min(100, round(fis_score)))
+    
+    # ========== Generate Coaching Suggestions ==========
+    coaching = generate_coaching_suggestions(
+        on_time_percent, 
+        overdue_count, 
+        completion_rate, 
+        scheduled_in_window
+    )
     
     return {
         "fis_score": fis_score,
@@ -812,70 +878,128 @@ async def calculate_fis_for_user(user_id: str) -> dict:
             "on_time_percent": round(on_time_percent, 1),
             "overdue_count": overdue_count,
             "overdue_score": overdue_score,
-            "completion_rate": round(completion_rate, 1)
+            "completion_rate": round(completion_rate, 1),
+            "total_scheduled_30d": scheduled_in_window,
+            "is_provisional": is_provisional
         },
+        "coaching": coaching,
         "calculated_at": now.isoformat()
     }
 
-async def update_user_fis(user_id: str) -> dict:
+async def update_user_fis(user_id: str, force: bool = False) -> dict:
     """
     Calculate and store FIS for a user.
-    Returns the full FIS data including trend.
+    Uses lazy evaluation - only recalculates if needed.
+    
+    Args:
+        user_id: The user's ID
+        force: If True, always recalculate regardless of cache
+    
+    Returns:
+        Full FIS data including trend and coaching
     """
+    now = datetime.now(timezone.utc)
+    
     # Get current user FIS data
-    user = await db.users.find_one({"user_id": user_id}, {"_id": 0, "fis_score": 1, "fis_previous_score": 1})
-    
-    current_score = user.get("fis_score") if user else None
-    
-    # Calculate new FIS
-    fis_data = await calculate_fis_for_user(user_id)
-    
-    # Determine trend
-    if current_score is None:
-        trend = "neutral"
-    elif fis_data["fis_score"] > current_score:
-        trend = "up"
-    elif fis_data["fis_score"] < current_score:
-        trend = "down"
-    else:
-        trend = "neutral"
-    
-    # Store in users collection
-    await db.users.update_one(
-        {"user_id": user_id},
-        {"$set": {
-            "fis_score": fis_data["fis_score"],
-            "fis_previous_score": current_score,
-            "fis_last_calculated_at": fis_data["calculated_at"]
-        }}
+    user = await db.users.find_one(
+        {"user_id": user_id}, 
+        {"_id": 0, "fis_score": 1, "fis_previous_score": 1, "fis_last_calculated_at": 1, "fis_last_followup_change": 1}
     )
     
-    return {
-        "fis_score": fis_data["fis_score"],
-        "fis_previous_score": current_score,
-        "fis_last_calculated_at": fis_data["calculated_at"],
-        "tier": fis_data["tier"],
-        "trend": trend,
-        "breakdown": fis_data["breakdown"]
-    }
+    current_score = user.get("fis_score") if user else None
+    last_calculated = user.get("fis_last_calculated_at") if user else None
+    last_followup_change = user.get("fis_last_followup_change") if user else None
+    
+    # Determine if recalculation is needed
+    needs_recalc = force
+    
+    if not needs_recalc:
+        # Check if never calculated
+        if last_calculated is None:
+            needs_recalc = True
+        else:
+            # Check if older than 24 hours
+            try:
+                last_calc_dt = datetime.fromisoformat(last_calculated.replace("Z", "+00:00"))
+                if (now - last_calc_dt) > timedelta(hours=24):
+                    needs_recalc = True
+            except (ValueError, TypeError):
+                needs_recalc = True
+        
+        # Check if there have been follow-up changes since last calculation
+        if not needs_recalc and last_followup_change and last_calculated:
+            try:
+                change_dt = datetime.fromisoformat(last_followup_change.replace("Z", "+00:00"))
+                calc_dt = datetime.fromisoformat(last_calculated.replace("Z", "+00:00"))
+                if change_dt > calc_dt:
+                    needs_recalc = True
+            except (ValueError, TypeError):
+                needs_recalc = True
+    
+    if needs_recalc:
+        # Calculate new FIS
+        fis_data = await calculate_fis_for_user(user_id)
+        
+        # Determine trend
+        if current_score is None:
+            trend = "neutral"
+        elif fis_data["fis_score"] > current_score:
+            trend = "up"
+        elif fis_data["fis_score"] < current_score:
+            trend = "down"
+        else:
+            trend = "neutral"
+        
+        # Store in users collection
+        await db.users.update_one(
+            {"user_id": user_id},
+            {"$set": {
+                "fis_score": fis_data["fis_score"],
+                "fis_previous_score": current_score,
+                "fis_last_calculated_at": fis_data["calculated_at"]
+            }}
+        )
+        
+        return {
+            "fis_score": fis_data["fis_score"],
+            "fis_previous_score": current_score,
+            "fis_last_calculated_at": fis_data["calculated_at"],
+            "tier": fis_data["tier"],
+            "trend": trend,
+            "breakdown": fis_data["breakdown"],
+            "coaching": fis_data["coaching"]
+        }
+    else:
+        # Return cached data - still need to fetch breakdown and coaching
+        fis_data = await calculate_fis_for_user(user_id)
+        
+        # Determine trend from stored data
+        prev_score = user.get("fis_previous_score")
+        if prev_score is None:
+            trend = "neutral"
+        elif current_score > prev_score:
+            trend = "up"
+        elif current_score < prev_score:
+            trend = "down"
+        else:
+            trend = "neutral"
+        
+        return {
+            "fis_score": current_score,
+            "fis_previous_score": prev_score,
+            "fis_last_calculated_at": last_calculated,
+            "tier": get_fis_tier(current_score),
+            "trend": trend,
+            "breakdown": fis_data["breakdown"],
+            "coaching": fis_data["coaching"]
+        }
 
-async def run_daily_fis_job():
-    """Daily job to recalculate FIS for all active users"""
-    job_start = datetime.now(timezone.utc)
-    logger.info(f"=== DAILY FIS JOB STARTED at {job_start.isoformat()} ===")
-    
-    # Get all users who have at least one follow-up
-    user_ids = await db.follow_ups.distinct("user_id")
-    
-    updated = 0
-    for user_id in user_ids:
-        try:
-            await update_user_fis(user_id)
-            updated += 1
-        except Exception as e:
-            logger.error(f"Failed to update FIS for user {user_id}: {e}")
-    
-    logger.info(f"=== DAILY FIS JOB COMPLETED: {updated} users updated ===")
+async def mark_fis_followup_change(user_id: str):
+    """Mark that a follow-up change occurred for lazy FIS evaluation"""
+    await db.users.update_one(
+        {"user_id": user_id},
+        {"$set": {"fis_last_followup_change": datetime.now(timezone.utc).isoformat()}}
+    )
 
 # ============ LEAD ROUTES ============
 
