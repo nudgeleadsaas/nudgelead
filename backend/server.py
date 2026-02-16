@@ -1337,10 +1337,11 @@ async def mark_lead_contacted(lead_id: str, user: dict = Depends(get_current_use
     }
     await db.follow_ups.insert_one(new_followup_doc)
     
-    # Update lead (keep for backwards compatibility)
+    # Update lead - set contact_status to "contacted" along with other fields
     await db.leads.update_one(
         {"lead_id": lead_id},
         {"$set": {
+            "contact_status": "contacted",  # Explicitly mark as contacted
             "last_contacted": today,
             "follow_up_date": next_followup,
             "follow_up_count": new_count,
