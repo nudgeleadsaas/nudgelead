@@ -118,9 +118,13 @@ export const Landing = () => {
     e.preventDefault();
     setIsLoading(true);
     try {
+      // Detect browser timezone
+      const browserTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      
       const response = await axios.post(`${API}/auth/login`, {
         email: loginEmail,
-        password: loginPassword
+        password: loginPassword,
+        timezone: browserTimezone
       }, { withCredentials: true });
       
       toast.success("Welcome back!");
@@ -136,10 +140,14 @@ export const Landing = () => {
     e.preventDefault();
     setIsLoading(true);
     try {
+      // Detect browser timezone
+      const browserTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      
       const response = await axios.post(`${API}/auth/register`, {
         email: registerEmail,
         password: registerPassword,
-        name: registerName
+        name: registerName,
+        timezone: browserTimezone
       }, { withCredentials: true });
       
       toast.success("Account created! Welcome to NudgeLead");
