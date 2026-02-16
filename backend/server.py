@@ -732,11 +732,43 @@ async def update_lead(lead_id: str, lead_update: LeadUpdate, user: dict = Depend
         raise HTTPException(status_code=404, detail="Lead not found")
     
     update_data = {k: v for k, v in lead_update.model_dump().items() if v is not None}
+    now = datetime.now(timezone.utc)
+    
     if update_data:
+        update_data["updated_at"] = now.isoformat()
         await db.leads.update_one(
             {"lead_id": lead_id},
             {"$set": update_data}
         )
+        
+        # If follow_up_date changed, create a new follow-up record
+        if "follow_up_date" in update_data and update_data["follow_up_date"] != existing.get("follow_up_date"):
+            # Cancel any pending follow-ups for this lead
+            await db.follow_ups.update_many(
+                {
+                    "lead_id": lead_id,
+                    "user_id": user["user_id"],
+                    "status": FollowUpStatus.PENDING.value
+                },
+                {"$set": {
+                    "status": "cancelled",
+                    "updated_at": now.isoformat()
+                }}
+            )
+            
+            # Create new follow-up record
+            followup_doc = {
+                "followup_id": f"fu_{uuid.uuid4().hex[:12]}",
+                "lead_id": lead_id,
+                "user_id": user["user_id"],
+                "scheduled_for": update_data["follow_up_date"],
+                "completed_at": None,
+                "status": FollowUpStatus.PENDING.value,
+                "notes": "Manually rescheduled",
+                "created_at": now.isoformat(),
+                "updated_at": now.isoformat()
+            }
+            await db.follow_ups.insert_one(followup_doc)
     
     updated = await db.leads.find_one({"lead_id": lead_id}, {"_id": 0})
     return LeadResponse(**updated)
@@ -748,6 +780,10 @@ async def delete_lead(lead_id: str, user: dict = Depends(get_current_user)):
     )
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Lead not found")
+    
+    # Also delete all follow-ups for this lead
+    await db.follow_ups.delete_many({"lead_id": lead_id, "user_id": user["user_id"]})
+    
     return {"message": "Lead deleted"}
 
 @api_router.post("/leads/{lead_id}/mark-contacted")
