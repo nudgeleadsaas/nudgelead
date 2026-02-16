@@ -1775,7 +1775,7 @@ async def _send_daily_summary_to_user(user_id: str) -> dict:
     if not user:
         return {"status": "skipped", "reason": "User not found"}
     
-    # Get today's leads
+    # Get today's leads (due today)
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     leads = await db.leads.find({
         "user_id": user_id,
@@ -1785,23 +1785,38 @@ async def _send_daily_summary_to_user(user_id: str) -> dict:
     if not leads:
         return {"status": "skipped", "reason": "No leads due today"}
     
+    # Get overdue count (follow_up_date before today)
+    overdue_count = await db.leads.count_documents({
+        "user_id": user_id,
+        "follow_up_date": {"$lt": today}
+    })
+    
+    # Get sent this week count (emails sent in last 7 days)
+    week_ago = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
+    sent_this_week = await db.email_logs.count_documents({
+        "user_id": user_id,
+        "status": "sent",
+        "sent_at": {"$gte": week_ago}
+    })
+    
     # Generate AI suggestions for each lead
     suggested_messages = []
     for lead in leads:
         msg = await generate_ai_message_for_lead(lead, user.get("name", "there"))
         suggested_messages.append(msg)
     
-    # Generate email content
+    # Generate email content with new Executive Brief design
     user_name = user.get("name", "there")
-    html_content = generate_email_html(user_name, leads, suggested_messages)
-    text_content = generate_email_text(user_name, leads, suggested_messages)
+    email_subject = "Your Morning Follow-Up Brief"
+    html_content = generate_email_html(user_name, leads, suggested_messages, overdue_count, sent_this_week)
+    text_content = generate_email_text(user_name, leads, suggested_messages, overdue_count, sent_this_week)
     
     # Send via Resend
     try:
         params = {
             "from": f"NudgeLead <{SENDER_EMAIL}>",
             "to": [user.get("email")],
-            "subject": "Your NudgeLead Follow-Up Summary for Today",
+            "subject": email_subject,
             "html": html_content,
             "text": text_content
         }
@@ -1815,7 +1830,7 @@ async def _send_daily_summary_to_user(user_id: str) -> dict:
             "user_email": user.get("email"),
             "email_type": "daily_summary",
             "recipient_email": user.get("email"),
-            "subject": "Your NudgeLead Follow-Up Summary for Today",
+            "subject": email_subject,
             "leads_count": len(leads),
             "resend_id": email_result.get("id") if isinstance(email_result, dict) else str(email_result),
             "status": "sent",
@@ -1824,7 +1839,7 @@ async def _send_daily_summary_to_user(user_id: str) -> dict:
         }
         await db.email_logs.insert_one(log_entry)
         
-        logger.info(f"Daily summary email sent to {user.get('email')} with {len(leads)} leads")
+        logger.info(f"Executive Brief email sent to {user.get('email')} with {len(leads)} leads (overdue: {overdue_count}, sent this week: {sent_this_week})")
         
         return {
             "status": "sent",
@@ -1841,7 +1856,7 @@ async def _send_daily_summary_to_user(user_id: str) -> dict:
             "user_email": user.get("email"),
             "email_type": "daily_summary",
             "recipient_email": user.get("email"),
-            "subject": "Your NudgeLead Follow-Up Summary for Today",
+            "subject": email_subject,
             "leads_count": len(leads),
             "resend_id": None,
             "status": "failed",
@@ -1850,7 +1865,7 @@ async def _send_daily_summary_to_user(user_id: str) -> dict:
         }
         await db.email_logs.insert_one(log_entry)
         
-        logger.error(f"Failed to send daily summary to {user.get('email')}: {e}")
+        logger.error(f"Failed to send Executive Brief to {user.get('email')}: {e}")
         return {"status": "failed", "email": user.get("email"), "error": str(e)}
 
 async def run_daily_email_job():
