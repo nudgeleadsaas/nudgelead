@@ -611,8 +611,24 @@ async def get_me(user: dict = Depends(get_current_user)):
         user_id=user["user_id"],
         email=user["email"],
         name=user["name"],
-        picture=user.get("picture")
+        picture=user.get("picture"),
+        timezone=user.get("timezone", "America/Denver")
     )
+
+@api_router.put("/auth/timezone")
+async def update_timezone(tz_update: TimezoneUpdate, user: dict = Depends(get_current_user)):
+    """Update user's timezone"""
+    try:
+        pytz.timezone(tz_update.timezone)
+    except pytz.exceptions.UnknownTimeZoneError:
+        raise HTTPException(status_code=400, detail="Invalid timezone")
+    
+    await db.users.update_one(
+        {"user_id": user["user_id"]},
+        {"$set": {"timezone": tz_update.timezone}}
+    )
+    
+    return {"message": "Timezone updated", "timezone": tz_update.timezone}
 
 @api_router.post("/auth/logout")
 async def logout(request: Request, response: Response):
