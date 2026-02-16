@@ -702,10 +702,19 @@ async def calculate_fis_for_user(user_id: str) -> dict:
     """
     Calculate Follow-Up Intelligence Score for a user.
     Returns score (0-100), breakdown, and tier.
+    Timezone-aware: interprets scheduled_for in user's local timezone.
     """
     now = datetime.now(timezone.utc)
     today = now.strftime("%Y-%m-%d")
     thirty_days_ago = (now - timedelta(days=30)).strftime("%Y-%m-%d")
+    
+    # Get user's timezone
+    user = await db.users.find_one({"user_id": user_id}, {"_id": 0, "timezone": 1})
+    user_tz_str = user.get("timezone", "America/Denver") if user else "America/Denver"
+    try:
+        user_tz = pytz.timezone(user_tz_str)
+    except pytz.exceptions.UnknownTimeZoneError:
+        user_tz = pytz.timezone("America/Denver")
     
     # ========== Metric 1: On-Time Execution (50%) ==========
     # Get all follow-ups completed in last 30 days
@@ -723,25 +732,30 @@ async def calculate_fis_for_user(user_id: str) -> dict:
         completed = fu.get("completed_at", "")
         
         if scheduled and completed:
-            # Calculate deadline: end of scheduled day (23:59:59) + 12 hour grace period
-            # scheduled_for is YYYY-MM-DD, treat as end of day UTC then add 12 hours
             try:
-                scheduled_date = datetime.strptime(scheduled, "%Y-%m-%d").replace(tzinfo=timezone.utc)
-                # End of scheduled day + 12 hour grace = next day at noon (12:00)
-                deadline = scheduled_date + timedelta(days=1, hours=12)
+                # Parse scheduled_for as a date in user's local timezone
+                # Create end of day in user's timezone (23:59:59.999999)
+                scheduled_date = datetime.strptime(scheduled, "%Y-%m-%d")
+                local_end_of_day = user_tz.localize(
+                    scheduled_date.replace(hour=23, minute=59, second=59, microsecond=999999)
+                )
                 
-                # Parse completed_at (ISO datetime string)
+                # Add 12-hour grace period and convert to UTC
+                deadline_utc = local_end_of_day + timedelta(hours=12)
+                deadline_utc = deadline_utc.astimezone(pytz.UTC)
+                
+                # Parse completed_at (stored in UTC as ISO datetime string)
                 if "T" in completed:
-                    # Handle ISO format with timezone
                     completed_dt = datetime.fromisoformat(completed.replace("Z", "+00:00"))
+                    if completed_dt.tzinfo is None:
+                        completed_dt = completed_dt.replace(tzinfo=timezone.utc)
                 else:
-                    # Fallback: treat as date string at start of day
                     completed_dt = datetime.strptime(completed, "%Y-%m-%d").replace(tzinfo=timezone.utc)
                 
-                # On-time if completed before or at deadline (scheduled_for + 12 hours grace)
-                if completed_dt <= deadline:
+                # On-time if completed before or at deadline (local end of day + 12h grace)
+                if completed_dt <= deadline_utc:
                     on_time_count += 1
-            except (ValueError, TypeError):
+            except (ValueError, TypeError) as e:
                 # If parsing fails, fall back to simple date comparison
                 completed_date = completed[:10] if "T" in completed else completed
                 if completed_date <= scheduled:
