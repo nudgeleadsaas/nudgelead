@@ -2533,13 +2533,24 @@ async def start_scheduler():
         name="Daily Follow-Up Email Summary",
         replace_existing=True
     )
+    
+    # Schedule daily FIS recalculation at 2:00 AM America/Denver
+    scheduler.add_job(
+        run_daily_fis_job,
+        CronTrigger(hour=2, minute=0, timezone="America/Denver"),
+        id="daily_fis_recalculation",
+        name="Daily FIS Recalculation",
+        replace_existing=True
+    )
+    
     scheduler.start()
     
-    # Log next scheduled run time
-    job = scheduler.get_job("daily_email_summary")
-    next_run = job.next_run_time if job else None
-    logger.info(f"=== SCHEDULER STARTED: Daily email job scheduled for 7:00 AM America/Denver ===")
-    logger.info(f"=== NEXT SCHEDULED RUN: {next_run} ===")
+    # Log next scheduled run times
+    email_job = scheduler.get_job("daily_email_summary")
+    fis_job = scheduler.get_job("daily_fis_recalculation")
+    logger.info(f"=== SCHEDULER STARTED ===")
+    logger.info(f"=== Daily email job: 7:00 AM America/Denver | Next: {email_job.next_run_time if email_job else 'N/A'} ===")
+    logger.info(f"=== Daily FIS job: 2:00 AM America/Denver | Next: {fis_job.next_run_time if fis_job else 'N/A'} ===")
 
 @app.on_event("shutdown")
 async def shutdown_scheduler():
