@@ -632,6 +632,22 @@ async def create_lead(lead: LeadCreate, user: dict = Depends(get_current_user)):
         "created_at": datetime.now(timezone.utc).isoformat()
     }
     await db.leads.insert_one(lead_doc)
+    
+    # Create initial follow-up record in follow_ups collection
+    if lead_data.get("follow_up_date"):
+        followup_doc = {
+            "followup_id": f"fu_{uuid.uuid4().hex[:12]}",
+            "lead_id": lead_id,
+            "user_id": user["user_id"],
+            "scheduled_for": lead_data["follow_up_date"],
+            "completed_at": None,
+            "status": FollowUpStatus.PENDING.value,
+            "notes": None,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.follow_ups.insert_one(followup_doc)
+    
     return LeadResponse(**{k: v for k, v in lead_doc.items() if k != "_id"})
 
 @api_router.get("/leads", response_model=List[LeadResponse])
