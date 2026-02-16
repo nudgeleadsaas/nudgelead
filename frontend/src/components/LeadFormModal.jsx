@@ -293,6 +293,19 @@ export const LeadFormModal = ({ isOpen, onClose, lead, onSuccess }) => {
             </Select>
           </div>
 
+          {/* Notes */}
+          <div className="space-y-2">
+            <Label htmlFor="notes">Notes</Label>
+            <Textarea
+              id="notes"
+              value={formData.notes}
+              onChange={(e) => handleChange("notes", e.target.value)}
+              className="min-h-[100px] rounded-xl bg-stone-50 border-stone-200 resize-none"
+              placeholder="Add any notes about this lead..."
+              data-testid="lead-notes-input"
+            />
+          </div>
+
           {/* AI Follow-up Recommendation */}
           <div className="space-y-3 p-4 bg-[#E8F3F1] rounded-xl">
             <div className="flex items-center justify-between">
@@ -399,19 +412,6 @@ export const LeadFormModal = ({ isOpen, onClose, lead, onSuccess }) => {
                 </PopoverContent>
               </Popover>
             </div>
-          </div>
-
-          {/* Notes */}
-          <div className="space-y-2">
-            <Label htmlFor="notes">Notes</Label>
-            <Textarea
-              id="notes"
-              value={formData.notes}
-              onChange={(e) => handleChange("notes", e.target.value)}
-              className="min-h-[100px] rounded-xl bg-stone-50 border-stone-200 resize-none"
-              placeholder="Add any notes about this lead..."
-              data-testid="lead-notes-input"
-            />
           </div>
 
           {/* Actions */}
