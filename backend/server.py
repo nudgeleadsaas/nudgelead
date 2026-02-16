@@ -74,6 +74,20 @@ class UserResponse(BaseModel):
     signature: Optional[str] = None
     gmail_connected: bool = False
 
+class FISBreakdown(BaseModel):
+    on_time_percent: float
+    overdue_count: int
+    overdue_score: float
+    completion_rate: float
+
+class FISResponse(BaseModel):
+    fis_score: int
+    fis_previous_score: Optional[int] = None
+    fis_last_calculated_at: Optional[str] = None
+    tier: str
+    trend: str  # "up", "down", "neutral"
+    breakdown: FISBreakdown
+
 class LeadBase(BaseModel):
     first_name: str
     last_name: str
