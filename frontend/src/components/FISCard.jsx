@@ -122,7 +122,7 @@ export const FISCard = () => {
       </div>
 
       {/* Score Display */}
-      <div className="flex items-end gap-3 mb-4">
+      <div className="flex items-end gap-3 mb-2">
         <span className={`text-5xl font-bold ${getScoreColor(fis_score)}`} style={{ fontFamily: 'Manrope, sans-serif' }}>
           {fis_score}
         </span>
@@ -130,6 +130,13 @@ export const FISCard = () => {
           {tier}
         </span>
       </div>
+      
+      {/* Score Change Reason */}
+      {fisData.score_change && fisData.score_change.delta !== 0 && (
+        <p className="text-xs text-[#A8A29E] mb-4">
+          {fisData.score_change.reason}
+        </p>
+      )}
 
       {/* Breakdown */}
       <div className="space-y-3 pt-4 border-t border-stone-100">
