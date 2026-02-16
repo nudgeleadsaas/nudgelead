@@ -210,6 +210,7 @@ class TemplateResponse(TemplateBase):
 class FollowUpStatus(str, Enum):
     PENDING = "pending"
     COMPLETED = "completed"
+    CANCELED = "canceled"  # Soft-deleted follow-ups
 
 class FollowUpCreate(BaseModel):
     lead_id: str
