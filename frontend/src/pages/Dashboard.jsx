@@ -222,36 +222,44 @@ export const Dashboard = () => {
             <p className="text-[#57534E]">Here's what needs your attention today.</p>
           </motion.div>
 
-          {/* Stats Grid */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-            <StatCard 
-              icon={AlertCircle} 
-              label="Overdue" 
-              value={stats.overdue_count}
-              color="text-[#D97757]"
-              bgColor="bg-orange-50"
-            />
-            <StatCard 
-              icon={Bell} 
-              label="Today" 
-              value={stats.today_count}
-              color="text-[#0F4C3A]"
-              bgColor="bg-[#E8F3F1]"
-            />
-            <StatCard 
-              icon={CalendarDays} 
-              label="Upcoming" 
-              value={stats.upcoming_count}
-              color="text-blue-600"
-              bgColor="bg-blue-50"
-            />
-            <StatCard 
-              icon={Users} 
-              label="Total Leads" 
-              value={stats.total}
-              color="text-[#57534E]"
-              bgColor="bg-stone-100"
-            />
+          {/* Top Row: FIS Card + Stats */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 mb-8">
+            {/* FIS Card - Takes 4 columns on large screens */}
+            <div className="lg:col-span-4">
+              <FISCard />
+            </div>
+            
+            {/* Stats Grid - Takes 8 columns on large screens */}
+            <div className="lg:col-span-8 grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <StatCard 
+                icon={AlertCircle} 
+                label="Overdue" 
+                value={stats.overdue_count}
+                color="text-[#D97757]"
+                bgColor="bg-orange-50"
+              />
+              <StatCard 
+                icon={Bell} 
+                label="Today" 
+                value={stats.today_count}
+                color="text-[#0F4C3A]"
+                bgColor="bg-[#E8F3F1]"
+              />
+              <StatCard 
+                icon={CalendarDays} 
+                label="Upcoming" 
+                value={stats.upcoming_count}
+                color="text-blue-600"
+                bgColor="bg-blue-50"
+              />
+              <StatCard 
+                icon={Users} 
+                label="Total Leads" 
+                value={stats.total}
+                color="text-[#57534E]"
+                bgColor="bg-stone-100"
+              />
+            </div>
           </div>
 
           {/* Bento Grid Layout */}
