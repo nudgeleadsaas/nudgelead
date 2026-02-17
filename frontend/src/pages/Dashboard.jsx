@@ -79,14 +79,14 @@ export const Dashboard = () => {
     }
   }, [user, searchParams, navigate]);
 
-  // Fetch user and profile if not in state
+  // Fetch user and profile - always fetch fresh user data for role updates
   useEffect(() => {
     const fetchUserAndProfile = async () => {
       try {
-        if (!user) {
-          const response = await axios.get(`${API}/auth/me`, { withCredentials: true });
-          setUser(response.data);
-        }
+        // Always fetch fresh user data to ensure role is up to date
+        const response = await axios.get(`${API}/auth/me`, { withCredentials: true });
+        setUser(response.data);
+        
         // Always fetch profile to get gmail_connected status
         const profileResponse = await axios.get(`${API}/profile`, { withCredentials: true });
         setGmailConnected(profileResponse.data.gmail_connected || false);
@@ -95,7 +95,7 @@ export const Dashboard = () => {
       }
     };
     fetchUserAndProfile();
-  }, [user, navigate]);
+  }, [navigate]);
 
   // Fetch dashboard data
   const fetchDashboard = async () => {
