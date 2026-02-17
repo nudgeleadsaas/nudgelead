@@ -654,7 +654,8 @@ async def get_me(user: dict = Depends(get_current_user)):
         email=user["email"],
         name=user["name"],
         picture=user.get("picture"),
-        timezone=user.get("timezone", "America/Denver")
+        timezone=user.get("timezone", "America/Denver"),
+        role=user.get("role", "user")
     )
 
 @api_router.put("/auth/timezone")
