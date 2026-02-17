@@ -392,7 +392,8 @@ async def login(user: UserLogin, response: Response):
         email=user_doc["email"],
         name=user_doc["name"],
         picture=user_doc.get("picture"),
-        timezone=user_doc.get("timezone", "America/Denver")
+        timezone=user_doc.get("timezone", "America/Denver"),
+        role=user_doc.get("role", "user")
     )
 
 @api_router.post("/auth/session")
