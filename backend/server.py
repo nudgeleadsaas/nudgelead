@@ -223,6 +223,14 @@ class FollowUpUpdate(BaseModel):
     scheduled_for: Optional[str] = None
     notes: Optional[str] = None
 
+class SnoozeOption(str, Enum):
+    ONE_HOUR = "1_hour"
+    FOUR_HOURS = "4_hours"
+    TOMORROW = "tomorrow"
+
+class SnoozeRequest(BaseModel):
+    duration: SnoozeOption
+
 class FollowUpResponse(BaseModel):
     followup_id: str
     lead_id: str
