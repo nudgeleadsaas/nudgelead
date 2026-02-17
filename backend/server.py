@@ -600,7 +600,12 @@ async def google_callback(request: Request, response: Response, code: str = None
             # Update user info
             await db.users.update_one(
                 {"user_id": user_id},
-                {"$set": {"name": name, "picture": picture, "auth_provider": "google"}}
+                {"$set": {
+                    "name": name, 
+                    "picture": picture, 
+                    "auth_provider": "google",
+                    "last_login": datetime.now(timezone.utc).isoformat()
+                }}
             )
         else:
             user_id = f"user_{uuid.uuid4().hex[:12]}"
@@ -610,7 +615,10 @@ async def google_callback(request: Request, response: Response, code: str = None
                 "name": name,
                 "picture": picture,
                 "auth_provider": "google",
-                "created_at": datetime.now(timezone.utc).isoformat()
+                "role": "user",  # Default role for new users
+                "timezone": "America/Denver",
+                "created_at": datetime.now(timezone.utc).isoformat(),
+                "last_login": datetime.now(timezone.utc).isoformat()
             }
             await db.users.insert_one(user_doc)
         
