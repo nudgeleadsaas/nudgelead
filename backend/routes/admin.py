@@ -98,7 +98,7 @@ def init_admin_router(database, current_user_dep):
 # ============ ADMIN ENDPOINTS ============
 
 @router.get("/stats", response_model=AdminStatsResponse)
-async def get_admin_stats(admin_user: dict = Depends(get_admin_user)):
+async def get_admin_stats(request: Request):
     """
     Get system-level metrics for the admin dashboard.
     
@@ -107,6 +107,9 @@ async def get_admin_stats(admin_user: dict = Depends(get_admin_user)):
     - active_users_7_days: Users where last_login >= now - 7 days
     - total_leads: Total number of documents in leads collection
     """
+    # Verify admin access
+    await get_admin_user(request)
+    
     # Total users
     total_users = await db.users.count_documents({})
     
@@ -127,7 +130,7 @@ async def get_admin_stats(admin_user: dict = Depends(get_admin_user)):
 
 
 @router.get("/users", response_model=List[AdminUserResponse])
-async def get_admin_users(admin_user: dict = Depends(get_admin_user)):
+async def get_admin_users(request: Request):
     """
     Get a list of all users with selected fields.
     
@@ -141,6 +144,9 @@ async def get_admin_users(admin_user: dict = Depends(get_admin_user)):
     
     Does NOT include password_hash or other sensitive fields.
     """
+    # Verify admin access
+    await get_admin_user(request)
+    
     users = []
     
     # Use projection to exclude sensitive fields and only get what we need
@@ -172,12 +178,13 @@ async def get_admin_users(admin_user: dict = Depends(get_admin_user)):
 # These are stubs for future implementation
 
 @router.get("/metrics/stripe")
-async def get_stripe_metrics(admin_user: dict = Depends(get_admin_user)):
+async def get_stripe_metrics(request: Request):
     """
     Future: Return Stripe subscription data.
     - Trial vs paid segmentation
     - MRR, churn rate, etc.
     """
+    await get_admin_user(request)
     return {
         "message": "Stripe metrics endpoint - Coming soon",
         "trial_users": 0,
@@ -187,10 +194,11 @@ async def get_stripe_metrics(admin_user: dict = Depends(get_admin_user)):
 
 
 @router.get("/metrics/fis")
-async def get_fis_metrics(admin_user: dict = Depends(get_admin_user)):
+async def get_fis_metrics(request: Request):
     """
     Future: Return Follow-Up Intelligence Score averages.
     """
+    await get_admin_user(request)
     return {
         "message": "FIS metrics endpoint - Coming soon",
         "average_fis_score": 0,
@@ -199,10 +207,11 @@ async def get_fis_metrics(admin_user: dict = Depends(get_admin_user)):
 
 
 @router.get("/metrics/ai")
-async def get_ai_metrics(admin_user: dict = Depends(get_admin_user)):
+async def get_ai_metrics(request: Request):
     """
     Future: Return AI failure tracking data.
     """
+    await get_admin_user(request)
     return {
         "message": "AI metrics endpoint - Coming soon",
         "total_ai_requests": 0,
@@ -212,10 +221,11 @@ async def get_ai_metrics(admin_user: dict = Depends(get_admin_user)):
 
 
 @router.get("/metrics/emails")
-async def get_email_metrics(admin_user: dict = Depends(get_admin_user)):
+async def get_email_metrics(request: Request):
     """
     Future: Return morning brief delivery metrics.
     """
+    await get_admin_user(request)
     return {
         "message": "Email metrics endpoint - Coming soon",
         "emails_sent_today": 0,
