@@ -341,7 +341,7 @@ async def register(user: UserCreate, response: Response):
         max_age=7*24*60*60
     )
     
-    return UserResponse(user_id=user_id, email=user.email, name=user.name, timezone=user_timezone)
+    return UserResponse(user_id=user_id, email=user.email, name=user.name, timezone=user_timezone, role="user")
 
 @api_router.post("/auth/login", response_model=UserResponse)
 async def login(user: UserLogin, response: Response):
