@@ -331,7 +331,7 @@ export const LeadFormModal = ({ isOpen, onClose, lead, onSuccess }) => {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-[#0F4C3A]" />
-                <Label className="text-[#0F4C3A] font-medium">AI Follow-up Suggestion</Label>
+                <Label className="text-[#0F4C3A] font-medium">Smart Follow-up Suggestion</Label>
               </div>
               <Button
                 type="button"
@@ -342,7 +342,7 @@ export const LeadFormModal = ({ isOpen, onClose, lead, onSuccess }) => {
                 className="h-8 rounded-lg border-[#0F4C3A] text-[#0F4C3A] hover:bg-white"
                 data-testid="get-ai-recommendation-btn"
               >
-                {isRecommending ? "Thinking..." : "Get Suggestion"}
+                {isRecommending ? "Analyzing..." : "Get Suggestion"}
               </Button>
             </div>
             
@@ -351,6 +351,16 @@ export const LeadFormModal = ({ isOpen, onClose, lead, onSuccess }) => {
                 <div className="flex items-start gap-2">
                   <Lightbulb className="w-4 h-4 text-amber-500 mt-0.5" />
                   <div className="flex-1">
+                    {recommendation.fallback && (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-800 mb-1">
+                        Smart timing
+                      </span>
+                    )}
+                    {recommendation.success && (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800 mb-1">
+                        AI-powered
+                      </span>
+                    )}
                     <p className="text-sm text-[#57534E]">{recommendation.reason}</p>
                     <p className="text-sm font-medium text-[#1C1917] mt-1">
                       Suggested: {format(new Date(recommendation.recommended_date), "MMMM d, yyyy")} 
@@ -372,7 +382,7 @@ export const LeadFormModal = ({ isOpen, onClose, lead, onSuccess }) => {
             
             {!recommendation && (
               <p className="text-xs text-[#57534E]">
-                Click "Get Suggestion" to let AI recommend the best follow-up date based on the lead's situation, status, and notes.
+                Click "Get Suggestion" to get a smart follow-up date based on the lead's situation, status, and notes.
               </p>
             )}
           </div>
