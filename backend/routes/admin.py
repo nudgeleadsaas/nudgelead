@@ -2,7 +2,7 @@
 Admin Dashboard Routes for NudgeLead
 Protected endpoints that only users with role="admin" can access.
 """
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, Request
 from datetime import datetime, timezone, timedelta
 from typing import List, Optional
 from pydantic import BaseModel
