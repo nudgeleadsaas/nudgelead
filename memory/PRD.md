@@ -131,6 +131,17 @@ Build NudgeLead - an AI-powered follow-up assistant for real estate agents that 
 - ✅ Frontend: Changed button text from "Thinking..." to "Analyzing..."
 - ✅ Testing: 100% pass rate on backend (10/10 tests) and frontend verification
 
+### Snooze Feature for Follow-Ups (Feb 17, 2026)
+- ✅ Backend: POST /api/leads/{lead_id}/snooze endpoint for easy snoozing by lead
+- ✅ Backend: POST /api/follow-ups/{followup_id}/snooze endpoint for direct follow-up snooze
+- ✅ Snooze options: 1 hour, 4 hours, Tomorrow morning (9 AM in user's timezone)
+- ✅ Snooze preserves FIS score (no negative impact)
+- ✅ Snooze tracks snooze count and snoozed_until timestamp
+- ✅ Frontend: Snooze button (amber) appears only on leads with due today or overdue follow-ups
+- ✅ Frontend: Dropdown menu with clock/calendar icons for each option
+- ✅ Frontend: Success toast notification ("Follow-up snoozed for X")
+- ✅ Testing: 100% pass rate on backend (11/11 tests) and frontend verification
+
 ## Prioritized Backlog
 
 ### P0 (Critical) - Done
