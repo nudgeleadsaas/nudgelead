@@ -369,6 +369,12 @@ async def login(user: UserLogin, response: Response):
             except pytz.exceptions.UnknownTimeZoneError:
                 pass  # Invalid timezone, keep existing
     
+    # Update last_login timestamp
+    await db.users.update_one(
+        {"user_id": user_doc["user_id"]},
+        {"$set": {"last_login": datetime.now(timezone.utc).isoformat()}}
+    )
+    
     token = create_jwt_token(user_doc["user_id"])
     response.set_cookie(
         key="session_token",
