@@ -465,6 +465,12 @@ async def process_google_session(request: Request, response: Response):
         "created_at": datetime.now(timezone.utc).isoformat()
     })
     
+    # Get domain for cookie
+    host = request.headers.get("host", "")
+    domain = None
+    if "emergentagent.com" in host:
+        domain = ".preview.emergentagent.com"
+    
     response.set_cookie(
         key="session_token",
         value=session_token,
@@ -472,7 +478,8 @@ async def process_google_session(request: Request, response: Response):
         secure=True,
         samesite="none",
         path="/",
-        max_age=7*24*60*60
+        max_age=7*24*60*60,
+        domain=domain
     )
     
     # Re-fetch user to get the latest role (in case it was updated)
