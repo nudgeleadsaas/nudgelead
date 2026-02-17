@@ -1786,16 +1786,54 @@ class FollowUpDateRequest(BaseModel):
 
 @api_router.post("/ai/recommend-followup-date")
 async def recommend_followup_date(request: FollowUpDateRequest, user: dict = Depends(get_current_user)):
-    """AI recommends the best follow-up date based on lead info"""
-    from emergentintegrations.llm.chat import LlmChat, UserMessage
-    
-    api_key = os.environ.get("EMERGENT_LLM_KEY")
-    if not api_key:
-        raise HTTPException(status_code=500, detail="AI service not configured")
+    """AI recommends the best follow-up date based on lead info. Always returns structured JSON."""
     
     situation = request.situation or "Unknown"
+    notes = request.notes or ""
     
-    system_message = """You are a follow-up timing advisor for real estate agents. Your job is to recommend the best next follow-up date.
+    # Smart fallback calculation function
+    def calculate_fallback(situation: str, notes: str) -> tuple:
+        """Calculate fallback follow-up date based on smart rules"""
+        notes_lower = notes.lower() if notes else ""
+        
+        # Check notes for timing hints
+        if "couple months" in notes_lower or "few months" in notes_lower:
+            return 4, "Planning ahead — recommend checking in within a few days."
+        if "asap" in notes_lower or "urgent" in notes_lower or "immediately" in notes_lower:
+            return 1, "Urgent interest detected — follow up quickly."
+        if "hot" in notes_lower or "very interested" in notes_lower:
+            return 2, "High interest lead — prioritize quick follow-up."
+        
+        # Situation-based fallback
+        if situation == "Actively looking":
+            return 2, "Active buyers need quick follow-up to stay top of mind."
+        elif situation == "Looking soon (30-90 days)":
+            return 5, "Keep in touch while they prepare to make a move."
+        elif situation == "Just browsing":
+            return 4, "Gentle check-in for casual browsers."
+        elif situation == "Past client / referral":
+            return 14, "Maintain warm relationship with periodic touchpoints."
+        else:
+            return 5, "Standard follow-up timing to gather more information."
+    
+    # Try AI recommendation with timeout
+    try:
+        from emergentintegrations.llm.chat import LlmChat, UserMessage
+        
+        api_key = os.environ.get("EMERGENT_LLM_KEY")
+        if not api_key:
+            # No API key - use fallback
+            days, reason = calculate_fallback(situation, notes)
+            recommended_date = (datetime.now(timezone.utc) + timedelta(days=days)).strftime("%Y-%m-%d")
+            return {
+                "success": False,
+                "fallback": True,
+                "days_until_follow_up": days,
+                "recommended_date": recommended_date,
+                "reason": reason
+            }
+        
+        system_message = """You are a follow-up timing advisor for real estate agents. Your job is to recommend the best next follow-up date.
 
 Base your recommendation primarily on the lead's situation:
 - "Actively looking" leads should be followed up quickly (1-3 days)
@@ -1814,7 +1852,7 @@ Return ONLY valid JSON with:
 
 Do NOT include markdown formatting or code blocks. Just return the JSON object."""
 
-    prompt = f"""Recommend the best follow-up timing for this lead:
+        prompt = f"""Recommend the best follow-up timing for this lead:
 
 Status: {request.status}
 Situation: {situation}
@@ -1823,14 +1861,17 @@ Last Contacted Date: {request.last_contacted or "unknown"}
 
 Return JSON: {{"days_until_follow_up": <number>, "reason": "<short explanation>"}}"""
 
-    chat = LlmChat(
-        api_key=api_key,
-        session_id=f"followup_date_{uuid.uuid4().hex[:8]}",
-        system_message=system_message
-    ).with_model("openai", "gpt-4o-mini")
-    
-    try:
-        response = await chat.send_message(UserMessage(text=prompt))
+        chat = LlmChat(
+            api_key=api_key,
+            session_id=f"followup_date_{uuid.uuid4().hex[:8]}",
+            system_message=system_message
+        ).with_model("openai", "gpt-4o-mini")
+        
+        # Add 15-second timeout
+        response = await asyncio.wait_for(
+            chat.send_message(UserMessage(text=prompt)),
+            timeout=15.0
+        )
         
         # Parse JSON response
         import json
@@ -1848,31 +1889,31 @@ Return JSON: {{"days_until_follow_up": <number>, "reason": "<short explanation>"
         recommended_date = (datetime.now(timezone.utc) + timedelta(days=days)).strftime("%Y-%m-%d")
         
         return {
+            "success": True,
+            "fallback": False,
             "days_until_follow_up": days,
             "recommended_date": recommended_date,
             "reason": result.get("reason", "Standard follow-up timing")
         }
-    except Exception as e:
-        logger.error(f"AI follow-up date recommendation error: {e}")
-        # Fallback logic based on situation
-        if situation == "Actively looking":
-            days = 2
-            reason = "Active buyers need quick follow-up"
-        elif situation == "Looking soon (30–90 days)":
-            days = 10
-            reason = "Keep in touch while they prepare"
-        elif situation == "Just browsing":
-            days = 30
-            reason = "Gentle nurturing for casual browsers"
-        elif situation == "Past client / referral":
-            days = 21
-            reason = "Maintain warm relationship"
-        else:
-            days = 7
-            reason = "Standard follow-up timing"
         
+    except asyncio.TimeoutError:
+        logger.warning(f"AI follow-up recommendation timed out for user {user['user_id']}")
+        days, reason = calculate_fallback(situation, notes)
         recommended_date = (datetime.now(timezone.utc) + timedelta(days=days)).strftime("%Y-%m-%d")
         return {
+            "success": False,
+            "fallback": True,
+            "days_until_follow_up": days,
+            "recommended_date": recommended_date,
+            "reason": reason
+        }
+    except Exception as e:
+        logger.error(f"AI follow-up date recommendation error: {e}")
+        days, reason = calculate_fallback(situation, notes)
+        recommended_date = (datetime.now(timezone.utc) + timedelta(days=days)).strftime("%Y-%m-%d")
+        return {
+            "success": False,
+            "fallback": True,
             "days_until_follow_up": days,
             "recommended_date": recommended_date,
             "reason": reason
