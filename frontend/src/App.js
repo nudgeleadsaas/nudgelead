@@ -8,6 +8,7 @@ import { AllLeads } from "@/pages/AllLeads";
 import { LeadDetail } from "@/pages/LeadDetail";
 import { Settings } from "@/pages/Settings";
 import { Templates } from "@/pages/Templates";
+import { Admin } from "@/pages/Admin";
 import Privacy from "@/pages/Privacy";
 import Terms from "@/pages/Terms";
 import { AuthCallback } from "@/components/AuthCallback";
