@@ -31,16 +31,44 @@ class AdminUserResponse(BaseModel):
 
 # ============ ADMIN DEPENDENCY ============
 
-async def get_admin_user(current_user: dict = Depends(lambda: get_current_user)) -> dict:
+def get_admin_user_dependency():
     """
-    Dependency that ensures the current user has admin role.
+    Factory function that creates the admin user dependency.
+    This is needed because get_current_user is set dynamically.
+    """
+    async def _get_admin_user(request):
+        """
+        Dependency that ensures the current user has admin role.
+        
+        - Calls get_current_user
+        - Checks that current_user["role"] == "admin"
+        - If not admin, raises HTTPException with status 403
+        - Returns the current_user if valid
+        """
+        if get_current_user is None:
+            raise HTTPException(status_code=500, detail="Admin router not initialized")
+        
+        # Get the current user using the imported dependency
+        current_user = await get_current_user(request)
+        
+        # Treat missing role as "user" for backwards compatibility
+        user_role = current_user.get("role", "user")
+        
+        if user_role != "admin":
+            raise HTTPException(status_code=403, detail="Not authorized")
+        
+        return current_user
     
-    - Depends on get_current_user
-    - Checks that current_user["role"] == "admin"
-    - If not admin, raises HTTPException with status 403
-    - Returns the current_user if valid
-    """
-    # Treat missing role as "user" for backwards compatibility
+    return _get_admin_user
+
+
+# Create the dependency
+async def get_admin_user(request):
+    """Admin user dependency - requires get_current_user to be initialized first"""
+    if get_current_user is None:
+        raise HTTPException(status_code=500, detail="Admin router not initialized")
+    
+    current_user = await get_current_user(request)
     user_role = current_user.get("role", "user")
     
     if user_role != "admin":
