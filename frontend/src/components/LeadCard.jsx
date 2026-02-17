@@ -56,6 +56,29 @@ export const LeadCard = ({ lead, onEdit, onDelete, onAISuggest, onRefresh }) => 
     return null;
   };
 
+  // Check if follow-up is due today or overdue (snooze-eligible)
+  const isSnoozeEligible = () => {
+    if (!lead.follow_up_date) return false;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const followUp = new Date(lead.follow_up_date + "T00:00:00");
+    return followUp <= today;
+  };
+
+  const handleSnooze = async (duration) => {
+    try {
+      const response = await axios.post(
+        `${API}/leads/${lead.lead_id}/snooze`,
+        { duration },
+        { withCredentials: true }
+      );
+      toast.success(response.data.message);
+      if (onRefresh) onRefresh();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || "Failed to snooze follow-up");
+    }
+  };
+
   const getLastContactedText = () => {
     if (!lead.last_contacted) return "Never contacted";
     try {
