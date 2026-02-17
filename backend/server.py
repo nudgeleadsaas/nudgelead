@@ -423,10 +423,14 @@ async def process_google_session(request: Request, response: Response):
     user_doc = await db.users.find_one({"email": email}, {"_id": 0})
     if user_doc:
         user_id = user_doc["user_id"]
-        # Update user info
+        # Update user info and last_login
         await db.users.update_one(
             {"user_id": user_id},
-            {"$set": {"name": name, "picture": picture}}
+            {"$set": {
+                "name": name, 
+                "picture": picture,
+                "last_login": datetime.now(timezone.utc).isoformat()
+            }}
         )
     else:
         user_id = f"user_{uuid.uuid4().hex[:12]}"
@@ -435,7 +439,10 @@ async def process_google_session(request: Request, response: Response):
             "email": email,
             "name": name,
             "picture": picture,
-            "created_at": datetime.now(timezone.utc).isoformat()
+            "role": "user",  # Default role for new users
+            "timezone": "America/Denver",
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "last_login": datetime.now(timezone.utc).isoformat()
         }
         await db.users.insert_one(user_doc)
     
