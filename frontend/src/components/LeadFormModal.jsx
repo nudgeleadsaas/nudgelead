@@ -113,8 +113,28 @@ export const LeadFormModal = ({ isOpen, onClose, lead, onSuccess }) => {
       }, { withCredentials: true });
       
       setRecommendation(response.data);
+      
+      // Show appropriate toast based on response
+      if (response.data.fallback) {
+        toast.info("Using smart timing based on lead situation");
+      }
     } catch (error) {
-      toast.error("Failed to get AI recommendation");
+      // Even on network error, provide a sensible fallback to the user
+      const fallbackDays = formData.situation === "Actively looking" ? 2 
+        : formData.situation === "Looking soon (30–90 days)" ? 5
+        : formData.situation === "Just browsing" ? 14
+        : formData.situation === "Past client / referral" ? 14
+        : 5;
+      
+      const fallbackDate = addDays(new Date(), fallbackDays);
+      setRecommendation({
+        success: false,
+        fallback: true,
+        days_until_follow_up: fallbackDays,
+        recommended_date: format(fallbackDate, "yyyy-MM-dd"),
+        reason: "Suggested based on typical timing for this lead type."
+      });
+      toast.info("Using smart timing based on lead situation");
     } finally {
       setIsRecommending(false);
     }
