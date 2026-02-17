@@ -142,6 +142,22 @@ Build NudgeLead - an AI-powered follow-up assistant for real estate agents that 
 - ✅ Frontend: Success toast notification ("Follow-up snoozed for X")
 - ✅ Testing: 100% pass rate on backend (11/11 tests) and frontend verification
 
+### Admin Dashboard System (Feb 17, 2026)
+- ✅ Database: Added `role` field to users collection (default: "user")
+- ✅ Database: Existing users without role treated as "user" for backwards compatibility
+- ✅ Backend: Created `/app/backend/routes/admin.py` with APIRouter (prefix="/admin", tags=["Admin"])
+- ✅ Backend: `get_admin_user` dependency checks role and raises 403 if not admin
+- ✅ Backend: GET /api/admin/stats returns total_users, active_users_7_days, total_leads
+- ✅ Backend: GET /api/admin/users returns user list (user_id, email, created_at, last_login, timezone, role)
+- ✅ Backend: Password hashes are NEVER exposed in admin responses
+- ✅ Backend: Future-ready placeholder endpoints for stripe, fis, ai, emails metrics
+- ✅ Frontend: /admin page with premium SaaS styling (stat cards + user table)
+- ✅ Frontend: Non-admin users redirected to /dashboard with "Access denied" toast
+- ✅ Frontend: Admin link in Sidebar only visible to users with role="admin"
+- ✅ Auth: UserResponse model updated to include role field
+- ✅ Auth: last_login tracking added to login flow
+- ✅ Testing: 100% pass rate - 19/19 backend tests, all frontend flows verified
+
 ## Prioritized Backlog
 
 ### P0 (Critical) - Done
