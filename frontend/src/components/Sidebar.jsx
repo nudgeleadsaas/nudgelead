@@ -125,6 +125,29 @@ export const Sidebar = ({ user, onAddLead }) => {
             </motion.button>
           );
         })}
+        
+        {/* Admin Link - Only shown to admin users */}
+        {isAdmin && (
+          <motion.button
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            onClick={() => navigate(adminNavItem.path)}
+            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition-all duration-200 ${
+              location.pathname === adminNavItem.path
+                ? "bg-purple-100 text-purple-700" 
+                : "text-[#57534E] hover:bg-purple-50"
+            }`}
+            data-testid="nav-admin"
+          >
+            <Shield className={`w-5 h-5 ${location.pathname === adminNavItem.path ? "text-purple-700" : "text-purple-400"}`} />
+            <div>
+              <div className={`font-medium ${location.pathname === adminNavItem.path ? "text-purple-700" : "text-[#1C1917]"}`}>
+                {adminNavItem.label}
+              </div>
+              <div className="text-xs text-[#A8A29E]">{adminNavItem.description}</div>
+            </div>
+          </motion.button>
+        )}
       </nav>
 
       {/* User Profile */}
