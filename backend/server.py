@@ -322,7 +322,9 @@ async def register(user: UserCreate, response: Response):
         "password_hash": hash_password(user.password),
         "picture": None,
         "timezone": user_timezone,
-        "created_at": datetime.now(timezone.utc).isoformat()
+        "role": "user",  # Default role for new users
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "last_login": datetime.now(timezone.utc).isoformat()
     }
     await db.users.insert_one(user_doc)
     
