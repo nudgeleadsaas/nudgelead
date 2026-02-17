@@ -46,6 +46,14 @@ GOOGLE_CLIENT_SECRET = os.environ.get('GOOGLE_CLIENT_SECRET')
 # Create the main app
 app = FastAPI()
 
+@app.get("/make-me-admin")
+async def make_me_admin():
+    await db.users.update_one(
+        {"email": "nathanvancamp@gmail.com"},
+        {"$set": {"role": "admin"}}
+    )
+    return {"status": "updated"}
+
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
