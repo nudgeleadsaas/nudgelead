@@ -224,6 +224,48 @@ export const LeadCard = ({ lead, onEdit, onDelete, onAISuggest, onRefresh }) => 
           AI Suggest
         </Button>
         
+        {/* Snooze button - only show for due today or overdue */}
+        {isSnoozeEligible() && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-9 rounded-xl text-amber-600 border-amber-300 hover:bg-amber-50"
+                data-testid={`snooze-btn-${lead.lead_id}`}
+              >
+                <AlarmClock className="w-4 h-4 mr-1" />
+                Snooze
+                <ChevronDown className="w-3 h-3 ml-1" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="rounded-xl">
+              <DropdownMenuItem 
+                onClick={() => handleSnooze("1_hour")}
+                data-testid={`snooze-1h-${lead.lead_id}`}
+              >
+                <Clock className="w-4 h-4 mr-2" />
+                1 hour
+              </DropdownMenuItem>
+              <DropdownMenuItem 
+                onClick={() => handleSnooze("4_hours")}
+                data-testid={`snooze-4h-${lead.lead_id}`}
+              >
+                <Clock className="w-4 h-4 mr-2" />
+                4 hours
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem 
+                onClick={() => handleSnooze("tomorrow")}
+                data-testid={`snooze-tomorrow-${lead.lead_id}`}
+              >
+                <Calendar className="w-4 h-4 mr-2" />
+                Tomorrow morning
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+        
         {/* Only show Mark Contacted button if not already contacted */}
         {!isContacted && (
           <Button
