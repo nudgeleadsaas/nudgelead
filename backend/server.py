@@ -3032,6 +3032,15 @@ async def internal_trigger_daily_summary(request: Request):
 # Include the router in the main app
 app.include_router(api_router)
 
+# ============ ADMIN ROUTER SETUP ============
+from routes.admin import router as admin_router, init_admin_router
+
+# Initialize admin router with database and auth dependency
+init_admin_router(db, get_current_user)
+
+# Include admin router under /api prefix
+app.include_router(admin_router, prefix="/api")
+
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
