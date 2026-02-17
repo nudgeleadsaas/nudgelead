@@ -6,6 +6,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { 
   Phone, 
@@ -17,7 +18,9 @@ import {
   Brain,
   Clock,
   CheckCircle2,
-  Circle
+  Circle,
+  AlarmClock,
+  ChevronDown
 } from "lucide-react";
 import { format, formatDistanceToNow, parseISO, isValid } from "date-fns";
 import { toast } from "sonner";
