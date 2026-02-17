@@ -475,11 +475,16 @@ async def process_google_session(request: Request, response: Response):
         max_age=7*24*60*60
     )
     
+    # Re-fetch user to get the latest role (in case it was updated)
+    user_doc = await db.users.find_one({"user_id": user_id}, {"_id": 0})
+    
     return {
         "user_id": user_id,
         "email": email,
         "name": name,
-        "picture": picture
+        "picture": picture,
+        "role": user_doc.get("role", "user"),
+        "timezone": user_doc.get("timezone", "America/Denver")
     }
 
 @api_router.get("/auth/google")
