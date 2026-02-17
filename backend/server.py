@@ -77,6 +77,7 @@ class UserResponse(BaseModel):
     signature: Optional[str] = None
     gmail_connected: bool = False
     timezone: str = "America/Denver"
+    role: str = "user"
 
 class TimezoneUpdate(BaseModel):
     timezone: str
