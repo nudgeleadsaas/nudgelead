@@ -160,13 +160,21 @@ async def get_admin_users(request: Request):
         "role": 1
     }
     
+    # Helper to convert datetime to string if needed
+    def to_str(value):
+        if value is None:
+            return None
+        if isinstance(value, datetime):
+            return value.isoformat()
+        return str(value)
+    
     # Iterate using Motor async cursor
     async for user_doc in db.users.find({}, projection):
         users.append(AdminUserResponse(
             user_id=user_doc.get("user_id", ""),
             email=user_doc.get("email", ""),
-            created_at=user_doc.get("created_at"),
-            last_login=user_doc.get("last_login"),
+            created_at=to_str(user_doc.get("created_at")),
+            last_login=to_str(user_doc.get("last_login")),
             timezone=user_doc.get("timezone", "America/Denver"),
             role=user_doc.get("role", "user")  # Default to "user" for backwards compatibility
         ))
