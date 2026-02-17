@@ -1623,6 +1623,95 @@ async def delete_follow_up(followup_id: str, user: dict = Depends(get_current_us
     asyncio.create_task(update_user_fis(user["user_id"], force=True))
     return {"message": "Follow-up canceled"}
 
+@api_router.post("/follow-ups/{followup_id}/snooze")
+async def snooze_follow_up(followup_id: str, snooze: SnoozeRequest, user: dict = Depends(get_current_user)):
+    """
+    Snooze a follow-up for a short period without negatively impacting FIS score.
+    Options: 1 hour, 4 hours, or tomorrow morning (9 AM user's timezone).
+    """
+    existing = await db.follow_ups.find_one(
+        {"followup_id": followup_id, "user_id": user["user_id"]},
+        {"_id": 0}
+    )
+    if not existing:
+        raise HTTPException(status_code=404, detail="Follow-up not found")
+    
+    if existing["status"] != FollowUpStatus.PENDING.value:
+        raise HTTPException(status_code=400, detail="Can only snooze pending follow-ups")
+    
+    # Get user's timezone
+    user_doc = await db.users.find_one({"user_id": user["user_id"]}, {"timezone": 1})
+    user_tz = pytz.timezone(user_doc.get("timezone", "America/Denver"))
+    now_user = datetime.now(user_tz)
+    
+    # Calculate new scheduled time based on snooze option
+    if snooze.duration == SnoozeOption.ONE_HOUR:
+        new_time = now_user + timedelta(hours=1)
+        snooze_label = "1 hour"
+    elif snooze.duration == SnoozeOption.FOUR_HOURS:
+        new_time = now_user + timedelta(hours=4)
+        snooze_label = "4 hours"
+    else:  # tomorrow
+        # Tomorrow at 9 AM in user's timezone
+        tomorrow = now_user + timedelta(days=1)
+        new_time = tomorrow.replace(hour=9, minute=0, second=0, microsecond=0)
+        snooze_label = "tomorrow morning"
+    
+    # Convert to date string for scheduled_for (YYYY-MM-DD)
+    new_scheduled_for = new_time.strftime("%Y-%m-%d")
+    
+    now_utc = datetime.now(timezone.utc)
+    
+    await db.follow_ups.update_one(
+        {"followup_id": followup_id},
+        {"$set": {
+            "scheduled_for": new_scheduled_for,
+            "snoozed_at": now_utc.isoformat(),
+            "snoozed_until": new_time.isoformat(),
+            "snooze_count": existing.get("snooze_count", 0) + 1,
+            "updated_at": now_utc.isoformat()
+        }}
+    )
+    
+    # Also update the lead's follow_up_date
+    await db.leads.update_one(
+        {"lead_id": existing["lead_id"]},
+        {"$set": {
+            "follow_up_date": new_scheduled_for,
+            "updated_at": now_utc.isoformat()
+        }}
+    )
+    
+    updated = await db.follow_ups.find_one({"followup_id": followup_id}, {"_id": 0})
+    
+    return {
+        "follow_up": FollowUpResponse(**updated),
+        "message": f"Follow-up snoozed for {snooze_label}",
+        "new_scheduled_for": new_scheduled_for,
+        "snoozed_until": new_time.isoformat()
+    }
+
+@api_router.post("/leads/{lead_id}/snooze")
+async def snooze_lead_follow_up(lead_id: str, snooze: SnoozeRequest, user: dict = Depends(get_current_user)):
+    """
+    Snooze the current pending follow-up for a lead.
+    This is a convenience endpoint that finds the pending follow-up and snoozes it.
+    """
+    # Find the pending follow-up for this lead
+    existing = await db.follow_ups.find_one(
+        {
+            "lead_id": lead_id, 
+            "user_id": user["user_id"],
+            "status": FollowUpStatus.PENDING.value
+        },
+        {"_id": 0}
+    )
+    if not existing:
+        raise HTTPException(status_code=404, detail="No pending follow-up found for this lead")
+    
+    # Delegate to the main snooze endpoint logic
+    return await snooze_follow_up(existing["followup_id"], snooze, user)
+
 @api_router.get("/leads/{lead_id}/follow-ups", response_model=List[FollowUpResponse])
 async def get_lead_follow_ups(lead_id: str, user: dict = Depends(get_current_user)):
     """Get all follow-ups for a specific lead (excludes canceled)"""
