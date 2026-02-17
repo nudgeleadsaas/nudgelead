@@ -57,6 +57,17 @@ export const Sidebar = ({ user, onAddLead }) => {
     },
   ];
 
+  // Admin nav item - only shown to admins
+  const adminNavItem = {
+    path: "/admin",
+    label: "Admin",
+    icon: Shield,
+    description: "System management"
+  };
+
+  // Check if user is admin
+  const isAdmin = user?.role === "admin";
+
   const getInitials = (name) => {
     if (!name) return "U";
     return name.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2);
