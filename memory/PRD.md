@@ -118,6 +118,19 @@ Build NudgeLead - an AI-powered follow-up assistant for real estate agents that 
 - ✅ Auth modal with Sign Up as default tab
 - ✅ Sticky navigation header
 
+### AI Follow-Up Suggestion Reliability Fix (Feb 17, 2026)
+- ✅ Backend: 15-second timeout on AI calls with asyncio.wait_for
+- ✅ Backend: Try/catch block with proper exception handling for timeout and general errors
+- ✅ Backend: Smart fallback calculation based on lead situation and notes keywords
+- ✅ Backend: Structured JSON response with `success`, `fallback`, `days_until_follow_up`, `recommended_date`, `reason` fields
+- ✅ Frontend: "AI-powered" green badge when AI succeeds
+- ✅ Frontend: "Smart timing" amber badge when using fallback
+- ✅ Frontend: Client-side fallback for network errors
+- ✅ Frontend: Informative toast messages (no error toasts, just "Using smart timing" info)
+- ✅ Frontend: Renamed label from "AI Follow-up Suggestion" to "Smart Follow-up Suggestion"
+- ✅ Frontend: Changed button text from "Thinking..." to "Analyzing..."
+- ✅ Testing: 100% pass rate on backend (10/10 tests) and frontend verification
+
 ## Prioritized Backlog
 
 ### P0 (Critical) - Done
