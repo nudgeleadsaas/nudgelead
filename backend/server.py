@@ -3062,6 +3062,18 @@ async def internal_trigger_daily_summary(request: Request):
         logger.error(f"Internal daily summary job failed: {e}")
         raise HTTPException(status_code=500, detail=f"Job execution failed: {str(e)}")
 
+# Debug endpoint to check current user's role
+@api_router.get("/debug/whoami")
+async def debug_whoami(user: dict = Depends(get_current_user)):
+    """Debug endpoint to check current user info including role"""
+    return {
+        "user_id": user.get("user_id"),
+        "email": user.get("email"),
+        "name": user.get("name"),
+        "role": user.get("role", "NOT SET"),
+        "has_role_field": "role" in user
+    }
+
 # Include the router in the main app
 app.include_router(api_router)
 
