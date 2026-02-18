@@ -293,6 +293,7 @@ async def get_current_user(request: Request) -> dict:
         user = await db.users.find_one({"user_id": session["user_id"]}, {"_id": 0})
         if not user:
             raise HTTPException(status_code=401, detail="User not found")
+        logger.info(f"AUTH: Session user {user.get('email')} with role '{user.get('role', 'NOT SET')}'")
         return user
     
     # Try JWT token
@@ -301,6 +302,7 @@ async def get_current_user(request: Request) -> dict:
         user = await db.users.find_one({"user_id": payload["user_id"]}, {"_id": 0})
         if not user:
             raise HTTPException(status_code=401, detail="User not found")
+        logger.info(f"AUTH: JWT user {user.get('email')} with role '{user.get('role', 'NOT SET')}'")
         return user
     except jwt.ExpiredSignatureError:
         raise HTTPException(status_code=401, detail="Token expired")
