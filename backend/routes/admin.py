@@ -65,13 +65,20 @@ def get_admin_user_dependency():
 # Create the dependency
 async def get_admin_user(request):
     """Admin user dependency - requires get_current_user to be initialized first"""
+    import logging
+    logger = logging.getLogger(__name__)
+    
     if get_current_user is None:
         raise HTTPException(status_code=500, detail="Admin router not initialized")
     
     current_user = await get_current_user(request)
     user_role = current_user.get("role", "user")
     
+    # Debug logging
+    logger.info(f"ADMIN CHECK - Email: {current_user.get('email')}, Role: '{user_role}', User ID: {current_user.get('user_id')}")
+    
     if user_role != "admin":
+        logger.warning(f"ADMIN DENIED - User {current_user.get('email')} has role '{user_role}', not 'admin'")
         raise HTTPException(status_code=403, detail="Not authorized")
     
     return current_user
