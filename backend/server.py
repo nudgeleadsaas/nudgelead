@@ -3074,6 +3074,18 @@ init_admin_router(db, get_current_user)
 # Include admin router under /api prefix
 app.include_router(admin_router, prefix="/api")
 
+# Debug endpoint to check current user's role
+@api_router.get("/debug/whoami")
+async def debug_whoami(user: dict = Depends(get_current_user)):
+    """Debug endpoint to check current user info including role"""
+    return {
+        "user_id": user.get("user_id"),
+        "email": user.get("email"),
+        "name": user.get("name"),
+        "role": user.get("role", "NOT SET"),
+        "has_role_field": "role" in user
+    }
+
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
