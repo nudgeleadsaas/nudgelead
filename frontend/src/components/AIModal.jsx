@@ -40,6 +40,8 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
   const [suggestion, setSuggestion] = useState(null);
   const [editedMessage, setEditedMessage] = useState("");
   const [copied, setCopied] = useState(false);
+  const [copiedEmail, setCopiedEmail] = useState(false);
+  const [copiedPhone, setCopiedPhone] = useState(false);
   const [showSendForm, setShowSendForm] = useState(false);
   const [emailSubject, setEmailSubject] = useState("");
   const [bccSelf, setBccSelf] = useState(true);
