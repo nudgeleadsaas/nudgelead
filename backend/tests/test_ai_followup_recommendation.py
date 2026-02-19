@@ -10,7 +10,7 @@ import requests
 import os
 from datetime import datetime, timedelta
 
-BASE_URL = os.environ.get('REACT_APP_BACKEND_URL', 'https://lead-follow-up-1.preview.emergentagent.com')
+BASE_URL = os.environ.get('REACT_APP_BACKEND_URL', 'https://nudge-preview-1.preview.emergentagent.com')
 
 # Test credentials
 TEST_EMAIL = "testai2@test.com"
