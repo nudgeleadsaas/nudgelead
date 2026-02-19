@@ -46,14 +46,6 @@ GOOGLE_CLIENT_SECRET = os.environ.get('GOOGLE_CLIENT_SECRET')
 # Create the main app
 app = FastAPI()
 
-@app.get("/make-me-admin")
-async def make_me_admin():
-    await db.users.update_one(
-        {"email": "nathanvancamp@gmail.com"},
-        {"$set": {"role": "admin"}}
-    )
-    return {"status": "updated"}
-
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
@@ -2613,7 +2605,12 @@ async def root():
 
 @api_router.get("/health")
 async def health():
-    return {"status": "healthy", "timestamp": datetime.now(timezone.utc).isoformat()}
+    return {
+        "status": "healthy",
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "environment": "PRODUCTION"
+    }
+
 
 # ============ DAILY EMAIL SUMMARY ROUTES ============
 
@@ -3074,6 +3071,24 @@ async def debug_whoami(user: dict = Depends(get_current_user)):
         "has_role_field": "role" in user
     }
 
+@api_router.get("/debug/db-info")
+async def debug_db_info():
+    return {
+        "DB_NAME_env": os.environ.get("DB_NAME"),
+        "Mongo_database_name": db.name
+    }
+
+@api_router.get("/promote-me")
+async def promote_me():
+    result = await db.users.update_one(
+        {"email": "nathanvancamp@gmail.com"},
+        {"$set": {"role": "admin"}}
+    )
+    return {
+        "matched": result.matched_count,
+        "modified": result.modified_count
+    }
+
 # Include the router in the main app
 app.include_router(api_router)
 
@@ -3085,6 +3100,7 @@ init_admin_router(db, get_current_user)
 
 # Include admin router under /api prefix
 app.include_router(admin_router, prefix="/api")
+
 
 app.add_middleware(
     CORSMiddleware,
