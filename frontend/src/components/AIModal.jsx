@@ -488,7 +488,7 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
                   )}
 
                   {/* Primary Action - Open in Text App (for text/SMS tone) */}
-                  {tone === "text" && (
+                  {tone === "sms" && (
                     <TooltipProvider>
                       <Tooltip>
                         <TooltipTrigger asChild>
