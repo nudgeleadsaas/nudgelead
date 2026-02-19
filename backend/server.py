@@ -658,22 +658,25 @@ async def google_callback(request: Request, response: Response, code: str = None
             "created_at": datetime.now(timezone.utc).isoformat()
         })
         
-        # Get the origin to redirect back to
-        origin = request.headers.get("origin", "")
-        referer = request.headers.get("referer", "")
+        # Determine the base URL for redirect based on the host header
+        # This is more reliable than origin/referer which come from Google
         host = request.headers.get("host", "")
+        logger.info(f"Google OAuth redirect - host header: {host}")
         
-        # Determine the base URL for redirect
         if "nudgelead.com" in host:
             base_url = "https://nudgelead.com"
         elif "emergentagent.com" in host:
+            # Extract the full preview URL
             base_url = f"https://{host}"
         else:
-            base_url = origin or referer.split("/api")[0] if referer else "/"
+            # Fallback to production
+            base_url = "https://nudgelead.com"
         
         # Create response with redirect to base URL with session_id in hash
         # This allows the frontend AuthCallback to handle it properly
         redirect_url = f"{base_url}/#session_id={session_token}"
+        logger.info(f"Google OAuth redirecting to: {redirect_url}")
+        
         redirect_response = Response(
             status_code=302,
             headers={"Location": redirect_url}
