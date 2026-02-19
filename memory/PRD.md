@@ -158,6 +158,17 @@ Build NudgeLead - an AI-powered follow-up assistant for real estate agents that 
 - ✅ Auth: last_login tracking added to login flow
 - ✅ Testing: 100% pass rate - 19/19 backend tests, all frontend flows verified
 
+### Deep-Link Communication Buttons (Feb 19, 2026)
+- ✅ "Open in Email App" button for email tone suggestions (`mailto:` deep-link)
+- ✅ "Open in Text App" button for SMS tone suggestions (`sms:` deep-link)
+- ✅ Pre-fills recipient (email/phone), subject (for email), and message body
+- ✅ Buttons conditionally render based on selected message type
+- ✅ Disabled state with tooltip when lead has no email/phone
+- ✅ Phone number sanitization (strips non-numeric except "+")
+- ✅ Cross-device SMS format compatibility
+- ✅ Bug fix: Changed condition from `tone === "text"` to `tone === "sms"` to match dropdown value
+- ✅ Testing: Verified via screenshot - button appears correctly when SMS selected and AI generates suggestion
+
 ## Prioritized Backlog
 
 ### P0 (Critical) - Done
