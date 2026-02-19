@@ -400,69 +400,93 @@ async def login(user: UserLogin, response: Response):
 
 @api_router.post("/auth/session")
 async def process_google_session(request: Request, response: Response):
-    """Process Google OAuth session_id from Emergent Auth"""
+    """Process OAuth session - handles both Emergent Auth and direct Google OAuth"""
     body = await request.json()
     session_id = body.get("session_id")
     
     if not session_id:
         raise HTTPException(status_code=400, detail="session_id required")
     
-    # Exchange session_id for user data from Emergent Auth
-    async with httpx.AsyncClient() as client:
-        auth_response = await client.get(
-            "https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data",
-            headers={"X-Session-ID": session_id}
-        )
-    
-    if auth_response.status_code != 200:
-        raise HTTPException(status_code=401, detail="Invalid session")
-    
-    auth_data = auth_response.json()
-    email = auth_data["email"]
-    name = auth_data["name"]
-    picture = auth_data.get("picture")
-    session_token = auth_data["session_token"]
-    
-    # Check if user exists, create if not
-    user_doc = await db.users.find_one({"email": email}, {"_id": 0})
-    if user_doc:
-        user_id = user_doc["user_id"]
-        # Update user info and last_login
-        await db.users.update_one(
-            {"user_id": user_id},
-            {"$set": {
-                "name": name, 
-                "picture": picture,
-                "last_login": datetime.now(timezone.utc).isoformat()
-            }}
-        )
+    # Check if this is a direct Google OAuth session (starts with "sess_")
+    if session_id.startswith("sess_"):
+        # This is from our direct Google OAuth flow
+        session_doc = await db.user_sessions.find_one({"session_token": session_id})
+        if not session_doc:
+            raise HTTPException(status_code=401, detail="Invalid session")
+        
+        # Check expiry
+        expires_at = datetime.fromisoformat(session_doc["expires_at"].replace("Z", "+00:00"))
+        if datetime.now(timezone.utc) > expires_at:
+            raise HTTPException(status_code=401, detail="Session expired")
+        
+        user_id = session_doc["user_id"]
+        user_doc = await db.users.find_one({"user_id": user_id}, {"_id": 0})
+        if not user_doc:
+            raise HTTPException(status_code=401, detail="User not found")
+        
+        session_token = session_id  # Use the same token
+        email = user_doc["email"]
+        name = user_doc.get("name", email.split("@")[0])
+        picture = user_doc.get("picture")
     else:
-        user_id = f"user_{uuid.uuid4().hex[:12]}"
-        user_doc = {
+        # Exchange session_id for user data from Emergent Auth
+        async with httpx.AsyncClient() as client:
+            auth_response = await client.get(
+                "https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data",
+                headers={"X-Session-ID": session_id}
+            )
+        
+        if auth_response.status_code != 200:
+            raise HTTPException(status_code=401, detail="Invalid session")
+        
+        auth_data = auth_response.json()
+        email = auth_data["email"]
+        name = auth_data["name"]
+        picture = auth_data.get("picture")
+        session_token = auth_data["session_token"]
+        
+        # Check if user exists, create if not
+        user_doc = await db.users.find_one({"email": email}, {"_id": 0})
+        if user_doc:
+            user_id = user_doc["user_id"]
+            # Update user info and last_login
+            await db.users.update_one(
+                {"user_id": user_id},
+                {"$set": {
+                    "name": name, 
+                    "picture": picture,
+                    "last_login": datetime.now(timezone.utc).isoformat()
+                }}
+            )
+        else:
+            user_id = f"user_{uuid.uuid4().hex[:12]}"
+            user_doc = {
+                "user_id": user_id,
+                "email": email,
+                "name": name,
+                "picture": picture,
+                "role": "user",  # Default role for new users
+                "timezone": "America/Denver",
+                "created_at": datetime.now(timezone.utc).isoformat(),
+                "last_login": datetime.now(timezone.utc).isoformat()
+            }
+            await db.users.insert_one(user_doc)
+        
+        # Store session for Emergent Auth flow
+        expires_at = datetime.now(timezone.utc) + timedelta(days=7)
+        await db.user_sessions.insert_one({
             "user_id": user_id,
-            "email": email,
-            "name": name,
-            "picture": picture,
-            "role": "user",  # Default role for new users
-            "timezone": "America/Denver",
-            "created_at": datetime.now(timezone.utc).isoformat(),
-            "last_login": datetime.now(timezone.utc).isoformat()
-        }
-        await db.users.insert_one(user_doc)
-    
-    # Store session
-    expires_at = datetime.now(timezone.utc) + timedelta(days=7)
-    await db.user_sessions.insert_one({
-        "user_id": user_id,
-        "session_token": session_token,
-        "expires_at": expires_at.isoformat(),
-        "created_at": datetime.now(timezone.utc).isoformat()
-    })
+            "session_token": session_token,
+            "expires_at": expires_at.isoformat(),
+            "created_at": datetime.now(timezone.utc).isoformat()
+        })
     
     # Get domain for cookie
     host = request.headers.get("host", "")
     domain = None
-    if "emergentagent.com" in host:
+    if "nudgelead.com" in host:
+        domain = ".nudgelead.com"
+    elif "emergentagent.com" in host:
         domain = ".preview.emergentagent.com"
     
     response.set_cookie(
@@ -470,7 +494,7 @@ async def process_google_session(request: Request, response: Response):
         value=session_token,
         httponly=True,
         secure=True,
-        samesite="none",
+        samesite="lax",
         path="/",
         max_age=7*24*60*60,
         domain=domain
