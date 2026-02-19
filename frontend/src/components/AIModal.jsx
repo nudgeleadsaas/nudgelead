@@ -131,6 +131,30 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
     }
   };
 
+  const handleCopyEmail = async () => {
+    if (!lead?.email) return;
+    try {
+      await navigator.clipboard.writeText(lead.email);
+      setCopiedEmail(true);
+      toast.success("Email copied!");
+      setTimeout(() => setCopiedEmail(false), 2000);
+    } catch (error) {
+      toast.error("Failed to copy email");
+    }
+  };
+
+  const handleCopyPhone = async () => {
+    if (!lead?.phone) return;
+    try {
+      await navigator.clipboard.writeText(lead.phone);
+      setCopiedPhone(true);
+      toast.success("Phone number copied!");
+      setTimeout(() => setCopiedPhone(false), 2000);
+    } catch (error) {
+      toast.error("Failed to copy phone");
+    }
+  };
+
   const handleSendEmail = async () => {
     if (!lead?.email) {
       toast.error("Lead doesn't have an email address");
