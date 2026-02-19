@@ -488,56 +488,107 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
                 <div className="space-y-3">
                   {/* Primary Action - Open in Email App (for email tone) */}
                   {tone === "email" && (
-                    <TooltipProvider>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <div className="w-full">
+                    <div className="flex gap-2">
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <div className="flex-1">
+                              <Button
+                                onClick={handleOpenEmail}
+                                disabled={!lead?.email}
+                                className="w-full h-12 rounded-xl bg-[#0F4C3A] hover:bg-[#0d3f30] text-white font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+                                data-testid="open-email-app-btn"
+                              >
+                                <Mail className="w-4 h-4 mr-2" />
+                                Open in Email App
+                                <ExternalLink className="w-3.5 h-3.5 ml-2 opacity-70" />
+                              </Button>
+                            </div>
+                          </TooltipTrigger>
+                          {!lead?.email && (
+                            <TooltipContent>
+                              <p>No email address on file</p>
+                            </TooltipContent>
+                          )}
+                        </Tooltip>
+                      </TooltipProvider>
+                      {/* Copy Email Button */}
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
                             <Button
-                              onClick={handleOpenEmail}
+                              onClick={handleCopyEmail}
                               disabled={!lead?.email}
-                              className="w-full h-12 rounded-xl bg-[#0F4C3A] hover:bg-[#0d3f30] text-white font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
-                              data-testid="open-email-app-btn"
+                              variant="outline"
+                              className="h-12 px-4 rounded-xl border-stone-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                              data-testid="copy-email-btn"
                             >
-                              <Mail className="w-4 h-4 mr-2" />
-                              Open in Email App
-                              <ExternalLink className="w-3.5 h-3.5 ml-2 opacity-70" />
+                              {copiedEmail ? (
+                                <Check className="w-4 h-4 text-green-600" />
+                              ) : (
+                                <Copy className="w-4 h-4" />
+                              )}
                             </Button>
-                          </div>
-                        </TooltipTrigger>
-                        {!lead?.email && (
+                          </TooltipTrigger>
                           <TooltipContent>
-                            <p>No email address on file</p>
+                            <p>{copiedEmail ? "Copied!" : lead?.email ? `Copy: ${lead.email}` : "No email on file"}</p>
                           </TooltipContent>
-                        )}
-                      </Tooltip>
-                    </TooltipProvider>
+                        </Tooltip>
+                      </TooltipProvider>
+                    </div>
                   )}
 
                   {/* Primary Action - Open in Text App (for text/SMS tone) */}
                   {tone === "sms" && (
-                    <TooltipProvider>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <div className="w-full">
+                    <div className="flex gap-2">
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <div className="flex-1">
+                              <Button
+                                onClick={handleOpenSMS}
+                                disabled={!lead?.phone}
+                                className="w-full h-12 rounded-xl bg-[#0F4C3A] hover:bg-[#0d3f30] text-white font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+                                data-testid="open-text-app-btn"
+                              >
+                                <MessageSquare className="w-4 h-4 mr-2" />
+                                Open in Text App
+                                <ExternalLink className="w-3.5 h-3.5 ml-2 opacity-70" />
+                              </Button>
+                            </div>
+                          </TooltipTrigger>
+                          {!lead?.phone && (
+                            <TooltipContent>
+                              <p>No phone number on file</p>
+                            </TooltipContent>
+                          )}
+                        </Tooltip>
+                      </TooltipProvider>
+                      {/* Copy Phone Button */}
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
                             <Button
-                              onClick={handleOpenSMS}
+                              onClick={handleCopyPhone}
                               disabled={!lead?.phone}
-                              className="w-full h-12 rounded-xl bg-[#0F4C3A] hover:bg-[#0d3f30] text-white font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
-                              data-testid="open-text-app-btn"
+                              variant="outline"
+                              className="h-12 px-4 rounded-xl border-stone-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                              data-testid="copy-phone-btn"
                             >
-                              <MessageSquare className="w-4 h-4 mr-2" />
-                              Open in Text App
-                              <ExternalLink className="w-3.5 h-3.5 ml-2 opacity-70" />
+                              {copiedPhone ? (
+                                <Check className="w-4 h-4 text-green-600" />
+                              ) : (
+                                <Copy className="w-4 h-4" />
+                              )}
                             </Button>
-                          </div>
-                        </TooltipTrigger>
-                        {!lead?.phone && (
+                          </TooltipTrigger>
                           <TooltipContent>
-                            <p>No phone number on file</p>
+                            <p>{copiedPhone ? "Copied!" : lead?.phone ? `Copy: ${lead.phone}` : "No phone on file"}</p>
                           </TooltipContent>
-                        )}
-                      </Tooltip>
-                    </TooltipProvider>
+                        </Tooltip>
+                      </TooltipProvider>
+                    </div>
+                  )}
                   )}
 
                   {/* Secondary Actions Row */}
