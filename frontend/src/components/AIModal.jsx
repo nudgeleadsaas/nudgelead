@@ -445,44 +445,87 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
                 </div>
 
                 {/* Actions */}
-                <div className="flex flex-wrap items-center gap-3">
-                  {/* Copy Button - Always visible */}
-                  <Button
-                    onClick={handleCopy}
-                    variant="outline"
-                    className="flex-1 h-11 rounded-xl border-stone-200 font-medium"
-                    data-testid="copy-message-btn"
-                  >
-                    {copied ? (
-                      <>
-                        <Check className="w-4 h-4 mr-2" />
-                        Copied!
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-4 h-4 mr-2" />
-                        Copy
-                      </>
-                    )}
-                  </Button>
-                  
+                <div className="space-y-3">
+                  {/* Primary Action - Open in Email App (for email tone) */}
+                  {tone === "email" && (
+                    <TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <div className="w-full">
+                            <Button
+                              onClick={handleOpenEmail}
+                              disabled={!lead?.email}
+                              className="w-full h-12 rounded-xl bg-[#0F4C3A] hover:bg-[#0d3f30] text-white font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+                              data-testid="open-email-app-btn"
+                            >
+                              <Mail className="w-4 h-4 mr-2" />
+                              Open in Email App
+                              <ExternalLink className="w-3.5 h-3.5 ml-2 opacity-70" />
+                            </Button>
+                          </div>
+                        </TooltipTrigger>
+                        {!lead?.email && (
+                          <TooltipContent>
+                            <p>No email address on file</p>
+                          </TooltipContent>
+                        )}
+                      </Tooltip>
+                    </TooltipProvider>
+                  )}
+
+                  {/* Secondary Actions Row */}
+                  <div className="flex flex-wrap items-center gap-3">
+                    {/* Copy Button */}
+                    <Button
+                      onClick={handleCopy}
+                      variant="outline"
+                      className="flex-1 h-11 rounded-xl border-stone-200 font-medium"
+                      data-testid="copy-message-btn"
+                    >
+                      {copied ? (
+                        <>
+                          <Check className="w-4 h-4 mr-2" />
+                          Copied!
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-4 h-4 mr-2" />
+                          Copy
+                        </>
+                      )}
+                    </Button>
+                    
+                    {/* Regenerate Button */}
+                    <Button
+                      variant="outline"
+                      onClick={generateSuggestion}
+                      disabled={isLoading}
+                      className="flex-1 h-11 rounded-xl border-[#0F4C3A] text-[#0F4C3A] hover:bg-[#E8F3F1] font-medium"
+                      data-testid="regenerate-btn"
+                    >
+                      <RefreshCw className={`w-4 h-4 mr-2 ${isLoading ? 'animate-spin' : ''}`} />
+                      {isLoading ? 'Generating...' : 'Regenerate'}
+                    </Button>
+                  </div>
+
                   {/* Send via Gmail - Only if connected and email tone */}
                   {tone === "email" && gmailConnected && lead.email && (
-                    <>
+                    <div className="pt-2 border-t border-stone-100">
                       {!showSendForm ? (
                         <Button
                           onClick={() => setShowSendForm(true)}
-                          className="flex-1 h-11 rounded-xl bg-[#0F4C3A] hover:bg-[#0d3f30] text-white font-semibold"
+                          variant="outline"
+                          className="w-full h-11 rounded-xl border-blue-200 text-blue-600 hover:bg-blue-50 font-medium"
                           data-testid="show-send-form-btn"
                         >
                           <Send className="w-4 h-4 mr-2" />
-                          Send via Gmail
+                          Send via Gmail Instead
                         </Button>
                       ) : (
                         <Button
                           onClick={handleSendEmail}
                           disabled={isSending || !emailSubject}
-                          className="flex-1 h-11 rounded-xl bg-[#0F4C3A] hover:bg-[#0d3f30] text-white font-semibold"
+                          className="w-full h-11 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold"
                           data-testid="send-email-btn"
                         >
                           {isSending ? (
@@ -498,37 +541,28 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
                           )}
                         </Button>
                       )}
-                    </>
+                    </div>
                   )}
                   
                   {/* Show hint if Gmail not connected */}
                   {tone === "email" && !gmailConnected && lead.email && (
-                    <p className="text-xs text-[#A8A29E] flex-1 text-center">
-                      Connect Gmail in Settings to send directly
+                    <p className="text-xs text-[#A8A29E] text-center">
+                      Connect Gmail in Settings to send directly from NudgeLead
                     </p>
                   )}
                   
-                  {/* Regenerate Button - More Prominent */}
-                  <Button
-                    variant="outline"
-                    onClick={generateSuggestion}
-                    disabled={isLoading}
-                    className="h-11 px-4 rounded-xl border-[#0F4C3A] text-[#0F4C3A] hover:bg-[#E8F3F1] font-medium"
-                    data-testid="regenerate-btn"
-                  >
-                    <RefreshCw className={`w-4 h-4 mr-2 ${isLoading ? 'animate-spin' : ''}`} />
-                    {isLoading ? 'Generating...' : 'Regenerate'}
-                  </Button>
-                  
-                  <Button
-                    variant="outline"
-                    onClick={() => onReschedule(lead)}
-                    className="h-11 px-4 rounded-xl border-stone-200"
-                    data-testid="reschedule-btn"
-                  >
-                    <Calendar className="w-4 h-4 mr-2" />
-                    Reschedule
-                  </Button>
+                  {/* Reschedule Button */}
+                  <div className="flex justify-center pt-2">
+                    <Button
+                      variant="ghost"
+                      onClick={() => onReschedule(lead)}
+                      className="h-10 px-4 rounded-xl text-[#A8A29E] hover:text-[#57534E] hover:bg-stone-50"
+                      data-testid="reschedule-btn"
+                    >
+                      <Calendar className="w-4 h-4 mr-2" />
+                      Reschedule Follow-up
+                    </Button>
+                  </div>
                 </div>
               </motion.div>
             )}
