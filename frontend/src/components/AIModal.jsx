@@ -161,6 +161,23 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
     }
   };
 
+  const handleOpenEmail = () => {
+    if (!lead?.email) return;
+
+    const timeframe = lead?.target_timeframe;
+    const subjectText = timeframe
+      ? `Checking in about your ${timeframe} timeline`
+      : "Quick follow up";
+
+    const subject = encodeURIComponent(subjectText);
+    const body = encodeURIComponent(editedMessage);
+
+    const mailtoLink = `mailto:${lead.email}?subject=${subject}&body=${body}`;
+
+    window.open(mailtoLink, "_blank");
+    toast.success("Opening email app...");
+  };
+
   const handleClose = () => {
     setSuggestion(null);
     setEditedMessage("");
