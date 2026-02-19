@@ -167,7 +167,11 @@ Build NudgeLead - an AI-powered follow-up assistant for real estate agents that 
 - ✅ Phone number sanitization (strips non-numeric except "+")
 - ✅ Cross-device SMS format compatibility
 - ✅ Bug fix: Changed condition from `tone === "text"` to `tone === "sms"` to match dropdown value
-- ✅ Testing: Verified via screenshot - button appears correctly when SMS selected and AI generates suggestion
+- ✅ **Copy Email button**: Icon button next to "Open in Email App" - copies email to clipboard for WhatsApp/other apps
+- ✅ **Copy Phone button**: Icon button next to "Open in Text App" - copies phone number to clipboard for WhatsApp/other apps
+- ✅ Tooltip shows actual email/phone when hovering copy buttons
+- ✅ Visual feedback: checkmark icon + toast notification on successful copy
+- ✅ Testing: Verified via screenshot - both buttons appear and function correctly
 
 ## Prioritized Backlog
 
