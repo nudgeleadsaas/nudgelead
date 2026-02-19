@@ -634,14 +634,28 @@ async def google_callback(request: Request, response: Response, code: str = None
             "created_at": datetime.now(timezone.utc).isoformat()
         })
         
-        # Create response with redirect and cookie
+        # Get the origin to redirect back to
+        origin = request.headers.get("origin", "")
+        referer = request.headers.get("referer", "")
+        host = request.headers.get("host", "")
+        
+        # Determine the base URL for redirect
+        if "nudgelead.com" in host:
+            base_url = "https://nudgelead.com"
+        elif "emergentagent.com" in host:
+            base_url = f"https://{host}"
+        else:
+            base_url = origin or referer.split("/api")[0] if referer else "/"
+        
+        # Create response with redirect to base URL with session_id in hash
+        # This allows the frontend AuthCallback to handle it properly
+        redirect_url = f"{base_url}/#session_id={session_token}"
         redirect_response = Response(
             status_code=302,
-            headers={"Location": "/dashboard"}
+            headers={"Location": redirect_url}
         )
         
         # Get domain for cookie
-        host = request.headers.get("host", "")
         domain = None
         if "nudgelead.com" in host:
             domain = ".nudgelead.com"
@@ -659,7 +673,7 @@ async def google_callback(request: Request, response: Response, code: str = None
             domain=domain
         )
         
-        logger.info(f"Google OAuth successful for user {email}, session created")
+        logger.info(f"Google OAuth successful for user {email}, redirecting to {redirect_url}")
         return redirect_response
         
     except Exception as e:
