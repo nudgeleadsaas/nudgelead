@@ -173,6 +173,13 @@ Build NudgeLead - an AI-powered follow-up assistant for real estate agents that 
 - ✅ Visual feedback: checkmark icon + toast notification on successful copy
 - ✅ Testing: Verified via screenshot - both buttons appear and function correctly
 
+### Google OAuth Redirect Fix (Feb 19, 2026)
+- ✅ Fixed: Google OAuth was redirecting directly to `/dashboard` with cookie, which caused auth check failures
+- ✅ Solution: Changed redirect to use `/#session_id=XXX` pattern so frontend `AuthCallback` component handles it
+- ✅ Updated `/api/auth/session` endpoint to handle both Emergent Auth sessions AND direct Google OAuth sessions (distinguished by `sess_` prefix)
+- ✅ Cookie domain handling for both nudgelead.com and preview environments
+- ✅ Proper session validation with expiry checking
+
 ## Prioritized Backlog
 
 ### P0 (Critical) - Done
