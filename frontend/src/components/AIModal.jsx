@@ -178,6 +178,20 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
     toast.success("Opening email app...");
   };
 
+  const handleOpenSMS = () => {
+    if (!lead?.phone) return;
+
+    // Clean the phone number by stripping non-numeric characters except "+"
+    const cleanPhone = lead.phone.replace(/[^0-9+]/g, "");
+    const encodedBody = encodeURIComponent(editedMessage);
+
+    // Cross-device compatible SMS format
+    const smsLink = `sms:${cleanPhone}?&body=${encodedBody}`;
+
+    window.open(smsLink, "_blank");
+    toast.success("Opening text app...");
+  };
+
   const handleClose = () => {
     setSuggestion(null);
     setEditedMessage("");
