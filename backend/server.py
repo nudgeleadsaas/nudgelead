@@ -3078,15 +3078,58 @@ async def debug_db_info():
         "Mongo_database_name": db.name
     }
 
-@api_router.get("/promote-me")
-async def promote_me():
-    result = await db.users.update_one(
-        {"email": "nathanvancamp@gmail.com"},
+# ============ ADMIN SETUP ENDPOINT ============
+# Self-service endpoint to promote a user to admin
+
+class AdminSetupRequest(BaseModel):
+    email: str
+    secret_key: Optional[str] = None
+
+@api_router.post("/admin/setup")
+async def setup_admin(request_data: AdminSetupRequest):
+    """
+    Self-service admin setup endpoint.
+    - If no admins exist: Works without secret key (first-time setup)
+    - If admins exist: Requires secret key
+    """
+    # Check if any admins already exist
+    admin_count = await db.users.count_documents({"role": "admin"})
+    
+    # Secret key for subsequent admin creations (can be overridden via env var)
+    secret_key = os.environ.get("ADMIN_SECRET_KEY", "nudgelead-admin-setup-2024")
+    
+    if admin_count > 0:
+        # Admins exist - require secret key
+        if request_data.secret_key != secret_key:
+            raise HTTPException(
+                status_code=403, 
+                detail="Admin already exists. Secret key required for additional admins."
+            )
+    
+    # Find the user by email
+    user = await db.users.find_one({"email": request_data.email}, {"_id": 0})
+    if not user:
+        raise HTTPException(
+            status_code=404, 
+            detail=f"User with email {request_data.email} not found. Please sign up first."
+        )
+    
+    # Check if already admin
+    if user.get("role") == "admin":
+        return {"message": f"{request_data.email} is already an admin", "success": True}
+    
+    # Promote to admin
+    await db.users.update_one(
+        {"email": request_data.email},
         {"$set": {"role": "admin"}}
     )
+    
+    logger.info(f"ADMIN SETUP: {request_data.email} promoted to admin")
+    
     return {
-        "matched": result.matched_count,
-        "modified": result.modified_count
+        "message": f"Successfully promoted {request_data.email} to admin",
+        "success": True,
+        "email": request_data.email
     }
 
 # Include the router in the main app
