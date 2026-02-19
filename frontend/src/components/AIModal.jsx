@@ -487,6 +487,33 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
                     </TooltipProvider>
                   )}
 
+                  {/* Primary Action - Open in Text App (for text/SMS tone) */}
+                  {tone === "text" && (
+                    <TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <div className="w-full">
+                            <Button
+                              onClick={handleOpenSMS}
+                              disabled={!lead?.phone}
+                              className="w-full h-12 rounded-xl bg-[#0F4C3A] hover:bg-[#0d3f30] text-white font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+                              data-testid="open-text-app-btn"
+                            >
+                              <MessageSquare className="w-4 h-4 mr-2" />
+                              Open in Text App
+                              <ExternalLink className="w-3.5 h-3.5 ml-2 opacity-70" />
+                            </Button>
+                          </div>
+                        </TooltipTrigger>
+                        {!lead?.phone && (
+                          <TooltipContent>
+                            <p>No phone number on file</p>
+                          </TooltipContent>
+                        )}
+                      </Tooltip>
+                    </TooltipProvider>
+                  )}
+
                   {/* Secondary Actions Row */}
                   <div className="flex flex-wrap items-center gap-3">
                     {/* Copy Button */}
