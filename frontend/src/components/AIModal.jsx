@@ -589,7 +589,6 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
                       </TooltipProvider>
                     </div>
                   )}
-                  )}
 
                   {/* Secondary Actions Row */}
                   <div className="flex flex-wrap items-center gap-3">
