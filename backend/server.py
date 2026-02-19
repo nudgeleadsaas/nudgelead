@@ -3096,7 +3096,7 @@ async def setup_admin(request_data: AdminSetupRequest):
     admin_count = await db.users.count_documents({"role": "admin"})
     
     # Secret key for subsequent admin creations (can be overridden via env var)
-    secret_key = os.environ.get("ADMIN_SECRET_KEY", "nudgelead-admin-setup-2024")
+    secret_key = os.environ.get("ADMIN_SECRET_KEY", "OQWVTQSTD6se1nq7a94d26VW_6WLYIXHjb85vf8CTuc")
     
     if admin_count > 0:
         # Admins exist - require secret key
