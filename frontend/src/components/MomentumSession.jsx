@@ -458,56 +458,117 @@ export const MomentumSession = ({ isOpen, onClose, onComplete }) => {
                   </button>
                 </div>
 
-                {/* AI Suggestion */}
-                {isGenerating ? (
+                {/* Format Toggle */}
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex gap-1 bg-stone-700 p-1 rounded-lg">
+                    <button
+                      onClick={() => setFormat("email")}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-all ${
+                        format === "email"
+                          ? "bg-stone-600 text-white"
+                          : "text-stone-400 hover:text-stone-200"
+                      }`}
+                    >
+                      <Mail className="w-3.5 h-3.5" />
+                      Email
+                    </button>
+                    <button
+                      onClick={() => setFormat("text")}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-all ${
+                        format === "text"
+                          ? "bg-stone-600 text-white"
+                          : "text-stone-400 hover:text-stone-200"
+                      }`}
+                    >
+                      <MessageSquare className="w-3.5 h-3.5" />
+                      Text
+                    </button>
+                    <button
+                      onClick={() => setFormat("phone")}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-all ${
+                        format === "phone"
+                          ? "bg-stone-600 text-white"
+                          : "text-stone-400 hover:text-stone-200"
+                      }`}
+                    >
+                      <Phone className="w-3.5 h-3.5" />
+                      Phone
+                    </button>
+                  </div>
+                  <button
+                    onClick={() => fetchDraftsForLead(currentLead.lead_id, currentIndex)}
+                    disabled={isRefreshing}
+                    className="text-stone-500 hover:text-stone-300"
+                  >
+                    <RefreshCw className={`w-4 h-4 ${isRefreshing ? "animate-spin" : ""}`} />
+                  </button>
+                </div>
+
+                {/* Why Now */}
+                {currentLead.draft_reason && (
+                  <div className="bg-stone-700/50 rounded-lg px-3 py-2 text-sm text-stone-300 mb-3">
+                    <span className="text-stone-500">Why now:</span> {currentLead.draft_reason}
+                  </div>
+                )}
+
+                {/* Message Editor */}
+                {isRefreshing ? (
                   <div className="bg-stone-700/50 rounded-xl p-4 mb-4">
                     <div className="flex items-center gap-2 text-stone-400">
-                      <Sparkles className="w-4 h-4 animate-pulse" />
-                      <span>Generating suggestion...</span>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Loading draft...</span>
                     </div>
                   </div>
-                ) : suggestion && (
-                  <div className="space-y-3 mb-4">
-                    {suggestion.reason && (
-                      <div className="bg-stone-700/50 rounded-lg px-3 py-2 text-sm text-stone-300">
-                        <span className="text-stone-500">Why now:</span> {suggestion.reason}
-                      </div>
-                    )}
-                    <Textarea
-                      value={editedMessage}
-                      onChange={(e) => setEditedMessage(e.target.value)}
-                      className="bg-stone-700 border-stone-600 text-white min-h-[120px] resize-none"
-                      placeholder="Your follow-up message..."
-                    />
-                  </div>
+                ) : (
+                  <Textarea
+                    value={editedMessage}
+                    onChange={(e) => setEditedMessage(e.target.value)}
+                    className="bg-stone-700 border-stone-600 text-white min-h-[120px] resize-none mb-4"
+                    placeholder={format === "phone" ? "Phone script..." : "Your message..."}
+                  />
                 )}
 
                 {/* Action buttons */}
                 <div className="space-y-3">
-                  <div className="grid grid-cols-2 gap-3">
-                    {currentLead.email && (
+                  {format === "email" && currentLead.email && (
+                    <Button
+                      onClick={handleOpenEmail}
+                      disabled={isConfirming || isRefreshing}
+                      className="w-full bg-[#0F4C3A] hover:bg-[#0d3f30] text-white font-medium py-3"
+                      data-testid="momentum-open-email"
+                    >
+                      <Mail className="w-4 h-4 mr-2" />
+                      Open in Email
+                    </Button>
+                  )}
+                  {format === "text" && currentLead.phone && (
+                    <Button
+                      onClick={handleOpenSMS}
+                      disabled={isConfirming || isRefreshing}
+                      className="w-full bg-[#0F4C3A] hover:bg-[#0d3f30] text-white font-medium py-3"
+                      data-testid="momentum-open-text"
+                    >
+                      <MessageSquare className="w-4 h-4 mr-2" />
+                      Open in Text App
+                    </Button>
+                  )}
+                  {format === "phone" && (
+                    <div className="space-y-2">
                       <Button
-                        onClick={handleOpenEmail}
-                        disabled={isConfirming || isGenerating}
-                        className="bg-[#0F4C3A] hover:bg-[#0d3f30] text-white font-medium py-3"
-                        data-testid="momentum-open-email"
+                        onClick={handleCopy}
+                        disabled={isConfirming || isRefreshing}
+                        className="w-full bg-[#0F4C3A] hover:bg-[#0d3f30] text-white font-medium py-3"
                       >
-                        <Mail className="w-4 h-4 mr-2" />
-                        Open in Email
+                        {copied ? <Check className="w-4 h-4 mr-2" /> : <Copy className="w-4 h-4 mr-2" />}
+                        {copied ? "Copied!" : "Copy Phone Script"}
                       </Button>
-                    )}
-                    {currentLead.phone && (
-                      <Button
-                        onClick={handleOpenSMS}
-                        disabled={isConfirming || isGenerating}
-                        className="bg-[#0F4C3A] hover:bg-[#0d3f30] text-white font-medium py-3"
-                        data-testid="momentum-open-text"
-                      >
-                        <MessageSquare className="w-4 h-4 mr-2" />
-                        Open in Text
-                      </Button>
-                    )}
-                  </div>
+                      {currentLead.phone && (
+                        <p className="text-center text-sm text-stone-500">
+                          Call: <span className="text-stone-300">{currentLead.phone}</span>
+                        </p>
+                      )}
+                    </div>
+                  )}
                   <Button
                     onClick={handleCopy}
                     disabled={isConfirming || isGenerating}
