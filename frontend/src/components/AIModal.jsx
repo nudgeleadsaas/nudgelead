@@ -322,13 +322,6 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
     autoConfirmFollowUp("sms", openSMSApp);
   };
 
-    // Cross-device compatible SMS format
-    const smsLink = `sms:${cleanPhone}?&body=${encodedBody}`;
-
-    window.open(smsLink, "_blank");
-    toast.success("Opening text app...");
-  };
-
   const handleClose = () => {
     setSuggestion(null);
     setEditedMessage("");
