@@ -465,6 +465,10 @@ export const LeadDetail = () => {
           setIsAIModalOpen(false);
         }}
         gmailConnected={gmailConnected}
+        onLeadUpdated={() => {
+          fetchLead();
+          fetchHistory();
+        }}
       />
 
       {/* Edit Lead Modal */}
