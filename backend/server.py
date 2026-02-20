@@ -1872,6 +1872,247 @@ async def undo_followup(
     
     return {"success": True, "message": "Follow-up undone successfully"}
 
+# ============ MOMENTUM MODE ROUTES ============
+
+# In-memory storage for active momentum sessions
+_momentum_sessions = {}
+
+class MomentumSessionResponse(BaseModel):
+    total_followups: int
+    estimated_minutes: int
+    leads: list
+    has_overdue: bool
+    has_action_needed: bool
+    message: str
+
+class MomentumStartResponse(BaseModel):
+    session_id: str
+    total_followups: int
+    started_at: str
+
+class MomentumCompleteResponse(BaseModel):
+    total_completed: int
+    duration_seconds: int
+    message: str
+
+@api_router.get("/momentum/session")
+async def get_momentum_session(user: dict = Depends(get_current_user)):
+    """
+    Get today's Momentum Mode session data.
+    Returns leads due today and overdue leads, with estimated completion time.
+    """
+    # Get user's timezone
+    user_doc = await db.users.find_one({"user_id": user["user_id"]}, {"_id": 0})
+    user_tz_str = user_doc.get("timezone", "America/Denver") if user_doc else "America/Denver"
+    
+    try:
+        user_tz = pytz.timezone(user_tz_str)
+    except:
+        user_tz = pytz.timezone("America/Denver")
+    
+    now = datetime.now(user_tz)
+    today = now.strftime("%Y-%m-%d")
+    
+    # Get all leads for this user
+    all_leads = await db.leads.find(
+        {"user_id": user["user_id"]},
+        {"_id": 0}
+    ).to_list(1000)
+    
+    # Filter leads for momentum mode:
+    # - Overdue leads (follow_up_date < today)
+    # - Today's scheduled follow-ups (follow_up_date = today)
+    # - Exclude Closed Won, Closed Lost
+    momentum_leads = []
+    has_overdue = False
+    has_action_needed = False
+    
+    for lead in all_leads:
+        status = lead.get("status", "New")
+        if status in ["Closed Won", "Closed Lost"]:
+            continue
+        
+        follow_up_date = lead.get("follow_up_date")
+        if not follow_up_date:
+            continue
+        
+        # Check if overdue or due today
+        if follow_up_date < today:
+            lead["momentum_priority"] = 1  # Overdue - highest priority
+            lead["priority_label"] = "overdue"
+            has_overdue = True
+            momentum_leads.append(lead)
+        elif follow_up_date == today:
+            # Check if action needed (e.g., actively looking situation)
+            situation = lead.get("situation", "")
+            if situation == "Actively looking":
+                lead["momentum_priority"] = 2  # Action needed
+                lead["priority_label"] = "action_needed"
+                has_action_needed = True
+            else:
+                lead["momentum_priority"] = 3  # Regular today
+                lead["priority_label"] = "today"
+            momentum_leads.append(lead)
+    
+    # Sort by priority
+    momentum_leads.sort(key=lambda x: x.get("momentum_priority", 99))
+    
+    # Calculate estimated time (90 seconds per follow-up)
+    total_followups = len(momentum_leads)
+    estimated_seconds = total_followups * 90
+    estimated_minutes = max(1, round(estimated_seconds / 60)) if total_followups > 0 else 0
+    
+    # Generate encouraging message
+    if total_followups == 0:
+        message = "You're clear for today. Momentum maintained."
+    elif total_followups == 1:
+        message = "Just one quick follow-up today. Easy win!"
+    elif total_followups <= 3:
+        message = f"Quick session ahead — {total_followups} follow-ups in ~{estimated_minutes} minutes."
+    else:
+        message = f"Stay consistent — {total_followups} follow-ups, about {estimated_minutes} minutes."
+    
+    # Prepare lead data for frontend
+    leads_data = []
+    for lead in momentum_leads:
+        leads_data.append({
+            "lead_id": lead["lead_id"],
+            "first_name": lead.get("first_name", ""),
+            "last_name": lead.get("last_name", ""),
+            "email": lead.get("email"),
+            "phone": lead.get("phone"),
+            "situation": lead.get("situation"),
+            "notes": lead.get("notes"),
+            "follow_up_date": lead.get("follow_up_date"),
+            "last_contacted": lead.get("last_contacted"),
+            "follow_up_count": lead.get("follow_up_count", 0),
+            "priority_label": lead.get("priority_label", "today"),
+            "contact_status": lead.get("contact_status", "new")
+        })
+    
+    return {
+        "total_followups": total_followups,
+        "estimated_minutes": estimated_minutes,
+        "leads": leads_data,
+        "has_overdue": has_overdue,
+        "has_action_needed": has_action_needed,
+        "message": message
+    }
+
+@api_router.post("/momentum/start")
+async def start_momentum_session(user: dict = Depends(get_current_user)):
+    """
+    Start a new Momentum Mode session.
+    Tracks analytics and returns session ID.
+    """
+    now = datetime.now(timezone.utc)
+    session_id = f"mom_{uuid.uuid4().hex[:12]}"
+    
+    # Get session data
+    session_data = await get_momentum_session(user)
+    
+    # Store session for completion tracking
+    _momentum_sessions[session_id] = {
+        "user_id": user["user_id"],
+        "started_at": now.isoformat(),
+        "total_followups": session_data["total_followups"],
+        "completed_count": 0,
+        "lead_ids": [lead["lead_id"] for lead in session_data["leads"]]
+    }
+    
+    # Track analytics event
+    await db.analytics_events.insert_one({
+        "event_id": f"evt_{uuid.uuid4().hex[:12]}",
+        "event_name": "momentum_session_started",
+        "user_id": user["user_id"],
+        "session_id": session_id,
+        "followups_count": session_data["total_followups"],
+        "created_at": now.isoformat()
+    })
+    
+    return {
+        "session_id": session_id,
+        "total_followups": session_data["total_followups"],
+        "started_at": now.isoformat()
+    }
+
+@api_router.post("/momentum/followup-completed")
+async def momentum_followup_completed(
+    session_id: str,
+    lead_id: str,
+    user: dict = Depends(get_current_user)
+):
+    """
+    Track completion of a single follow-up within a momentum session.
+    """
+    session = _momentum_sessions.get(session_id)
+    if session and session["user_id"] == user["user_id"]:
+        session["completed_count"] = session.get("completed_count", 0) + 1
+    
+    now = datetime.now(timezone.utc)
+    
+    # Track analytics event
+    await db.analytics_events.insert_one({
+        "event_id": f"evt_{uuid.uuid4().hex[:12]}",
+        "event_name": "momentum_followup_completed",
+        "user_id": user["user_id"],
+        "session_id": session_id,
+        "lead_id": lead_id,
+        "created_at": now.isoformat()
+    })
+    
+    return {"success": True}
+
+@api_router.post("/momentum/complete")
+async def complete_momentum_session(
+    session_id: str,
+    user: dict = Depends(get_current_user)
+):
+    """
+    Complete a Momentum Mode session.
+    Calculates duration and tracks analytics.
+    """
+    session = _momentum_sessions.get(session_id)
+    
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    
+    if session["user_id"] != user["user_id"]:
+        raise HTTPException(status_code=403, detail="Unauthorized")
+    
+    now = datetime.now(timezone.utc)
+    started_at = datetime.fromisoformat(session["started_at"])
+    duration_seconds = int((now - started_at).total_seconds())
+    total_completed = session.get("completed_count", 0)
+    
+    # Track analytics event
+    await db.analytics_events.insert_one({
+        "event_id": f"evt_{uuid.uuid4().hex[:12]}",
+        "event_name": "momentum_session_completed",
+        "user_id": user["user_id"],
+        "session_id": session_id,
+        "total_completed": total_completed,
+        "duration_seconds": duration_seconds,
+        "created_at": now.isoformat()
+    })
+    
+    # Clean up session
+    del _momentum_sessions[session_id]
+    
+    # Generate completion message
+    if total_completed == 0:
+        message = "Session ended. Come back when you're ready!"
+    elif total_completed == 1:
+        message = "One follow-up done. Momentum started!"
+    else:
+        message = f"Momentum built! {total_completed} follow-ups completed."
+    
+    return {
+        "total_completed": total_completed,
+        "duration_seconds": duration_seconds,
+        "message": message
+    }
+
 # ============ FIS (FOLLOW-UP INTELLIGENCE SCORE) ROUTES ============
 
 @api_router.get("/fis", response_model=FISResponse)
