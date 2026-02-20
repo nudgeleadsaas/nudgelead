@@ -1517,6 +1517,361 @@ async def mark_lead_contacted(lead_id: str, user: dict = Depends(get_current_use
         "message": f"Follow-up recorded. Next reminder scheduled for {next_date_formatted}."
     }
 
+# ============ AUTO-CONFIRM FOLLOW-UP ROUTES ============
+
+# In-memory storage for undo tokens (expires after 10 seconds)
+# In production, this could be Redis or a database collection with TTL
+_undo_tokens = {}
+
+async def get_ai_next_followup_recommendation(lead: dict, message_type: str, user: dict) -> dict:
+    """Get AI recommendation for next follow-up date and reason"""
+    from emergentintegrations.llm.chat import LlmChat, UserMessage
+    import json
+    
+    api_key = os.environ.get("EMERGENT_LLM_KEY")
+    if not api_key:
+        # Fallback to rule-based calculation
+        return get_fallback_followup_recommendation(lead, message_type)
+    
+    lead_name = f"{lead['first_name']} {lead['last_name']}"
+    situation = lead.get("situation", "Unknown")
+    notes = lead.get("notes", "No notes")
+    follow_up_count = lead.get("follow_up_count", 0) + 1
+    
+    # Message type affects timing
+    if message_type == "sms":
+        timing_context = "Text messages typically warrant faster follow-up (2-4 days)"
+    elif message_type == "email":
+        timing_context = "Emails typically warrant moderate follow-up timing (3-7 days)"
+    else:
+        timing_context = "Phone calls can have varied follow-up timing (3-7 days)"
+    
+    system_message = """You are an AI assistant helping real estate agents determine optimal follow-up timing.
+Based on the lead's situation, engagement history, and the type of outreach just completed, recommend:
+1. The optimal number of days until the next follow-up
+2. A brief reason for this timing
+
+Consider:
+- Lead situation and urgency
+- Number of previous contacts
+- Type of message just sent
+- Engagement patterns
+
+Respond ONLY with valid JSON in this exact format:
+{"days": 3, "reason": "Brief explanation of timing"}"""
+
+    prompt = f"""A real estate agent just sent a {message_type} to this lead:
+
+Lead: {lead_name}
+Situation: {situation}
+Notes: {notes}
+Contact count: {follow_up_count} (including this one)
+{timing_context}
+
+What is the optimal number of days until the next follow-up?"""
+
+    try:
+        chat = LlmChat(
+            api_key=api_key,
+            session_id=f"followup_date_{uuid.uuid4().hex[:8]}",
+            system_message=system_message
+        ).with_model("openai", "gpt-5.2")
+        
+        response = await asyncio.wait_for(
+            chat.send_message(UserMessage(text=prompt)),
+            timeout=10.0
+        )
+        
+        # Parse JSON response
+        response_text = response.text.strip()
+        if response_text.startswith("```"):
+            response_text = response_text.split("```")[1]
+            if response_text.startswith("json"):
+                response_text = response_text[4:]
+        response_text = response_text.strip()
+        
+        data = json.loads(response_text)
+        days = min(max(int(data.get("days", 5)), 1), 30)  # Clamp between 1-30 days
+        reason = data.get("reason", "Maintaining consistent follow-up schedule")
+        
+        return {"days": days, "reason": reason, "ai_powered": True}
+        
+    except Exception as e:
+        logger.warning(f"AI recommendation failed: {e}, using fallback")
+        return get_fallback_followup_recommendation(lead, message_type)
+
+def get_fallback_followup_recommendation(lead: dict, message_type: str) -> dict:
+    """Rule-based fallback for follow-up timing"""
+    situation = lead.get("situation", "Unknown")
+    follow_up_count = lead.get("follow_up_count", 0) + 1
+    
+    # Base days by situation
+    base_days = {
+        "Actively looking": 2,
+        "Looking soon (30–90 days)": 5,
+        "Just browsing": 10,
+        "Past client / referral": 14,
+        "Unknown": 5
+    }.get(situation, 5)
+    
+    # Adjust by message type (SMS = faster, email = moderate)
+    if message_type == "sms":
+        base_days = max(base_days - 1, 2)
+    elif message_type == "phone":
+        base_days = max(base_days - 1, 3)
+    
+    # Adjust by contact count (more contacts = longer intervals)
+    if follow_up_count >= 5:
+        base_days += 3
+    elif follow_up_count >= 3:
+        base_days += 1
+    
+    reason = f"Based on {situation.lower() if situation != 'Unknown' else 'lead profile'} and {message_type} outreach"
+    
+    return {"days": base_days, "reason": reason, "ai_powered": False}
+
+@api_router.post("/leads/{lead_id}/auto-confirm-followup", response_model=AutoConfirmResponse)
+async def auto_confirm_followup(
+    lead_id: str,
+    request: AutoConfirmRequest,
+    user: dict = Depends(get_current_user)
+):
+    """
+    Automatically confirm a follow-up was sent and schedule the next one.
+    Called when user clicks "Open in Email", "Open in Text", or "Copy Message".
+    Returns an undo token valid for 10 seconds.
+    """
+    # Get the lead
+    existing = await db.leads.find_one(
+        {"lead_id": lead_id, "user_id": user["user_id"]},
+        {"_id": 0}
+    )
+    if not existing:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    
+    now = datetime.now(timezone.utc)
+    today = now.strftime("%Y-%m-%d")
+    
+    # Store previous state for potential undo
+    previous_state = {
+        "lead_id": lead_id,
+        "last_contacted": existing.get("last_contacted"),
+        "follow_up_date": existing.get("follow_up_date"),
+        "follow_up_count": existing.get("follow_up_count", 0),
+        "contact_status": existing.get("contact_status", "new"),
+    }
+    
+    # Get current FIS score before update
+    fis_before = await db.fis_scores.find_one({"user_id": user["user_id"]}, {"_id": 0})
+    score_before = fis_before.get("score", 70) if fis_before else 70
+    
+    # Get AI recommendation for next follow-up
+    recommendation = await get_ai_next_followup_recommendation(
+        existing, request.message_type, user
+    )
+    
+    next_followup = (now + timedelta(days=recommendation["days"])).strftime("%Y-%m-%d")
+    new_count = previous_state["follow_up_count"] + 1
+    
+    # Complete any pending follow-ups for this lead
+    completed_followups = await db.follow_ups.find(
+        {
+            "lead_id": lead_id,
+            "user_id": user["user_id"],
+            "status": FollowUpStatus.PENDING.value
+        },
+        {"_id": 0}
+    ).to_list(100)
+    
+    await db.follow_ups.update_many(
+        {
+            "lead_id": lead_id,
+            "user_id": user["user_id"],
+            "status": FollowUpStatus.PENDING.value
+        },
+        {"$set": {
+            "completed_at": now.isoformat(),
+            "status": FollowUpStatus.COMPLETED.value,
+            "updated_at": now.isoformat()
+        }}
+    )
+    
+    # Create new follow-up record
+    new_followup_doc = {
+        "followup_id": f"fu_{uuid.uuid4().hex[:12]}",
+        "lead_id": lead_id,
+        "user_id": user["user_id"],
+        "scheduled_for": next_followup,
+        "completed_at": None,
+        "status": FollowUpStatus.PENDING.value,
+        "notes": f"Auto-scheduled after {request.message_type} (contact #{new_count})",
+        "created_at": now.isoformat(),
+        "updated_at": now.isoformat()
+    }
+    await db.follow_ups.insert_one(new_followup_doc)
+    
+    # Update lead
+    await db.leads.update_one(
+        {"lead_id": lead_id},
+        {"$set": {
+            "contact_status": "contacted",
+            "last_contacted": today,
+            "follow_up_date": next_followup,
+            "follow_up_count": new_count,
+            "updated_at": now.isoformat()
+        }}
+    )
+    
+    # Create activity log entry
+    activity_id = f"act_{uuid.uuid4().hex[:12]}"
+    activity_log = {
+        "activity_id": activity_id,
+        "lead_id": lead_id,
+        "user_id": user["user_id"],
+        "activity_type": "followup_sent",
+        "message_type": request.message_type,
+        "message_preview": request.message_preview[:100] if request.message_preview else None,
+        "metadata": {
+            "ai_powered": recommendation.get("ai_powered", False),
+            "follow_up_reason": recommendation["reason"],
+            "next_followup_date": next_followup,
+            "contact_number": new_count
+        },
+        "created_at": now.isoformat()
+    }
+    await db.activity_logs.insert_one(activity_log)
+    
+    # Track analytics event
+    analytics_event = {
+        "event_id": f"evt_{uuid.uuid4().hex[:12]}",
+        "event_name": "auto_followup_logged",
+        "user_id": user["user_id"],
+        "lead_id": lead_id,
+        "message_type": request.message_type,
+        "intelligence_score_before": score_before,
+        "next_followup_date": next_followup,
+        "created_at": now.isoformat()
+    }
+    await db.analytics_events.insert_one(analytics_event)
+    
+    # Trigger FIS recalculation
+    asyncio.create_task(update_user_fis(user["user_id"], force=True))
+    
+    # Get updated FIS score
+    await asyncio.sleep(0.1)  # Brief pause for FIS update
+    fis_after = await db.fis_scores.find_one({"user_id": user["user_id"]}, {"_id": 0})
+    score_after = fis_after.get("score", score_before) if fis_after else score_before
+    
+    # Generate undo token
+    undo_token = f"undo_{uuid.uuid4().hex}"
+    
+    # Store undo state (expires in 10 seconds in cleanup, but we check on undo)
+    _undo_tokens[undo_token] = {
+        "previous_state": previous_state,
+        "completed_followups": [fu.get("followup_id") for fu in completed_followups],
+        "new_followup_id": new_followup_doc["followup_id"],
+        "activity_id": activity_id,
+        "analytics_event_id": analytics_event["event_id"],
+        "user_id": user["user_id"],
+        "created_at": now.isoformat(),
+        "expires_at": (now + timedelta(seconds=10)).isoformat()
+    }
+    
+    # Format date for display
+    next_date_formatted = datetime.strptime(next_followup, "%Y-%m-%d").strftime("%B %d")
+    
+    return AutoConfirmResponse(
+        success=True,
+        undo_token=undo_token,
+        next_followup_date=next_followup,
+        next_followup_formatted=next_date_formatted,
+        follow_up_reason=recommendation["reason"],
+        intelligence_score=score_after,
+        score_change=score_after - score_before,
+        message=f"Follow-up logged. Next touch scheduled for {next_date_formatted}."
+    )
+
+@api_router.post("/leads/{lead_id}/undo-followup")
+async def undo_followup(
+    lead_id: str,
+    request: UndoFollowUpRequest,
+    user: dict = Depends(get_current_user)
+):
+    """
+    Undo an auto-confirmed follow-up within the undo window (10 seconds).
+    Restores all previous state and removes activity logs.
+    """
+    undo_data = _undo_tokens.get(request.undo_token)
+    
+    if not undo_data:
+        raise HTTPException(status_code=400, detail="Undo token expired or invalid")
+    
+    # Verify the token belongs to this user
+    if undo_data["user_id"] != user["user_id"]:
+        raise HTTPException(status_code=403, detail="Unauthorized")
+    
+    # Check if token has expired
+    expires_at = datetime.fromisoformat(undo_data["expires_at"])
+    if datetime.now(timezone.utc) > expires_at:
+        del _undo_tokens[request.undo_token]
+        raise HTTPException(status_code=400, detail="Undo window has expired")
+    
+    now = datetime.now(timezone.utc)
+    previous_state = undo_data["previous_state"]
+    
+    # Restore lead to previous state
+    await db.leads.update_one(
+        {"lead_id": lead_id},
+        {"$set": {
+            "last_contacted": previous_state["last_contacted"],
+            "follow_up_date": previous_state["follow_up_date"],
+            "follow_up_count": previous_state["follow_up_count"],
+            "contact_status": previous_state["contact_status"],
+            "updated_at": now.isoformat()
+        }}
+    )
+    
+    # Restore previously completed follow-ups to pending
+    for followup_id in undo_data.get("completed_followups", []):
+        await db.follow_ups.update_one(
+            {"followup_id": followup_id},
+            {"$set": {
+                "completed_at": None,
+                "status": FollowUpStatus.PENDING.value,
+                "updated_at": now.isoformat()
+            }}
+        )
+    
+    # Delete the newly created follow-up
+    await db.follow_ups.delete_one({"followup_id": undo_data["new_followup_id"]})
+    
+    # Delete the activity log entry
+    await db.activity_logs.delete_one({"activity_id": undo_data["activity_id"]})
+    
+    # Update analytics event to mark as undone
+    await db.analytics_events.update_one(
+        {"event_id": undo_data["analytics_event_id"]},
+        {"$set": {"undone": True, "undone_at": now.isoformat()}}
+    )
+    
+    # Track undo analytics event
+    await db.analytics_events.insert_one({
+        "event_id": f"evt_{uuid.uuid4().hex[:12]}",
+        "event_name": "auto_followup_undo",
+        "user_id": user["user_id"],
+        "lead_id": lead_id,
+        "original_event_id": undo_data["analytics_event_id"],
+        "created_at": now.isoformat()
+    })
+    
+    # Remove the undo token
+    del _undo_tokens[request.undo_token]
+    
+    # Trigger FIS recalculation
+    asyncio.create_task(update_user_fis(user["user_id"], force=True))
+    
+    return {"success": True, "message": "Follow-up undone successfully"}
+
 # ============ FIS (FOLLOW-UP INTELLIGENCE SCORE) ROUTES ============
 
 @api_router.get("/fis", response_model=FISResponse)
