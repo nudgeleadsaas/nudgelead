@@ -337,9 +337,12 @@ export const AllLeads = () => {
                   <LeadCard
                     lead={lead}
                     onView={handleViewLead}
+                    onEdit={handleEditLead}
+                    onDelete={handleDeleteLead}
                     onAISuggest={handleAISuggest}
                     onQuickUpdate={handleQuickUpdate}
                     onLeadUpdate={handleLeadUpdate}
+                    onRefresh={fetchLeads}
                   />
                 </motion.div>
               ))
