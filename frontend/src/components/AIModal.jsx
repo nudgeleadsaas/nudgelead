@@ -275,6 +275,9 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
         bcc_self: bccSelf
       }, { withCredentials: true });
       
+      // Auto-confirm follow-up when email is sent via Gmail
+      await autoConfirmFollowUp("email", null);
+      
       toast.success("Email sent successfully!");
       setShowSendForm(false);
       handleClose();
