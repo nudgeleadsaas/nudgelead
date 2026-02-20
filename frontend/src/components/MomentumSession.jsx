@@ -11,7 +11,9 @@ import {
   Sparkles,
   ChevronRight,
   Undo2,
-  Loader2
+  Loader2,
+  Phone,
+  RefreshCw
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -25,9 +27,9 @@ export const MomentumSession = ({ isOpen, onClose, onComplete }) => {
   const [leads, setLeads] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
-  const [isGenerating, setIsGenerating] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
-  const [suggestion, setSuggestion] = useState(null);
+  const [format, setFormat] = useState("email"); // email, text, phone
   const [editedMessage, setEditedMessage] = useState("");
   const [copied, setCopied] = useState(false);
   const [completedCount, setCompletedCount] = useState(0);
@@ -44,16 +46,30 @@ export const MomentumSession = ({ isOpen, onClose, onComplete }) => {
     }
   }, [isOpen]);
 
+  // Update message when format changes
+  useEffect(() => {
+    const currentLead = leads[currentIndex];
+    if (!currentLead) return;
+    
+    if (format === "email") {
+      setEditedMessage(currentLead.email_draft || "");
+    } else if (format === "text") {
+      setEditedMessage(currentLead.text_draft || "");
+    } else if (format === "phone") {
+      setEditedMessage(currentLead.phone_script || "");
+    }
+  }, [format, currentIndex, leads]);
+
   const startSession = async () => {
     setIsLoading(true);
     setShowCompletion(false);
     setCompletedCount(0);
     setCurrentIndex(0);
-    setSuggestion(null);
+    setFormat("email");
     setSessionStartTime(Date.now());
     
     try {
-      // Get session data
+      // Get session data with pre-generated drafts
       const sessionResponse = await axios.get(`${API}/momentum/session`, {
         withCredentials: true,
       });
@@ -64,7 +80,8 @@ export const MomentumSession = ({ isOpen, onClose, onComplete }) => {
         return;
       }
       
-      setLeads(sessionResponse.data.leads);
+      const leadsData = sessionResponse.data.leads;
+      setLeads(leadsData);
       
       // Start the session for tracking
       const startResponse = await axios.post(`${API}/momentum/start`, {}, {
@@ -72,9 +89,15 @@ export const MomentumSession = ({ isOpen, onClose, onComplete }) => {
       });
       setSessionId(startResponse.data.session_id);
       
-      // Generate suggestion for first lead
-      if (sessionResponse.data.leads.length > 0) {
-        await generateSuggestion(sessionResponse.data.leads[0]);
+      // Load first lead's draft
+      if (leadsData.length > 0) {
+        const firstLead = leadsData[0];
+        // Use pre-generated draft or fetch if missing
+        if (firstLead.email_draft) {
+          setEditedMessage(firstLead.email_draft);
+        } else {
+          await fetchDraftsForLead(firstLead.lead_id, 0);
+        }
       }
     } catch (error) {
       console.error("Error starting momentum session:", error);
@@ -84,27 +107,40 @@ export const MomentumSession = ({ isOpen, onClose, onComplete }) => {
     }
   };
 
-  const generateSuggestion = async (lead) => {
-    setIsGenerating(true);
-    setSuggestion(null);
-    
+  const fetchDraftsForLead = async (leadId, index) => {
+    setIsRefreshing(true);
     try {
-      const response = await axios.post(`${API}/ai/suggest`, {
-        lead_id: lead.lead_id,
-        tone: lead.email ? "email" : "sms",
-        context: `Quick follow-up for ${lead.first_name} ${lead.last_name}`,
-      }, { withCredentials: true });
+      const response = await axios.get(`${API}/leads/${leadId}/drafts`, {
+        withCredentials: true,
+      });
       
-      setSuggestion(response.data);
-      setEditedMessage(response.data.message || "");
+      // Update the lead in the leads array with drafts
+      setLeads(prev => {
+        const updated = [...prev];
+        if (updated[index]) {
+          updated[index] = {
+            ...updated[index],
+            email_draft: response.data.email_draft,
+            text_draft: response.data.text_draft,
+            phone_script: response.data.phone_script,
+            draft_reason: response.data.reason
+          };
+        }
+        return updated;
+      });
+      
+      // Set the message for current format
+      if (format === "email") {
+        setEditedMessage(response.data.email_draft || "");
+      } else if (format === "text") {
+        setEditedMessage(response.data.text_draft || "");
+      } else {
+        setEditedMessage(response.data.phone_script || "");
+      }
     } catch (error) {
-      console.error("Error generating suggestion:", error);
-      // Fallback message
-      const fallbackMessage = `Hi ${lead.first_name}, just checking in to see how your real estate search is going. Let me know if you have any questions!`;
-      setSuggestion({ message: fallbackMessage, reason: "Quick check-in" });
-      setEditedMessage(fallbackMessage);
+      console.error("Error fetching drafts:", error);
     } finally {
-      setIsGenerating(false);
+      setIsRefreshing(false);
     }
   };
 
