@@ -286,6 +286,24 @@ Build NudgeLead - an AI-powered follow-up assistant for real estate agents that 
 ### P0 (Critical) - Done
 All core features implemented
 
+### Landing Page Redesign (Feb 20, 2026)
+- ✅ **Revenue-focused positioning**: "Your competition is following up. Are you?"
+- ✅ **Income-driven messaging**: Focus on losing income, not leads
+- ✅ **Hidden Income Leak section**: 10-20% missed follow-ups = thousands lost
+- ✅ **CRM comparison**: "CRMs organize deals. They don't ensure execution."
+- ✅ **Momentum Session showcase**: Daily revenue engine explanation
+- ✅ **3 ways to grow income**: Close rate, pipeline velocity messaging
+- ✅ **Follow-up without hesitation**: Send/Edit/Regenerate actions
+- ✅ **Phone follow-up scripts**: Support for call-based follow-ups
+- ✅ **FIS Score section**: "What gets measured improves" with Elite Operator
+- ✅ **Real ROI calculator**: +1 appointment/month, +1 deal/quarter
+- ✅ **Built for income-dependent operators**: Target audience list
+- ✅ **FAQ accordion**: 5 key questions with expandable answers
+- ✅ **14-day offer section**: Full feature list with pricing
+- ✅ **Final CTA**: "The fortune is in the follow-up"
+- ✅ **Mock dashboard screenshots**: Momentum Session, FIS Score, AI message preview
+- ✅ **Clean SaaS design**: Strong whitespace, bold headers, clear CTAs
+
 ### P1 (High Priority) - Future
 - [ ] Push notifications/email reminders for follow-ups
 - [ ] Bulk actions on leads
