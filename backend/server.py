@@ -4119,7 +4119,7 @@ async def _send_daily_summary_to_user(user_id: str) -> dict:
     })
     
     # Get FIS score for the user
-    fis_data = await get_or_calculate_fis(user_id)
+    fis_data = await update_user_fis(user_id)
     fis_score = fis_data.get("score", 0)
     
     # Generate full AI drafts for each lead and store them
@@ -4548,7 +4548,7 @@ async def get_follow_up_draft(
         ai_drafts = await generate_full_ai_drafts_for_lead(lead, user_name)
         
         # Get FIS score
-        fis_data = await get_or_calculate_fis(user["user_id"])
+        fis_data = await update_user_fis(user["user_id"])
         
         draft = {
             "draft_id": f"draft_{uuid.uuid4().hex[:12]}",
