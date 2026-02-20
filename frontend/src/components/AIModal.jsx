@@ -288,26 +288,39 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
   const handleOpenEmail = () => {
     if (!lead?.email) return;
 
-    const timeframe = lead?.target_timeframe;
-    const subjectText = timeframe
-      ? `Checking in about your ${timeframe} timeline`
-      : "Quick follow up";
+    const openEmailApp = () => {
+      const timeframe = lead?.target_timeframe;
+      const subjectText = timeframe
+        ? `Checking in about your ${timeframe} timeline`
+        : "Quick follow up";
 
-    const subject = encodeURIComponent(subjectText);
-    const body = encodeURIComponent(editedMessage);
+      const subject = encodeURIComponent(subjectText);
+      const body = encodeURIComponent(editedMessage);
 
-    const mailtoLink = `mailto:${lead.email}?subject=${subject}&body=${body}`;
+      const mailtoLink = `mailto:${lead.email}?subject=${subject}&body=${body}`;
+      window.open(mailtoLink, "_blank");
+    };
 
-    window.open(mailtoLink, "_blank");
-    toast.success("Opening email app...");
+    // Auto-confirm follow-up and open email app
+    autoConfirmFollowUp("email", openEmailApp);
   };
 
   const handleOpenSMS = () => {
     if (!lead?.phone) return;
 
-    // Clean the phone number by stripping non-numeric characters except "+"
-    const cleanPhone = lead.phone.replace(/[^0-9+]/g, "");
-    const encodedBody = encodeURIComponent(editedMessage);
+    const openSMSApp = () => {
+      // Clean the phone number by stripping non-numeric characters except "+"
+      const cleanPhone = lead.phone.replace(/[^0-9+]/g, "");
+      const encodedBody = encodeURIComponent(editedMessage);
+
+      // Cross-device compatible SMS format
+      const smsLink = `sms:${cleanPhone}?&body=${encodedBody}`;
+      window.open(smsLink, "_blank");
+    };
+
+    // Auto-confirm follow-up and open SMS app
+    autoConfirmFollowUp("sms", openSMSApp);
+  };
 
     // Cross-device compatible SMS format
     const smsLink = `sms:${cleanPhone}?&body=${encodedBody}`;
