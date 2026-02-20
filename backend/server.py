@@ -1900,9 +1900,22 @@ async def auto_confirm_followup(
             "last_contacted": today,
             "follow_up_date": next_followup,
             "follow_up_count": new_count,
-            "updated_at": now.isoformat()
+            "last_sent_message": request.message_preview[:500] if request.message_preview else None,
+            "updated_at": now.isoformat(),
+            # Clear old drafts - will be regenerated
+            "next_email_draft": None,
+            "next_text_draft": None,
+            "next_phone_script": None,
+            "draft_generated_at": None
         }}
     )
+    
+    # Trigger draft pre-generation for next follow-up (background task)
+    asyncio.create_task(pregenerate_lead_drafts(
+        lead_id, 
+        user["user_id"], 
+        recommendation["reason"]
+    ))
     
     # Create activity log entry
     activity_id = f"act_{uuid.uuid4().hex[:12]}"
