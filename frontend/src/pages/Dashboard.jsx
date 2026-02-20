@@ -323,10 +323,10 @@ export const Dashboard = () => {
                       key={lead.lead_id}
                       lead={lead}
                       urgency="overdue"
-                      onView={handleViewLead}
+                      onEdit={handleEditLead}
+                      onDelete={handleDeleteLead}
                       onAISuggest={handleAISuggest}
-                      onQuickUpdate={handleQuickUpdate}
-                      onLeadUpdate={handleLeadUpdate}
+                      onRefresh={fetchDashboard}
                     />
                   ))}
                   {dashboardData.overdue.length > 5 && (
