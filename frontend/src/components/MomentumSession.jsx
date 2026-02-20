@@ -240,9 +240,17 @@ export const MomentumSession = ({ isOpen, onClose, onComplete }) => {
       // Session complete
       await completeSession();
     } else {
-      setCurrentIndex(prev => prev + 1);
-      setSuggestion(null);
-      await generateSuggestion(leads[currentIndex + 1]);
+      const nextIndex = currentIndex + 1;
+      setCurrentIndex(nextIndex);
+      setFormat("email"); // Reset to email format
+      
+      // Load next lead's draft
+      const nextLead = leads[nextIndex];
+      if (nextLead.email_draft) {
+        setEditedMessage(nextLead.email_draft);
+      } else {
+        await fetchDraftsForLead(nextLead.lead_id, nextIndex);
+      }
     }
   };
 
