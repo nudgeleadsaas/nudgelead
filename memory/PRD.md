@@ -226,6 +226,26 @@ Build NudgeLead - an AI-powered follow-up assistant for real estate agents that 
   - `POST /api/momentum/followup-completed`
   - `POST /api/momentum/complete`
 
+### Pre-Generated Follow-Up Drafts (Feb 20, 2026)
+- ✅ **Draft pre-generation**: Generates email, text, and phone script versions when follow-up is scheduled
+- ✅ **Lead schema updated**: Added `next_email_draft`, `next_text_draft`, `next_phone_script`, `draft_generated_at`, `draft_reason`, `last_sent_message`
+- ✅ **Format toggle UI**: Clean [Email] [Text] [Phone Script] toggle buttons (no dropdown)
+- ✅ **Instant loading**: Drafts load immediately - no AI wait at execution time
+- ✅ **Smart refresh**: Regenerates if drafts are >72 hours old or missing
+- ✅ **Default to Email**: Most common format, loaded by default
+- ✅ **Seamless format switching**: Click to switch, message updates instantly
+- ✅ **AI-powered generation**: Uses GPT-5.2 for contextual drafts with fallback
+- ✅ **Draft context**: Each format tailored (email = professional, text = concise, phone = conversational)
+- ✅ **Auto-confirm integration**: Pre-generates next drafts after auto-confirm
+- ✅ **Momentum Mode integration**: Leads come with pre-generated drafts, no AI delay between leads
+- ✅ **Analytics tracking**:
+  - `draft_pregenerated` (trigger: scheduled, on_demand, manual_refresh)
+  - `draft_format_switched` (from_format, to_format)
+- ✅ **Backend endpoints**:
+  - `GET /api/leads/{lead_id}/drafts` - Get/generate drafts
+  - `POST /api/leads/{lead_id}/drafts/refresh` - Force regenerate
+  - `POST /api/leads/{lead_id}/drafts/track-format-switch` - Analytics
+
 ## Prioritized Backlog
 
 ### P0 (Critical) - Done
