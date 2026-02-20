@@ -4195,6 +4195,413 @@ init_admin_router(db, get_current_user)
 app.include_router(admin_router, prefix="/api")
 
 
+# ============ EMAIL FOLLOW-UP PAGE ENDPOINTS ============
+
+async def generate_full_ai_drafts_for_lead(lead: dict, user_name: str) -> dict:
+    """Generate full AI drafts (email, text, phone) for a lead"""
+    from emergentintegrations.llm.chat import LlmChat, UserMessage
+    
+    api_key = os.environ.get("EMERGENT_LLM_KEY")
+    lead_name = f"{lead.get('first_name', '')} {lead.get('last_name', '')}".strip()
+    notes = lead.get('notes', 'No notes')
+    situation = lead.get('situation', 'Unknown')
+    last_sent = lead.get('last_sent_message', '')
+    
+    # Default fallback messages
+    fallback = {
+        "email_draft": f"Hi {lead.get('first_name', 'there')},\n\nI wanted to check in and see how your home search is going. Have you had a chance to think about what we discussed?\n\nI'm here to help whenever you're ready.\n\nBest regards,\n{user_name.split()[0] if user_name else 'Your Agent'}",
+        "text_draft": f"Hi {lead.get('first_name', 'there')}! Just checking in on your home search. Any updates or questions? Happy to help!",
+        "phone_script": f"• Greet warmly: 'Hi {lead.get('first_name', 'there')}, this is {user_name.split()[0] if user_name else 'your agent'}'\n• Ask: 'How is your home search going?'\n• Listen actively\n• Offer: 'I have some new listings that might interest you'\n• Set next step: Schedule viewing or follow-up call",
+        "reason": f"Time to check in with {lead_name} about their real estate needs."
+    }
+    
+    if not api_key:
+        return fallback
+    
+    try:
+        chat = LlmChat(
+            api_key=api_key,
+            session_id=f"draft_gen_{uuid.uuid4().hex[:8]}",
+            system_message="""You are an expert real estate agent assistant. Generate personalized follow-up messages.
+            
+Output JSON with these keys:
+- email_draft: Professional email (2-3 paragraphs, warm but business-like)
+- text_draft: SMS message (under 160 chars, casual but professional)
+- phone_script: Bullet points for a phone call conversation
+- reason: One sentence explaining why this follow-up is timely
+
+Be specific based on the lead's situation and notes. Never be generic."""
+        ).with_model("openai", "gpt-4o-mini")
+        
+        prompt = f"""Generate follow-up messages for:
+Lead: {lead_name}
+Situation: {situation}
+Notes: {notes}
+Last message sent: {last_sent if last_sent else 'None'}
+Agent name: {user_name}
+
+Create personalized email, text, and phone script drafts."""
+        
+        response = await asyncio.wait_for(
+            chat.send_message(UserMessage(text=prompt)),
+            timeout=15.0
+        )
+        
+        # Parse JSON response
+        import json
+        try:
+            # Try to extract JSON from the response
+            response_text = response.strip()
+            if response_text.startswith("```json"):
+                response_text = response_text[7:]
+            if response_text.startswith("```"):
+                response_text = response_text[3:]
+            if response_text.endswith("```"):
+                response_text = response_text[:-3]
+            
+            parsed = json.loads(response_text)
+            return {
+                "email_draft": parsed.get("email_draft", fallback["email_draft"]),
+                "text_draft": parsed.get("text_draft", fallback["text_draft"]),
+                "phone_script": parsed.get("phone_script", fallback["phone_script"]),
+                "reason": parsed.get("reason", fallback["reason"])
+            }
+        except json.JSONDecodeError:
+            # If not valid JSON, use the response as email and generate others
+            return {
+                "email_draft": response[:500] if len(response) > 100 else fallback["email_draft"],
+                "text_draft": fallback["text_draft"],
+                "phone_script": fallback["phone_script"],
+                "reason": fallback["reason"]
+            }
+            
+    except asyncio.TimeoutError:
+        logger.warning(f"AI draft generation timed out for lead {lead.get('lead_id')}")
+        return fallback
+    except Exception as e:
+        logger.error(f"AI draft generation error: {e}")
+        return fallback
+
+
+@api_router.get("/follow-up")
+async def get_follow_up_draft(
+    leadId: str,
+    type: str = "email",
+    user: dict = Depends(get_current_user)
+):
+    """Get pre-generated follow-up draft for the follow-up page"""
+    
+    # Track page load
+    await db.analytics_events.insert_one({
+        "event_id": f"evt_{uuid.uuid4().hex[:12]}",
+        "event_type": "followup_page_loaded",
+        "user_id": user["user_id"],
+        "lead_id": leadId,
+        "message_type": type,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    })
+    
+    # Get the lead
+    lead = await db.leads.find_one({
+        "lead_id": leadId,
+        "user_id": user["user_id"]
+    }, {"_id": 0})
+    
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    
+    # Check for existing draft (created within last 48 hours)
+    cutoff = (datetime.now(timezone.utc) - timedelta(hours=48)).isoformat()
+    existing_draft = await db.email_followup_drafts.find_one({
+        "lead_id": leadId,
+        "user_id": user["user_id"],
+        "status": "pending",
+        "created_at": {"$gte": cutoff}
+    }, {"_id": 0})
+    
+    if existing_draft:
+        # Use existing draft
+        draft = existing_draft
+    else:
+        # Generate new draft (this should rarely happen if daily email works correctly)
+        logger.info(f"Generating on-demand draft for lead {leadId}")
+        user_name = user.get("name", "Agent")
+        ai_drafts = await generate_full_ai_drafts_for_lead(lead, user_name)
+        
+        # Get FIS score
+        fis_data = await get_or_calculate_fis(user["user_id"])
+        
+        draft = {
+            "draft_id": f"draft_{uuid.uuid4().hex[:12]}",
+            "lead_id": leadId,
+            "user_id": user["user_id"],
+            "ai_message_email": ai_drafts["email_draft"],
+            "ai_message_text": ai_drafts["text_draft"],
+            "ai_message_phone": ai_drafts["phone_script"],
+            "ai_reason": ai_drafts["reason"],
+            "suggested_next_date": calculate_suggested_followup_date(
+                lead.get("situation"), 
+                is_after_contact=True
+            ),
+            "fis_score": fis_data.get("score", 0),
+            "message_type_default": type,
+            "status": "pending",
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "expires_at": (datetime.now(timezone.utc) + timedelta(hours=48)).isoformat()
+        }
+        
+        await db.email_followup_drafts.insert_one(draft)
+    
+    # Build context
+    lead_name = f"{lead.get('first_name', '')} {lead.get('last_name', '')}".strip()
+    context_parts = []
+    if lead.get("situation") and lead.get("situation") != "Unknown":
+        context_parts.append(lead.get("situation"))
+    if lead.get("lead_source"):
+        context_parts.append(f"via {lead.get('lead_source')}")
+    if lead.get("notes"):
+        context_parts.append(lead.get("notes")[:100])
+    lead_context = " • ".join(context_parts) if context_parts else "No additional context"
+    
+    # Select appropriate message based on type
+    if type == "text":
+        ai_message = draft.get("ai_message_text", draft.get("ai_message_email", ""))
+    elif type == "phone":
+        ai_message = draft.get("ai_message_phone", draft.get("ai_message_email", ""))
+    else:
+        ai_message = draft.get("ai_message_email", "")
+    
+    return {
+        "draft_id": draft.get("draft_id"),
+        "lead_id": leadId,
+        "lead_name": lead_name,
+        "lead_email": lead.get("email"),
+        "lead_phone": lead.get("phone"),
+        "lead_situation": lead.get("situation"),
+        "lead_context": lead_context,
+        "ai_message_email": draft.get("ai_message_email", ""),
+        "ai_message_text": draft.get("ai_message_text", ""),
+        "ai_message_phone": draft.get("ai_message_phone", ""),
+        "ai_reason": draft.get("ai_reason", ""),
+        "suggested_next_date": draft.get("suggested_next_date", ""),
+        "fis_score": draft.get("fis_score", 0),
+        "message_type": type,
+        "created_at": draft.get("created_at", "")
+    }
+
+
+@api_router.post("/follow-up/{draft_id}/regenerate")
+async def regenerate_follow_up_draft(
+    draft_id: str,
+    user: dict = Depends(get_current_user)
+):
+    """Regenerate AI message for a follow-up draft"""
+    
+    # Get existing draft
+    draft = await db.email_followup_drafts.find_one({
+        "draft_id": draft_id,
+        "user_id": user["user_id"]
+    }, {"_id": 0})
+    
+    if not draft:
+        raise HTTPException(status_code=404, detail="Draft not found")
+    
+    # Get the lead
+    lead = await db.leads.find_one({
+        "lead_id": draft["lead_id"],
+        "user_id": user["user_id"]
+    }, {"_id": 0})
+    
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    
+    # Track regenerate event
+    await db.analytics_events.insert_one({
+        "event_id": f"evt_{uuid.uuid4().hex[:12]}",
+        "event_type": "followup_regenerate_clicked",
+        "user_id": user["user_id"],
+        "lead_id": draft["lead_id"],
+        "draft_id": draft_id,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    })
+    
+    # Generate new drafts
+    user_name = user.get("name", "Agent")
+    ai_drafts = await generate_full_ai_drafts_for_lead(lead, user_name)
+    
+    # Update the draft
+    await db.email_followup_drafts.update_one(
+        {"draft_id": draft_id},
+        {"$set": {
+            "ai_message_email": ai_drafts["email_draft"],
+            "ai_message_text": ai_drafts["text_draft"],
+            "ai_message_phone": ai_drafts["phone_script"],
+            "ai_reason": ai_drafts["reason"],
+            "regenerated_at": datetime.now(timezone.utc).isoformat()
+        }}
+    )
+    
+    return {
+        "success": True,
+        "ai_message_email": ai_drafts["email_draft"],
+        "ai_message_text": ai_drafts["text_draft"],
+        "ai_message_phone": ai_drafts["phone_script"],
+        "ai_reason": ai_drafts["reason"]
+    }
+
+
+@api_router.post("/follow-up/{draft_id}/mark-sent")
+async def mark_follow_up_sent(
+    draft_id: str,
+    request: MarkAsSentRequest,
+    user: dict = Depends(get_current_user)
+):
+    """Mark follow-up as sent and schedule next follow-up"""
+    
+    # Get existing draft
+    draft = await db.email_followup_drafts.find_one({
+        "draft_id": draft_id,
+        "user_id": user["user_id"]
+    }, {"_id": 0})
+    
+    if not draft:
+        raise HTTPException(status_code=404, detail="Draft not found")
+    
+    lead_id = draft["lead_id"]
+    
+    # Get the lead
+    lead = await db.leads.find_one({
+        "lead_id": lead_id,
+        "user_id": user["user_id"]
+    }, {"_id": 0})
+    
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    
+    now = datetime.now(timezone.utc)
+    
+    # Calculate next follow-up date
+    next_date = calculate_suggested_followup_date(
+        lead.get("situation"),
+        is_after_contact=True
+    )
+    
+    # Update lead
+    await db.leads.update_one(
+        {"lead_id": lead_id},
+        {"$set": {
+            "last_contacted": now.isoformat(),
+            "follow_up_date": next_date,
+            "contact_status": "contacted",
+            "last_sent_message": request.edited_message[:500] if request.edited_message else None,
+            "updated_at": now.isoformat()
+        },
+        "$inc": {
+            "follow_up_count": 1,
+            "completed_followup_count": 1
+        }}
+    )
+    
+    # Update draft status
+    await db.email_followup_drafts.update_one(
+        {"draft_id": draft_id},
+        {"$set": {
+            "status": "completed",
+            "completed_at": now.isoformat(),
+            "message_type_used": request.message_type,
+            "edited_message": request.edited_message
+        }}
+    )
+    
+    # Create follow-up record
+    followup_record = {
+        "followup_id": f"fu_{uuid.uuid4().hex[:12]}",
+        "lead_id": lead_id,
+        "user_id": user["user_id"],
+        "scheduled_for": lead.get("follow_up_date", now.strftime("%Y-%m-%d")),
+        "completed_at": now.isoformat(),
+        "status": "completed",
+        "notes": f"Sent via {request.message_type} from follow-up page",
+        "created_at": now.isoformat(),
+        "updated_at": now.isoformat()
+    }
+    await db.follow_ups.insert_one(followup_record)
+    
+    # Track analytics
+    await db.analytics_events.insert_one({
+        "event_id": f"evt_{uuid.uuid4().hex[:12]}",
+        "event_type": "followup_marked_sent",
+        "user_id": user["user_id"],
+        "lead_id": lead_id,
+        "draft_id": draft_id,
+        "message_type": request.message_type,
+        "created_at": now.isoformat()
+    })
+    
+    # Log activity
+    await db.activity_logs.insert_one({
+        "activity_id": f"act_{uuid.uuid4().hex[:12]}",
+        "lead_id": lead_id,
+        "user_id": user["user_id"],
+        "activity_type": "followup_sent",
+        "message_type": request.message_type,
+        "message_preview": request.edited_message[:100] if request.edited_message else None,
+        "created_at": now.isoformat()
+    })
+    
+    # Mark FIS for recalculation
+    await mark_fis_followup_change(user["user_id"])
+    
+    # Format next date for display
+    next_date_obj = datetime.strptime(next_date, "%Y-%m-%d")
+    next_date_formatted = next_date_obj.strftime("%B %d, %Y")
+    
+    return {
+        "success": True,
+        "message": "Follow-up marked as sent!",
+        "next_followup_date": next_date,
+        "next_followup_formatted": next_date_formatted,
+        "lead_name": f"{lead.get('first_name', '')} {lead.get('last_name', '')}".strip()
+    }
+
+
+@api_router.post("/follow-up/{draft_id}/track")
+async def track_follow_up_event(
+    draft_id: str,
+    event_type: str,
+    user: dict = Depends(get_current_user)
+):
+    """Track user interactions on the follow-up page"""
+    
+    valid_events = [
+        "message_edited",
+        "copy_clicked",
+        "open_email_clicked",
+        "open_text_clicked",
+        "format_switched"
+    ]
+    
+    if event_type not in valid_events:
+        raise HTTPException(status_code=400, detail="Invalid event type")
+    
+    # Get draft for lead_id
+    draft = await db.email_followup_drafts.find_one({
+        "draft_id": draft_id,
+        "user_id": user["user_id"]
+    }, {"_id": 0, "lead_id": 1})
+    
+    await db.analytics_events.insert_one({
+        "event_id": f"evt_{uuid.uuid4().hex[:12]}",
+        "event_type": f"followup_{event_type}",
+        "user_id": user["user_id"],
+        "lead_id": draft.get("lead_id") if draft else None,
+        "draft_id": draft_id,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    })
+    
+    return {"success": True}
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
