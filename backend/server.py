@@ -4497,21 +4497,65 @@ async def setup_admin(request_data: AdminSetupRequest):
 # ============ EMAIL FOLLOW-UP PAGE ENDPOINTS ============
 
 async def generate_full_ai_drafts_for_lead(lead: dict, user_name: str) -> dict:
-    """Generate full AI drafts (email, text, phone) for a lead"""
+    """Generate confident, sales-driven AI drafts (email, text, phone) for a lead"""
     from emergentintegrations.llm.chat import LlmChat, UserMessage
     
     api_key = os.environ.get("EMERGENT_LLM_KEY")
     lead_name = f"{lead.get('first_name', '')} {lead.get('last_name', '')}".strip()
+    first_name = lead.get('first_name', 'there')
     notes = lead.get('notes', 'No notes')
     situation = lead.get('situation', 'Unknown')
     last_sent = lead.get('last_sent_message', '')
+    follow_up_count = lead.get('follow_up_count', 0)
+    contact_status = lead.get('contact_status', 'new')
+    agent_first = user_name.split()[0] if user_name else 'there'
     
-    # Default fallback messages
+    # Determine lead state for tone adjustment
+    is_stale = lead.get('days_overdue', 0) > 14
+    is_new = follow_up_count == 0
+    was_ignored = follow_up_count > 2 and contact_status == "new"
+    
+    # Determine context for fallback
+    if "actively" in situation.lower():
+        urgency_trigger = "rates and inventory are shifting quickly"
+        context_ref = "your active home search"
+    elif "pre-approved" in notes.lower() or "preapproved" in notes.lower():
+        urgency_trigger = "your pre-approval window"
+        context_ref = "your pre-approval and next steps"
+    elif "looking" in situation.lower():
+        urgency_trigger = "the best listings go fast"
+        context_ref = "finding the right property"
+    else:
+        urgency_trigger = "timing in this market"
+        context_ref = "your real estate plans"
+    
+    # Default fallback messages - confident, not passive
     fallback = {
-        "email_draft": f"Hi {lead.get('first_name', 'there')},\n\nI wanted to check in and see how your home search is going. Have you had a chance to think about what we discussed?\n\nI'm here to help whenever you're ready.\n\nBest regards,\n{user_name.split()[0] if user_name else 'Your Agent'}",
-        "text_draft": f"Hi {lead.get('first_name', 'there')}! Just checking in on your home search. Any updates or questions? Happy to help!",
-        "phone_script": f"• Greet warmly: 'Hi {lead.get('first_name', 'there')}, this is {user_name.split()[0] if user_name else 'your agent'}'\n• Ask: 'How is your home search going?'\n• Listen actively\n• Offer: 'I have some new listings that might interest you'\n• Set next step: Schedule viewing or follow-up call",
-        "reason": f"Time to check in with {lead_name} about their real estate needs."
+        "email_draft": f"Hi {first_name},\n\nFollowing up on our conversation about {context_ref}. I've got some updates I think you'll want to hear.\n\nWhen's a good time for a quick call this week? I'm flexible — just let me know what works.\n\n{agent_first}",
+        "text_draft": f"Hey {first_name}, following up on {context_ref}. Got time for a quick call today or tomorrow? - {agent_first}",
+        "phone_script": f"""OPENING:
+"Hey {first_name}, it's {agent_first} — wanted to quickly follow up on our conversation about {context_ref}."
+
+CONTEXT:
+"Last time we spoke, you mentioned [reference specific detail from your notes]. Just wanted to see where things stand."
+
+ENGAGEMENT QUESTION:
+"Where are you at with that right now?"
+
+VALUE REINFORCEMENT:
+"Most people in your situation want to move forward while {urgency_trigger}. I want to make sure you're in a good position."
+
+NEXT STEP:
+"Does it make sense to get something on the calendar while we're talking? I've got availability this week."
+
+OBJECTION HANDLING:
+• If "I'm busy": "No problem — what's a better time later today or tomorrow?"
+• If "Still thinking about it": "Totally fair — what's the main thing you're weighing right now?"
+• If "Need to talk to my partner/spouse": "Got it — when would be a good time for us to reconnect after that conversation?"
+
+VOICEMAIL:
+"Hey {first_name}, it's {agent_first}. Quick follow-up on {context_ref}. Give me a call back when you get a chance — or I'll try you again soon.\"""",
+        "reason": f"Time to reconnect with {lead_name} about their real estate needs."
     }
     
     if not api_key:
@@ -4521,25 +4565,80 @@ async def generate_full_ai_drafts_for_lead(lead: dict, user_name: str) -> dict:
         chat = LlmChat(
             api_key=api_key,
             session_id=f"draft_gen_{uuid.uuid4().hex[:8]}",
-            system_message="""You are an expert real estate agent assistant. Generate personalized follow-up messages.
-            
-Output JSON with these keys:
-- email_draft: Professional email (2-3 paragraphs, warm but business-like)
-- text_draft: SMS message (under 160 chars, casual but professional)
-- phone_script: Bullet points for a phone call conversation
-- reason: One sentence explaining why this follow-up is timely
+            system_message="""You are an expert sales communication writer for real estate agents. Generate personalized, CONFIDENT follow-up messages.
 
-Be specific based on the lead's situation and notes. Never be generic."""
+=== EMAIL ===
+Professional but warm, 3-6 sentences, clear call-to-action. Sign with agent's first name only.
+
+=== TEXT (SMS) ===
+Under 160 chars. Direct, casual but professional. No fluff.
+
+=== PHONE SCRIPT ===
+Generate a CONFIDENT, CONVERSION-FOCUSED call script. NOT passive. NOT apologetic. NOT generic.
+
+REQUIRED 7 SECTIONS:
+
+1. OPENING: Confident, assumes relationship
+Example: "Hey [First Name], it's [Agent] — wanted to quickly follow up on our conversation about [topic]."
+
+2. CONTEXT: Reference specific details from notes
+Example: "When we last connected, you were looking at [specific need]."
+
+3. ENGAGEMENT QUESTION: Direct, NOT "just checking in"
+Example: "Where are you at with that right now?"
+
+4. VALUE REINFORCEMENT: Create natural urgency
+Example: "Most people in your position want to lock this in before [relevant timing trigger]."
+
+5. NEXT STEP ASK: Assumptive close
+Example: "Does it make sense to get this scheduled while we're on the phone?"
+
+6. OBJECTION HANDLING: 3 quick confident responses
+• If "I'm busy": "No problem — what's a better time later today or tomorrow?"
+• If "Still thinking": "Totally fair — what's the main thing you're weighing?"
+• If "Need to consult someone": "Got it — when should we reconnect after that?"
+
+7. VOICEMAIL: Short, direct
+Example: "Hey [Name], it's [Agent]. Quick follow-up on [topic]. Call me back when you get a chance — or I'll try you again soon."
+
+=== TONE RULES ===
+DO: Be confident, direct, warm but efficient. Assume interest. Move toward decision.
+DON'T: Say "just checking in", over-apologize, sound uncertain, beg, ramble.
+Sound like a TOP 10% sales professional.
+
+=== REASON ===
+One sentence explaining why this follow-up is timely.
+
+Output ONLY valid JSON:
+{
+  "email_draft": "...",
+  "text_draft": "...",
+  "phone_script": "OPENING:\\n...\\n\\nCONTEXT:\\n...\\n\\nENGAGEMENT QUESTION:\\n...\\n\\nVALUE REINFORCEMENT:\\n...\\n\\nNEXT STEP:\\n...\\n\\nOBJECTION HANDLING:\\n...\\n\\nVOICEMAIL:\\n...",
+  "reason": "..."
+}"""
         ).with_model("openai", "gpt-4o-mini")
         
+        # Build context for AI
+        tone_adjustment = ""
+        if is_stale:
+            tone_adjustment = "Lead is STALE (14+ days) — increase urgency slightly, be more direct."
+        elif is_new:
+            tone_adjustment = "Lead is NEW — be consultative but confident, focus on understanding needs."
+        elif was_ignored:
+            tone_adjustment = "Previous attempts were IGNORED — be slightly more direct, emphasize unique value."
+        
         prompt = f"""Generate follow-up messages for:
+
 Lead: {lead_name}
 Situation: {situation}
 Notes: {notes}
 Last message sent: {last_sent if last_sent else 'None'}
+Follow-up count: {follow_up_count}
 Agent name: {user_name}
 
-Create personalized email, text, and phone script drafts."""
+{tone_adjustment}
+
+Create confident, professional messages that a top performer would send."""
         
         response = await asyncio.wait_for(
             chat.send_message(UserMessage(text=prompt)),
@@ -4549,7 +4648,6 @@ Create personalized email, text, and phone script drafts."""
         # Parse JSON response
         import json
         try:
-            # Try to extract JSON from the response
             response_text = response.strip()
             if response_text.startswith("```json"):
                 response_text = response_text[7:]
@@ -4566,7 +4664,6 @@ Create personalized email, text, and phone script drafts."""
                 "reason": parsed.get("reason", fallback["reason"])
             }
         except json.JSONDecodeError:
-            # If not valid JSON, use the response as email and generate others
             return {
                 "email_draft": response[:500] if len(response) > 100 else fallback["email_draft"],
                 "text_draft": fallback["text_draft"],
