@@ -226,6 +226,13 @@ Build NudgeLead - an AI-powered follow-up assistant for real estate agents that 
   - `POST /api/momentum/followup-completed`
   - `POST /api/momentum/complete`
 
+### Edit/Delete Lead Button Fix (Feb 20, 2026)
+- ✅ Fixed: Edit and Delete buttons on lead cards were non-functional
+- ✅ Root cause: `onEdit` and `onDelete` props were not passed to `LeadCard` in `AllLeads.jsx`
+- ✅ Solution: Added `onEdit={handleEditLead}`, `onDelete={handleDeleteLead}`, and `onRefresh={fetchLeads}` props
+- ✅ Dashboard.jsx: Already had correct props for all LeadCard instances
+- ✅ Verified: Edit modal opens with lead data, Delete triggers confirmation flow
+
 ### Pre-Generated Follow-Up Drafts (Feb 20, 2026)
 - ✅ **Draft pre-generation**: Generates email, text, and phone script versions when follow-up is scheduled
 - ✅ **Lead schema updated**: Added `next_email_draft`, `next_text_draft`, `next_phone_script`, `draft_generated_at`, `draft_reason`, `last_sent_message`
