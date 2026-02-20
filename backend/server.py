@@ -3930,21 +3930,52 @@ async def _send_daily_summary_to_user(user_id: str) -> dict:
         "sent_at": {"$gte": week_ago}
     })
     
-    # Generate AI suggestions for each lead
+    # Get FIS score for the user
+    fis_data = await get_or_calculate_fis(user_id)
+    fis_score = fis_data.get("score", 0)
+    
+    # Generate full AI drafts for each lead and store them
+    user_name = user.get("name", "there")
     suggested_messages = []
+    stored_drafts = []
+    
     for lead in leads:
-        msg = await generate_ai_message_for_lead(lead, user.get("name", "there"))
-        suggested_messages.append(msg)
+        # Generate full drafts (email, text, phone)
+        ai_drafts = await generate_full_ai_drafts_for_lead(lead, user_name)
+        suggested_messages.append(ai_drafts["reason"])  # Short reason for email display
+        
+        # Store the draft for the follow-up page
+        draft = {
+            "draft_id": f"draft_{uuid.uuid4().hex[:12]}",
+            "lead_id": lead.get("lead_id"),
+            "user_id": user_id,
+            "ai_message_email": ai_drafts["email_draft"],
+            "ai_message_text": ai_drafts["text_draft"],
+            "ai_message_phone": ai_drafts["phone_script"],
+            "ai_reason": ai_drafts["reason"],
+            "suggested_next_date": calculate_suggested_followup_date(
+                lead.get("situation"),
+                is_after_contact=True
+            ),
+            "fis_score": fis_score,
+            "message_type_default": "email",
+            "status": "pending",
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "expires_at": (datetime.now(timezone.utc) + timedelta(hours=48)).isoformat()
+        }
+        await db.email_followup_drafts.insert_one(draft)
+        stored_drafts.append(draft)
+        
+        logger.info(f"Stored follow-up draft {draft['draft_id']} for lead {lead.get('lead_id')}")
     
     # Calculate momentum session stats
     total_followups = len(leads) + overdue_count
     estimated_minutes = max(1, round(total_followups * 90 / 60)) if total_followups > 0 else 0
     
-    # Generate Momentum Mode email content
-    user_name = user.get("name", "there")
+    # Generate Momentum Mode email content with app links (not mailto/sms)
     email_subject = f"{total_followups} Follow-Ups Today ({estimated_minutes} Minutes)"
-    html_content = generate_email_html(user_name, leads, suggested_messages, overdue_count, sent_this_week)
-    text_content = generate_email_text(user_name, leads, suggested_messages, overdue_count, sent_this_week)
+    html_content = generate_email_html_with_app_links(user_name, leads, stored_drafts, overdue_count, sent_this_week)
+    text_content = generate_email_text_with_app_links(user_name, leads, stored_drafts, overdue_count, sent_this_week)
     
     # Send via Resend
     try:
