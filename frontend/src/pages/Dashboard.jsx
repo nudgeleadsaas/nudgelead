@@ -491,6 +491,13 @@ export const Dashboard = () => {
           </div>
         </PopoverContent>
       </Popover>
+
+      {/* Momentum Session */}
+      <MomentumSession
+        isOpen={isMomentumSessionOpen}
+        onClose={() => setIsMomentumSessionOpen(false)}
+        onComplete={() => fetchDashboard()}
+      />
     </div>
   );
 };
