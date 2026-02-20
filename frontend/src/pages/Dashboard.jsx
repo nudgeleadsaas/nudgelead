@@ -6,6 +6,8 @@ import { LeadCard } from "@/components/LeadCard";
 import { AIModal } from "@/components/AIModal";
 import { LeadFormModal } from "@/components/LeadFormModal";
 import { FISCard } from "@/components/FISCard";
+import { MomentumCard } from "@/components/MomentumCard";
+import { MomentumSession } from "@/components/MomentumSession";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -32,16 +34,25 @@ export const Dashboard = () => {
   const [showReschedule, setShowReschedule] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [gmailConnected, setGmailConnected] = useState(false);
+  const [isMomentumSessionOpen, setIsMomentumSessionOpen] = useState(false);
 
   // Check for Gmail connection status from URL params
   useEffect(() => {
     const gmailStatus = searchParams.get("gmail");
+    const momentumStart = searchParams.get("momentum");
+    
     if (gmailStatus === "connected") {
       toast.success("Gmail connected successfully!");
       setGmailConnected(true);
       navigate("/dashboard", { replace: true });
     } else if (gmailStatus === "error") {
       toast.error("Failed to connect Gmail. Please try again.");
+      navigate("/dashboard", { replace: true });
+    }
+    
+    // Auto-start momentum session if triggered from email
+    if (momentumStart === "start") {
+      setIsMomentumSessionOpen(true);
       navigate("/dashboard", { replace: true });
     }
   }, [searchParams, navigate]);
