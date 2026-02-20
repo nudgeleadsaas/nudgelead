@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -26,17 +26,18 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Sparkles, Copy, Check, RefreshCw, Mail, MessageSquare, Lightbulb, Calendar, Send, FileText, Phone, ExternalLink } from "lucide-react";
+import { Sparkles, Copy, Check, RefreshCw, Mail, MessageSquare, Lightbulb, Calendar, Send, FileText, Phone, ExternalLink, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import axios from "axios";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
-export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = false }) => {
+export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = false, onLeadUpdated }) => {
   const [activeTab, setActiveTab] = useState("ai");
   const [tone, setTone] = useState("email");
   const [isLoading, setIsLoading] = useState(false);
   const [isSending, setIsSending] = useState(false);
+  const [isConfirming, setIsConfirming] = useState(false);
   const [suggestion, setSuggestion] = useState(null);
   const [editedMessage, setEditedMessage] = useState("");
   const [copied, setCopied] = useState(false);
@@ -47,6 +48,101 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
   const [bccSelf, setBccSelf] = useState(true);
   const [templates, setTemplates] = useState([]);
   const [selectedTemplate, setSelectedTemplate] = useState(null);
+  
+  // Debounce ref for preventing rapid clicks
+  const lastActionTime = useRef(0);
+  const DEBOUNCE_MS = 2000;
+
+  // Auto-confirm follow-up handler
+  const autoConfirmFollowUp = useCallback(async (messageType, actionCallback) => {
+    if (!lead) return;
+    
+    // Debounce check
+    const now = Date.now();
+    if (now - lastActionTime.current < DEBOUNCE_MS) {
+      toast.info("Please wait before sending another message");
+      return;
+    }
+    lastActionTime.current = now;
+    
+    setIsConfirming(true);
+    
+    try {
+      // First, execute the action (open email/text app or copy)
+      if (actionCallback) {
+        actionCallback();
+      }
+      
+      // Then auto-confirm the follow-up
+      const response = await axios.post(
+        `${API}/leads/${lead.lead_id}/auto-confirm-followup`,
+        {
+          message_type: messageType,
+          message_preview: editedMessage?.substring(0, 100) || null
+        },
+        { withCredentials: true }
+      );
+      
+      const data = response.data;
+      
+      // Show toast with undo option
+      toast.success(
+        <div className="flex items-center justify-between gap-4 w-full">
+          <span>Follow-up logged. Next touch: <strong>{data.next_followup_formatted}</strong></span>
+          <button
+            onClick={() => handleUndo(data.undo_token)}
+            className="flex items-center gap-1 px-2 py-1 text-sm font-medium text-amber-700 bg-amber-100 rounded hover:bg-amber-200 transition-colors"
+          >
+            <Undo2 className="w-3 h-3" />
+            Undo
+          </button>
+        </div>,
+        {
+          duration: 6000,
+          id: `followup-${lead.lead_id}`,
+        }
+      );
+      
+      // Notify parent component to refresh lead data
+      if (onLeadUpdated) {
+        onLeadUpdated(lead.lead_id);
+      }
+      
+    } catch (error) {
+      console.error("Auto-confirm failed:", error);
+      toast.error("Couldn't schedule next follow-up. Please try again.");
+    } finally {
+      setIsConfirming(false);
+    }
+  }, [lead, editedMessage, onLeadUpdated]);
+  
+  // Handle undo action
+  const handleUndo = async (undoToken) => {
+    if (!lead) return;
+    
+    try {
+      await axios.post(
+        `${API}/leads/${lead.lead_id}/undo-followup`,
+        { undo_token: undoToken },
+        { withCredentials: true }
+      );
+      
+      toast.dismiss(`followup-${lead.lead_id}`);
+      toast.success("Follow-up undone", { duration: 2000 });
+      
+      // Notify parent component to refresh lead data
+      if (onLeadUpdated) {
+        onLeadUpdated(lead.lead_id);
+      }
+    } catch (error) {
+      console.error("Undo failed:", error);
+      if (error.response?.data?.detail === "Undo window has expired") {
+        toast.error("Undo window expired");
+      } else {
+        toast.error("Couldn't undo. Changes have been saved.");
+      }
+    }
+  };
 
   // Fetch templates when modal opens
   useEffect(() => {
