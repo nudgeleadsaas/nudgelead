@@ -3477,35 +3477,34 @@ def generate_email_html(user_name: str, leads: List[dict], suggested_messages: L
     return html
 
 def generate_email_text(user_name: str, leads: List[dict], suggested_messages: List[str], overdue_count: int = 0, sent_this_week: int = 0) -> str:
-    """Generate plain text email content for daily summary"""
+    """Generate Momentum Mode plain text email content for daily summary"""
     due_count = len(leads)
-    plural = "s" if due_count != 1 else ""
+    total_followups = due_count + overdue_count
+    estimated_minutes = max(1, round(total_followups * 90 / 60)) if total_followups > 0 else 0
+    plural = "s" if total_followups != 1 else ""
     first_name = user_name.split()[0] if user_name else "there"
     
     leads_text = ""
     for i, lead in enumerate(leads):
         lead_name = f"{lead.get('first_name', '')} {lead.get('last_name', '')}".strip()
         message = suggested_messages[i] if i < len(suggested_messages) else "Follow up on their interest."
-        leads_text += f"---\n{lead_name}\nNudgeLead Suggests: \"{message}\"\nSend Follow-Up: https://nudgelead.com/dashboard\n\n"
+        leads_text += f"---\n{lead_name}\nSuggested: \"{message}\"\n\n"
     
-    text = f"""Good morning, {first_name}.
+    text = f"""🎯 TODAY'S MOMENTUM SESSION
 
-You have {due_count} follow-up{plural} ready today.
+{total_followups} Follow-Up{plural} • ~{estimated_minutes} minute{'s' if estimated_minutes != 1 else ''}
 
-Consistent outreach compounds results.
+Start Session: https://nudgelead.com/dashboard?momentum=start
+
+---
 
 {leads_text}
 ---
-Your Momentum
-{due_count} due today
-{overdue_count} overdue
-{sent_this_week} sent this week
 
----
-The right message. The right time.
+Stay consistent. Build momentum.
 — NudgeLead
 
-You're receiving this because you have leads due for follow-up.
+You're receiving this because you have follow-ups scheduled.
 """
     return text
 
