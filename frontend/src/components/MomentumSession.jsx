@@ -569,25 +569,27 @@ export const MomentumSession = ({ isOpen, onClose, onComplete }) => {
                       )}
                     </div>
                   )}
-                  <Button
-                    onClick={handleCopy}
-                    disabled={isConfirming || isGenerating}
-                    variant="outline"
-                    className="w-full border-stone-600 text-stone-300 hover:bg-stone-700 py-3"
-                    data-testid="momentum-copy-message"
-                  >
-                    {copied ? (
-                      <>
-                        <Check className="w-4 h-4 mr-2 text-green-400" />
-                        Copied!
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-4 h-4 mr-2" />
-                        Copy Message
-                      </>
-                    )}
-                  </Button>
+                  {format !== "phone" && (
+                    <Button
+                      onClick={handleCopy}
+                      disabled={isConfirming || isRefreshing}
+                      variant="outline"
+                      className="w-full border-stone-600 text-stone-300 hover:bg-stone-700 py-3"
+                      data-testid="momentum-copy-message"
+                    >
+                      {copied ? (
+                        <>
+                          <Check className="w-4 h-4 mr-2 text-green-400" />
+                          Copied!
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-4 h-4 mr-2" />
+                          Copy Message
+                        </>
+                      )}
+                    </Button>
+                  )}
                 </div>
               </div>
 
