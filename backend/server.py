@@ -123,6 +123,13 @@ class LeadBase(BaseModel):
     situation: Optional[str] = None  # Actively looking, Looking soon, Just browsing, Past client / referral, Unknown
     lead_source: Optional[str] = None  # Zillow, Realtor.com, Referral, Open house, Website, Other
     follow_up_count: int = 0  # Number of times lead has been contacted
+    # Pre-generated draft fields
+    next_email_draft: Optional[str] = None
+    next_text_draft: Optional[str] = None
+    next_phone_script: Optional[str] = None
+    draft_generated_at: Optional[str] = None
+    draft_reason: Optional[str] = None
+    last_sent_message: Optional[str] = None
 
 class LeadCreate(LeadBase):
     pass
