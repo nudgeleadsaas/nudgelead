@@ -13,20 +13,17 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Sparkles, Copy, Check, RefreshCw, Mail, MessageSquare, Lightbulb, Calendar, Send, FileText, Phone, ExternalLink, Undo2 } from "lucide-react";
+import { 
+  Sparkles, Copy, Check, RefreshCw, Mail, MessageSquare, 
+  Lightbulb, Calendar, Send, FileText, Phone, ExternalLink, 
+  Undo2, Loader2 
+} from "lucide-react";
 import { toast } from "sonner";
 import axios from "axios";
 
@@ -34,12 +31,22 @@ const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = false, onLeadUpdated }) => {
   const [activeTab, setActiveTab] = useState("ai");
-  const [tone, setTone] = useState("email");
+  const [format, setFormat] = useState("email"); // email, text, phone
   const [isLoading, setIsLoading] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
-  const [suggestion, setSuggestion] = useState(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  
+  // Pre-generated drafts
+  const [drafts, setDrafts] = useState({
+    email_draft: "",
+    text_draft: "",
+    phone_script: "",
+    reason: "",
+    freshly_generated: false
+  });
   const [editedMessage, setEditedMessage] = useState("");
+  
   const [copied, setCopied] = useState(false);
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [copiedPhone, setCopiedPhone] = useState(false);
@@ -52,6 +59,129 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
   // Debounce ref for preventing rapid clicks
   const lastActionTime = useRef(0);
   const DEBOUNCE_MS = 2000;
+  const previousFormat = useRef("email");
+
+  // Fetch pre-generated drafts when modal opens
+  useEffect(() => {
+    if (isOpen && lead) {
+      fetchDrafts();
+    }
+  }, [isOpen, lead?.lead_id]);
+
+  // Update edited message when format changes
+  useEffect(() => {
+    if (format === "email") {
+      setEditedMessage(drafts.email_draft || "");
+    } else if (format === "text") {
+      setEditedMessage(drafts.text_draft || "");
+    } else if (format === "phone") {
+      setEditedMessage(drafts.phone_script || "");
+    }
+    
+    // Track format switch
+    if (previousFormat.current !== format && drafts.email_draft) {
+      trackFormatSwitch(previousFormat.current, format);
+    }
+    previousFormat.current = format;
+  }, [format, drafts]);
+
+  const fetchDrafts = async () => {
+    if (!lead) return;
+    
+    setIsLoading(true);
+    try {
+      const response = await axios.get(`${API}/leads/${lead.lead_id}/drafts`, {
+        withCredentials: true,
+      });
+      
+      setDrafts(response.data);
+      
+      // Set initial message based on default format (email)
+      setEditedMessage(response.data.email_draft || "");
+      setFormat("email");
+      
+    } catch (error) {
+      console.error("Error fetching drafts:", error);
+      // Generate on-demand if pre-generated drafts not available
+      await generateSuggestion();
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const generateSuggestion = async () => {
+    if (!lead) return;
+    
+    setIsLoading(true);
+    try {
+      const response = await axios.post(`${API}/ai/suggest`, {
+        lead_id: lead.lead_id,
+        tone: format,
+        context: `Follow-up for ${lead.first_name} ${lead.last_name}`,
+      }, { withCredentials: true });
+      
+      // Map to drafts format
+      setDrafts({
+        email_draft: response.data.message || "",
+        text_draft: "",
+        phone_script: "",
+        reason: response.data.reason || "",
+        freshly_generated: true
+      });
+      setEditedMessage(response.data.message || "");
+      
+    } catch (error) {
+      console.error("Error generating suggestion:", error);
+      toast.error("Couldn't generate suggestion");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const refreshDrafts = async () => {
+    if (!lead) return;
+    
+    setIsRefreshing(true);
+    try {
+      const response = await axios.post(`${API}/leads/${lead.lead_id}/drafts/refresh`, {}, {
+        withCredentials: true,
+      });
+      
+      setDrafts({
+        ...response.data,
+        freshly_generated: true
+      });
+      
+      // Update message for current format
+      if (format === "email") {
+        setEditedMessage(response.data.email_draft || "");
+      } else if (format === "text") {
+        setEditedMessage(response.data.text_draft || "");
+      } else if (format === "phone") {
+        setEditedMessage(response.data.phone_script || "");
+      }
+      
+      toast.success("Drafts refreshed!");
+    } catch (error) {
+      console.error("Error refreshing drafts:", error);
+      toast.error("Couldn't refresh drafts");
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
+
+  const trackFormatSwitch = async (fromFormat, toFormat) => {
+    if (!lead) return;
+    try {
+      await axios.post(
+        `${API}/leads/${lead.lead_id}/drafts/track-format-switch?from_format=${fromFormat}&to_format=${toFormat}`,
+        {},
+        { withCredentials: true }
+      );
+    } catch (error) {
+      // Silent fail for analytics
+    }
+  };
 
   // Auto-confirm follow-up handler
   const autoConfirmFollowUp = useCallback(async (messageType, actionCallback) => {
@@ -78,7 +208,7 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
         `${API}/leads/${lead.lead_id}/auto-confirm-followup`,
         {
           message_type: messageType,
-          message_preview: editedMessage?.substring(0, 100) || null
+          message_preview: editedMessage?.substring(0, 500) || null
         },
         { withCredentials: true }
       );
@@ -144,78 +274,6 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
     }
   };
 
-  // Fetch templates when modal opens
-  useEffect(() => {
-    if (isOpen) {
-      fetchTemplates();
-    }
-  }, [isOpen, tone]);
-
-  const fetchTemplates = async () => {
-    try {
-      const response = await axios.get(`${API}/templates?tone=${tone}`, { withCredentials: true });
-      setTemplates(response.data);
-    } catch (error) {
-      console.error("Failed to fetch templates");
-    }
-  };
-
-  const applyTemplate = async (template) => {
-    if (!lead) return;
-    
-    setIsLoading(true);
-    try {
-      const response = await axios.post(
-        `${API}/templates/${template.template_id}/apply?lead_id=${lead.lead_id}`,
-        {},
-        { withCredentials: true }
-      );
-      
-      setSelectedTemplate(template);
-      setSuggestion({
-        reason: `Using "${template.name}" template`,
-        message: response.data.body,
-        tone: response.data.tone
-      });
-      setEditedMessage(response.data.body);
-      setEmailSubject(response.data.subject || `Following up - ${lead.first_name}`);
-    } catch (error) {
-      toast.error("Failed to apply template");
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const generateSuggestion = async () => {
-    if (!lead) return;
-    
-    setIsLoading(true);
-    setSelectedTemplate(null);
-    try {
-      const response = await axios.post(`${API}/ai/suggest`, {
-        lead_id: lead.lead_id,
-        tone: tone
-      }, { withCredentials: true });
-      
-      setSuggestion(response.data);
-      setEditedMessage(response.data.message);
-      
-      // Extract subject from email if present
-      const subjectMatch = response.data.message.match(/Subject:\s*(.+?)(?:\n|$)/i);
-      if (subjectMatch) {
-        setEmailSubject(subjectMatch[1].trim());
-        // Remove subject line from message
-        setEditedMessage(response.data.message.replace(/Subject:\s*.+?\n/i, '').trim());
-      } else {
-        setEmailSubject(`Following up - ${lead.first_name}`);
-      }
-    } catch (error) {
-      toast.error(error.response?.data?.detail || "Failed to generate suggestion");
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(editedMessage);
@@ -223,7 +281,7 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
       setTimeout(() => setCopied(false), 2000);
       
       // Auto-confirm follow-up when copying the message
-      autoConfirmFollowUp(tone, null);
+      autoConfirmFollowUp(format === "phone" ? "phone" : format, null);
     } catch (error) {
       toast.error("Failed to copy");
     }
@@ -328,383 +386,259 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
   const handleClose = () => {
     setSuggestion(null);
     setEditedMessage("");
-    setEmailSubject("");
-    setTone("email");
     setShowSendForm(false);
     setSelectedTemplate(null);
     setActiveTab("ai");
+    setFormat("email");
     onClose();
+  };
+
+  const setSuggestion = (val) => {
+    // Compatibility wrapper
   };
 
   if (!lead) return null;
 
+  const hasDraft = drafts.email_draft || drafts.text_draft || drafts.phone_script;
+
   return (
     <Dialog open={isOpen} onOpenChange={handleClose}>
-      <DialogContent className="sm:max-w-[650px] rounded-2xl p-0 overflow-hidden max-h-[90vh] overflow-y-auto">
-        {/* Header with gradient */}
-        <div className="bg-gradient-to-r from-[#0F4C3A] to-[#1a6b51] p-6 text-white">
+      <DialogContent className="max-w-xl bg-white rounded-2xl border-0 shadow-2xl p-0 overflow-hidden">
+        {/* Header */}
+        <div className="bg-gradient-to-r from-[#0F4C3A] to-[#1a6b52] px-6 py-5 text-white">
           <DialogHeader>
-            <DialogTitle className="text-xl font-bold flex items-center gap-2" style={{ fontFamily: 'Manrope, sans-serif' }}>
+            <DialogTitle className="text-xl font-semibold flex items-center gap-2">
               <Sparkles className="w-5 h-5" />
               Follow-Up Assistant
             </DialogTitle>
-            <DialogDescription className="text-white/80">
-              Create a follow-up for {lead.first_name} {lead.last_name}
+            <DialogDescription className="text-white/80 text-sm">
+              Ready to follow up with {lead.first_name} {lead.last_name}
             </DialogDescription>
           </DialogHeader>
         </div>
 
-        <div className="p-6 space-y-6">
-          {/* Tabs for AI vs Templates */}
-          <Tabs value={activeTab} onValueChange={setActiveTab}>
-            <TabsList className="grid w-full grid-cols-2 mb-4 bg-stone-100 rounded-xl p-1">
-              <TabsTrigger 
-                value="ai" 
-                className="rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm"
-              >
-                <Sparkles className="w-4 h-4 mr-2" />
-                AI Generate
-              </TabsTrigger>
-              <TabsTrigger 
-                value="templates" 
-                className="rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm"
-              >
-                <FileText className="w-4 h-4 mr-2" />
-                Templates
-              </TabsTrigger>
-            </TabsList>
+        <div className="p-6 space-y-5">
+          {/* Loading State */}
+          {isLoading && (
+            <div className="flex items-center justify-center py-8">
+              <div className="text-center">
+                <Loader2 className="w-8 h-8 animate-spin text-[#0F4C3A] mx-auto mb-3" />
+                <p className="text-stone-500 text-sm">Loading your draft...</p>
+              </div>
+            </div>
+          )}
 
-            <TabsContent value="ai" className="space-y-4">
-              {/* Tone Selection */}
-              <div className="space-y-2">
-                <Label className="text-[#57534E]">Message Type</Label>
-                <Select value={tone} onValueChange={setTone}>
-                  <SelectTrigger className="w-full h-12 rounded-xl bg-stone-50 border-stone-200" data-testid="tone-select">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="rounded-xl">
-                <SelectItem value="email">
-                  <div className="flex items-center gap-2">
+          {/* Draft Content */}
+          {!isLoading && (
+            <>
+              {/* Format Toggle */}
+              <div className="flex items-center justify-between">
+                <div className="flex gap-1 bg-stone-100 p-1 rounded-lg">
+                  <button
+                    onClick={() => setFormat("email")}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-all ${
+                      format === "email"
+                        ? "bg-white text-[#0F4C3A] shadow-sm"
+                        : "text-stone-500 hover:text-stone-700"
+                    }`}
+                    data-testid="format-email-btn"
+                  >
                     <Mail className="w-4 h-4" />
-                    Email Message
-                  </div>
-                </SelectItem>
-                <SelectItem value="sms">
-                  <div className="flex items-center gap-2">
+                    Email
+                  </button>
+                  <button
+                    onClick={() => setFormat("text")}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-all ${
+                      format === "text"
+                        ? "bg-white text-[#0F4C3A] shadow-sm"
+                        : "text-stone-500 hover:text-stone-700"
+                    }`}
+                    data-testid="format-text-btn"
+                  >
                     <MessageSquare className="w-4 h-4" />
-                    Text Message (SMS)
-                  </div>
-                </SelectItem>
-                <SelectItem value="phone">
-                  <div className="flex items-center gap-2">
+                    Text
+                  </button>
+                  <button
+                    onClick={() => setFormat("phone")}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-all ${
+                      format === "phone"
+                        ? "bg-white text-[#0F4C3A] shadow-sm"
+                        : "text-stone-500 hover:text-stone-700"
+                    }`}
+                    data-testid="format-phone-btn"
+                  >
                     <Phone className="w-4 h-4" />
                     Phone Script
-                  </div>
-                </SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-              {/* Generate Button */}
-              {!suggestion && (
+                  </button>
+                </div>
+                
                 <Button
-                  onClick={generateSuggestion}
-                  disabled={isLoading}
-                  className="w-full h-12 rounded-xl bg-[#0F4C3A] hover:bg-[#0d3f30] text-white font-semibold btn-press"
-                  data-testid="generate-suggestion-btn"
+                  variant="ghost"
+                  size="sm"
+                  onClick={refreshDrafts}
+                  disabled={isRefreshing}
+                  className="text-stone-500 hover:text-stone-700"
+                  data-testid="refresh-drafts-btn"
                 >
-                  {isLoading ? (
-                    <>
-                      <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
-                      Generating...
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="w-4 h-4 mr-2" />
-                      Generate with AI
-                    </>
-                  )}
+                  <RefreshCw className={`w-4 h-4 ${isRefreshing ? "animate-spin" : ""}`} />
                 </Button>
-              )}
-            </TabsContent>
-
-            <TabsContent value="templates" className="space-y-4">
-              {/* Tone filter for templates */}
-              <div className="space-y-2">
-                <Label className="text-[#57534E]">Message Type</Label>
-                <Select value={tone} onValueChange={setTone}>
-                  <SelectTrigger className="w-full h-12 rounded-xl bg-stone-50 border-stone-200">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl">
-                    <SelectItem value="email">
-                      <div className="flex items-center gap-2">
-                        <Mail className="w-4 h-4" />
-                        Email Templates
-                      </div>
-                    </SelectItem>
-                    <SelectItem value="sms">
-                      <div className="flex items-center gap-2">
-                        <MessageSquare className="w-4 h-4" />
-                        SMS Templates
-                      </div>
-                    </SelectItem>
-                    <SelectItem value="phone">
-                      <div className="flex items-center gap-2">
-                        <Phone className="w-4 h-4" />
-                        Phone Scripts
-                      </div>
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
               </div>
 
-              {/* Template list */}
-              <div className="max-h-[300px] overflow-y-auto space-y-2">
-                {templates.length > 0 ? (
-                  templates.map((template) => (
-                    <motion.button
-                      key={template.template_id}
-                      whileHover={{ scale: 1.01 }}
-                      whileTap={{ scale: 0.99 }}
-                      onClick={() => applyTemplate(template)}
-                      className={`w-full text-left p-4 rounded-xl border transition-all ${
-                        selectedTemplate?.template_id === template.template_id
-                          ? 'border-[#0F4C3A] bg-[#E8F3F1]'
-                          : 'border-stone-200 bg-white hover:border-stone-300'
-                      }`}
-                      disabled={isLoading}
-                    >
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="font-medium text-[#1C1917]">{template.name}</span>
-                        {template.is_default && (
-                          <span className="text-xs bg-stone-100 text-stone-600 px-2 py-0.5 rounded">Default</span>
-                        )}
-                      </div>
-                      <p className="text-sm text-[#A8A29E] line-clamp-2">{template.body}</p>
-                    </motion.button>
-                  ))
-                ) : (
-                  <div className="text-center py-8 text-[#A8A29E]">
-                    <FileText className="w-8 h-8 mx-auto mb-2 opacity-50" />
-                    <p>No {tone} templates yet</p>
-                  </div>
-                )}
-              </div>
-            </TabsContent>
-          </Tabs>
-
-          {/* AI Suggestion Result */}
-          <AnimatePresence>
-            {suggestion && (
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                className="space-y-4"
-              >
-                {/* Why to follow up */}
-                <div className="p-4 bg-[#E8F3F1] rounded-xl">
-                  <div className="flex items-start gap-3">
-                    <Lightbulb className="w-5 h-5 text-[#0F4C3A] mt-0.5" />
+              {/* Why Follow Up Now */}
+              {drafts.reason && (
+                <div className="bg-stone-50 rounded-lg p-3 border border-stone-100">
+                  <div className="flex items-start gap-2">
+                    <Lightbulb className="w-4 h-4 text-amber-500 mt-0.5 flex-shrink-0" />
                     <div>
-                      <p className="text-sm font-medium text-[#0F4C3A] mb-1">Why Follow Up Now</p>
-                      <p className="text-sm text-[#57534E]">{suggestion.reason}</p>
+                      <p className="text-xs font-medium text-stone-500 uppercase tracking-wide mb-0.5">Why Follow Up Now</p>
+                      <p className="text-sm text-stone-700">{drafts.reason}</p>
                     </div>
                   </div>
                 </div>
+              )}
 
-                {/* Send Form (if Gmail connected and email tone) */}
-                {showSendForm && tone === "email" && gmailConnected && (
-                  <motion.div
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: "auto" }}
-                    className="p-4 bg-blue-50 rounded-xl border border-blue-100 space-y-3"
+              {/* Message Editor */}
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <Label className="text-sm font-medium text-stone-700">
+                    {format === "phone" ? "Phone Script" : "Message"}
+                  </Label>
+                  <button
+                    onClick={handleCopy}
+                    className="flex items-center gap-1 text-xs text-stone-500 hover:text-stone-700"
                   >
-                    <div className="flex items-center gap-2 text-blue-700 font-medium">
-                      <Send className="w-4 h-4" />
-                      Send via Gmail
-                    </div>
-                    <div className="space-y-2">
-                      <Label className="text-sm">To</Label>
-                      <Input 
-                        value={lead.email || ""} 
-                        disabled 
-                        className="bg-white/80"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label className="text-sm">Subject</Label>
-                      <Input 
-                        value={emailSubject}
-                        onChange={(e) => setEmailSubject(e.target.value)}
-                        placeholder="Email subject"
-                        className="bg-white"
-                        data-testid="email-subject-input"
-                      />
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Checkbox 
-                        id="bcc-self" 
-                        checked={bccSelf}
-                        onCheckedChange={setBccSelf}
-                      />
-                      <Label htmlFor="bcc-self" className="text-sm cursor-pointer">
-                        Send a copy to myself (BCC)
-                      </Label>
-                    </div>
-                  </motion.div>
+                    {copied ? <Check className="w-3 h-3 text-green-600" /> : <Copy className="w-3 h-3" />}
+                    {copied ? "Copied!" : "Copy"}
+                  </button>
+                </div>
+                <Textarea
+                  value={editedMessage}
+                  onChange={(e) => setEditedMessage(e.target.value)}
+                  className="min-h-[140px] resize-none border-stone-200 focus:border-[#0F4C3A] focus:ring-[#0F4C3A]/20"
+                  placeholder={
+                    format === "phone"
+                      ? "Your phone script will appear here..."
+                      : "Your message will appear here..."
+                  }
+                  data-testid="message-editor"
+                />
+                <p className="text-xs text-stone-400 mt-1.5">Edit as needed before sending</p>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="space-y-3">
+                {/* Email Actions */}
+                {format === "email" && (
+                  <div className="flex gap-2">
+                    <TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <div className="flex-1">
+                            <Button
+                              onClick={handleOpenEmail}
+                              disabled={!lead?.email || isConfirming}
+                              className="w-full h-12 rounded-xl bg-[#0F4C3A] hover:bg-[#0d3f30] text-white font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+                              data-testid="open-email-app-btn"
+                            >
+                              <Mail className="w-4 h-4 mr-2" />
+                              Open in Email App
+                              <ExternalLink className="w-3.5 h-3.5 ml-2 opacity-70" />
+                            </Button>
+                          </div>
+                        </TooltipTrigger>
+                        {!lead?.email && (
+                          <TooltipContent>
+                            <p>No email address on file</p>
+                          </TooltipContent>
+                        )}
+                      </Tooltip>
+                    </TooltipProvider>
+                    {/* Copy Email Button */}
+                    <TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            onClick={handleCopyEmail}
+                            disabled={!lead?.email}
+                            variant="outline"
+                            className="h-12 px-4 rounded-xl border-stone-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                            data-testid="copy-email-btn"
+                          >
+                            {copiedEmail ? (
+                              <Check className="w-4 h-4 text-green-600" />
+                            ) : (
+                              <Copy className="w-4 h-4" />
+                            )}
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          <p>{copiedEmail ? "Copied!" : lead?.email ? `Copy: ${lead.email}` : "No email on file"}</p>
+                        </TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
+                  </div>
                 )}
 
-                {/* Editable Message */}
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <Label className="text-[#57534E]">Suggested Message</Label>
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={handleCopy}
-                        className="flex items-center gap-1.5 text-xs text-[#0F4C3A] hover:text-[#0d3f30] transition-colors px-2 py-1 rounded-md hover:bg-[#E8F3F1]"
-                        data-testid="inline-copy-btn"
-                      >
-                        {copied ? (
-                          <>
-                            <Check className="w-3.5 h-3.5" />
-                            <span>Copied!</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="w-3.5 h-3.5" />
-                            <span>Copy</span>
-                          </>
+                {/* Text Actions */}
+                {format === "text" && (
+                  <div className="flex gap-2">
+                    <TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <div className="flex-1">
+                            <Button
+                              onClick={handleOpenSMS}
+                              disabled={!lead?.phone || isConfirming}
+                              className="w-full h-12 rounded-xl bg-[#0F4C3A] hover:bg-[#0d3f30] text-white font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+                              data-testid="open-text-app-btn"
+                            >
+                              <MessageSquare className="w-4 h-4 mr-2" />
+                              Open in Text App
+                              <ExternalLink className="w-3.5 h-3.5 ml-2 opacity-70" />
+                            </Button>
+                          </div>
+                        </TooltipTrigger>
+                        {!lead?.phone && (
+                          <TooltipContent>
+                            <p>No phone number on file</p>
+                          </TooltipContent>
                         )}
-                      </button>
-                      <span className="text-xs text-[#A8A29E]">Edit as needed</span>
-                    </div>
+                      </Tooltip>
+                    </TooltipProvider>
+                    {/* Copy Phone Button */}
+                    <TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            onClick={handleCopyPhone}
+                            disabled={!lead?.phone}
+                            variant="outline"
+                            className="h-12 px-4 rounded-xl border-stone-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                            data-testid="copy-phone-btn"
+                          >
+                            {copiedPhone ? (
+                              <Check className="w-4 h-4 text-green-600" />
+                            ) : (
+                              <Copy className="w-4 h-4" />
+                            )}
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          <p>{copiedPhone ? "Copied!" : lead?.phone ? `Copy: ${lead.phone}` : "No phone on file"}</p>
+                        </TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
                   </div>
-                  <div className="ai-gradient-border">
-                    <Textarea
-                      value={editedMessage}
-                      onChange={(e) => setEditedMessage(e.target.value)}
-                      className="min-h-[160px] rounded-xl bg-white border-0 resize-none focus:ring-0"
-                      data-testid="ai-message-textarea"
-                    />
-                  </div>
-                </div>
+                )}
 
-                {/* Actions */}
-                <div className="space-y-3">
-                  {/* Primary Action - Open in Email App (for email tone) */}
-                  {tone === "email" && (
-                    <div className="flex gap-2">
-                      <TooltipProvider>
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <div className="flex-1">
-                              <Button
-                                onClick={handleOpenEmail}
-                                disabled={!lead?.email}
-                                className="w-full h-12 rounded-xl bg-[#0F4C3A] hover:bg-[#0d3f30] text-white font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
-                                data-testid="open-email-app-btn"
-                              >
-                                <Mail className="w-4 h-4 mr-2" />
-                                Open in Email App
-                                <ExternalLink className="w-3.5 h-3.5 ml-2 opacity-70" />
-                              </Button>
-                            </div>
-                          </TooltipTrigger>
-                          {!lead?.email && (
-                            <TooltipContent>
-                              <p>No email address on file</p>
-                            </TooltipContent>
-                          )}
-                        </Tooltip>
-                      </TooltipProvider>
-                      {/* Copy Email Button */}
-                      <TooltipProvider>
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <Button
-                              onClick={handleCopyEmail}
-                              disabled={!lead?.email}
-                              variant="outline"
-                              className="h-12 px-4 rounded-xl border-stone-200 disabled:opacity-50 disabled:cursor-not-allowed"
-                              data-testid="copy-email-btn"
-                            >
-                              {copiedEmail ? (
-                                <Check className="w-4 h-4 text-green-600" />
-                              ) : (
-                                <Copy className="w-4 h-4" />
-                              )}
-                            </Button>
-                          </TooltipTrigger>
-                          <TooltipContent>
-                            <p>{copiedEmail ? "Copied!" : lead?.email ? `Copy: ${lead.email}` : "No email on file"}</p>
-                          </TooltipContent>
-                        </Tooltip>
-                      </TooltipProvider>
-                    </div>
-                  )}
-
-                  {/* Primary Action - Open in Text App (for text/SMS tone) */}
-                  {tone === "sms" && (
-                    <div className="flex gap-2">
-                      <TooltipProvider>
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <div className="flex-1">
-                              <Button
-                                onClick={handleOpenSMS}
-                                disabled={!lead?.phone}
-                                className="w-full h-12 rounded-xl bg-[#0F4C3A] hover:bg-[#0d3f30] text-white font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
-                                data-testid="open-text-app-btn"
-                              >
-                                <MessageSquare className="w-4 h-4 mr-2" />
-                                Open in Text App
-                                <ExternalLink className="w-3.5 h-3.5 ml-2 opacity-70" />
-                              </Button>
-                            </div>
-                          </TooltipTrigger>
-                          {!lead?.phone && (
-                            <TooltipContent>
-                              <p>No phone number on file</p>
-                            </TooltipContent>
-                          )}
-                        </Tooltip>
-                      </TooltipProvider>
-                      {/* Copy Phone Button */}
-                      <TooltipProvider>
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <Button
-                              onClick={handleCopyPhone}
-                              disabled={!lead?.phone}
-                              variant="outline"
-                              className="h-12 px-4 rounded-xl border-stone-200 disabled:opacity-50 disabled:cursor-not-allowed"
-                              data-testid="copy-phone-btn"
-                            >
-                              {copiedPhone ? (
-                                <Check className="w-4 h-4 text-green-600" />
-                              ) : (
-                                <Copy className="w-4 h-4" />
-                              )}
-                            </Button>
-                          </TooltipTrigger>
-                          <TooltipContent>
-                            <p>{copiedPhone ? "Copied!" : lead?.phone ? `Copy: ${lead.phone}` : "No phone on file"}</p>
-                          </TooltipContent>
-                        </Tooltip>
-                      </TooltipProvider>
-                    </div>
-                  )}
-
-                  {/* Secondary Actions Row */}
-                  <div className="flex flex-wrap items-center gap-3">
-                    {/* Copy Button */}
+                {/* Phone Script Actions */}
+                {format === "phone" && (
+                  <div className="space-y-2">
                     <Button
                       onClick={handleCopy}
-                      variant="outline"
-                      className="flex-1 h-11 rounded-xl border-stone-200 font-medium"
-                      data-testid="copy-message-btn"
+                      disabled={isConfirming}
+                      className="w-full h-12 rounded-xl bg-[#0F4C3A] hover:bg-[#0d3f30] text-white font-semibold"
+                      data-testid="copy-phone-script-btn"
                     >
                       {copied ? (
                         <>
@@ -714,88 +648,69 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
                       ) : (
                         <>
                           <Copy className="w-4 h-4 mr-2" />
-                          Copy
+                          Copy Phone Script
                         </>
                       )}
                     </Button>
-                    
-                    {/* Regenerate Button */}
-                    <Button
-                      variant="outline"
-                      onClick={generateSuggestion}
-                      disabled={isLoading}
-                      className="flex-1 h-11 rounded-xl border-[#0F4C3A] text-[#0F4C3A] hover:bg-[#E8F3F1] font-medium"
-                      data-testid="regenerate-btn"
-                    >
-                      <RefreshCw className={`w-4 h-4 mr-2 ${isLoading ? 'animate-spin' : ''}`} />
-                      {isLoading ? 'Generating...' : 'Regenerate'}
-                    </Button>
+                    {lead?.phone && (
+                      <p className="text-center text-sm text-stone-500">
+                        Call: <span className="font-medium text-stone-700">{lead.phone}</span>
+                      </p>
+                    )}
                   </div>
+                )}
 
-                  {/* Send via Gmail - Only if connected and email tone */}
-                  {tone === "email" && gmailConnected && lead.email && (
-                    <div className="pt-2 border-t border-stone-100">
-                      {!showSendForm ? (
-                        <Button
-                          onClick={() => setShowSendForm(true)}
-                          variant="outline"
-                          className="w-full h-11 rounded-xl border-blue-200 text-blue-600 hover:bg-blue-50 font-medium"
-                          data-testid="show-send-form-btn"
-                        >
-                          <Send className="w-4 h-4 mr-2" />
-                          Send via Gmail Instead
-                        </Button>
-                      ) : (
-                        <Button
-                          onClick={handleSendEmail}
-                          disabled={isSending || !emailSubject}
-                          className="w-full h-11 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold"
-                          data-testid="send-email-btn"
-                        >
-                          {isSending ? (
-                            <>
-                              <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
-                              Sending...
-                            </>
-                          ) : (
-                            <>
-                              <Send className="w-4 h-4 mr-2" />
-                              Send Now
-                            </>
-                          )}
-                        </Button>
-                      )}
-                    </div>
-                  )}
-                  
-                  {/* Show hint if Gmail not connected */}
-                  {tone === "email" && !gmailConnected && lead.email && (
-                    <p className="text-xs text-[#A8A29E] text-center">
-                      Connect Gmail in Settings to send directly from NudgeLead
-                    </p>
-                  )}
-                  
-                  {/* Reschedule Button */}
-                  <div className="flex justify-center pt-2">
-                    <Button
-                      variant="ghost"
-                      onClick={() => onReschedule(lead)}
-                      className="h-10 px-4 rounded-xl text-[#A8A29E] hover:text-[#57534E] hover:bg-stone-50"
-                      data-testid="reschedule-btn"
-                    >
-                      <Calendar className="w-4 h-4 mr-2" />
-                      Reschedule Follow-up
-                    </Button>
-                  </div>
+                {/* Secondary Row */}
+                <div className="flex gap-2">
+                  <Button
+                    onClick={handleCopy}
+                    variant="outline"
+                    className="flex-1 h-10 rounded-xl border-stone-200"
+                    data-testid="copy-message-btn"
+                  >
+                    {copied ? (
+                      <>
+                        <Check className="w-4 h-4 mr-2 text-green-600" />
+                        Copied!
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-4 h-4 mr-2" />
+                        Copy Message
+                      </>
+                    )}
+                  </Button>
+                  <Button
+                    onClick={refreshDrafts}
+                    variant="outline"
+                    disabled={isRefreshing}
+                    className="flex-1 h-10 rounded-xl border-stone-200"
+                    data-testid="regenerate-btn"
+                  >
+                    <RefreshCw className={`w-4 h-4 mr-2 ${isRefreshing ? "animate-spin" : ""}`} />
+                    Regenerate
+                  </Button>
                 </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
 
-          {/* Disclaimer */}
-          <p className="text-xs text-center text-[#A8A29E]">
-            AI-generated suggestions. Review and personalize before sending.
-          </p>
+                {/* Gmail Integration Note */}
+                {format === "email" && !gmailConnected && (
+                  <p className="text-center text-xs text-stone-400">
+                    Connect Gmail in Settings to send directly from NudgeLead
+                  </p>
+                )}
+
+                {/* Reschedule Link */}
+                <button
+                  onClick={() => onReschedule && onReschedule(lead)}
+                  className="w-full text-center text-sm text-stone-500 hover:text-stone-700 flex items-center justify-center gap-1.5 py-2"
+                  data-testid="reschedule-followup-btn"
+                >
+                  <Calendar className="w-4 h-4" />
+                  Reschedule Follow-up
+                </button>
+              </div>
+            </>
+          )}
         </div>
       </DialogContent>
     </Dialog>
