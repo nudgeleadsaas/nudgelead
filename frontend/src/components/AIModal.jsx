@@ -220,8 +220,10 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
     try {
       await navigator.clipboard.writeText(editedMessage);
       setCopied(true);
-      toast.success("Copied to clipboard!");
       setTimeout(() => setCopied(false), 2000);
+      
+      // Auto-confirm follow-up when copying the message
+      autoConfirmFollowUp(tone, null);
     } catch (error) {
       toast.error("Failed to copy");
     }
