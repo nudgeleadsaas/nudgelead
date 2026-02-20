@@ -243,6 +243,35 @@ class FollowUpResponse(BaseModel):
     created_at: str
     updated_at: str
 
+# ============ AUTO-CONFIRM FOLLOW-UP MODELS ============
+
+class AutoConfirmRequest(BaseModel):
+    message_type: str  # "email", "sms", or "phone"
+    message_preview: Optional[str] = None  # Short preview of the message sent
+
+class AutoConfirmResponse(BaseModel):
+    success: bool
+    undo_token: str
+    next_followup_date: str
+    next_followup_formatted: str
+    follow_up_reason: str
+    intelligence_score: int
+    score_change: int
+    message: str
+
+class UndoFollowUpRequest(BaseModel):
+    undo_token: str
+
+class ActivityLogEntry(BaseModel):
+    activity_id: str
+    lead_id: str
+    user_id: str
+    activity_type: str  # "followup_sent", "followup_undo", etc.
+    message_type: Optional[str] = None  # "email", "sms", "phone"
+    message_preview: Optional[str] = None
+    metadata: Optional[dict] = None
+    created_at: str
+
 # ============ AUTH HELPERS ============
 
 def hash_password(password: str) -> str:
