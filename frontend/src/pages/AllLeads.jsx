@@ -356,6 +356,7 @@ export const AllLeads = () => {
         lead={selectedLead}
         onReschedule={() => {}}
         gmailConnected={gmailConnected}
+        onLeadUpdated={() => fetchLeads()}
       />
 
       {/* Lead Form Modal */}
