@@ -199,6 +199,33 @@ Build NudgeLead - an AI-powered follow-up assistant for real estate agents that 
   - `POST /api/leads/{lead_id}/undo-followup`
 - ✅ **Collections created**: `activity_logs`, `analytics_events`
 
+### Momentum Mode (Feb 20, 2026)
+- ✅ **MomentumCard component**: Displays at top of dashboard with follow-up count, estimated time, and "Start Session" button
+- ✅ **Clear state UI**: Shows "You're clear for today. Momentum maintained." when no follow-ups due
+- ✅ **Overdue badge**: Visual indicator when overdue leads exist
+- ✅ **MomentumSession component**: Full-screen focus mode for completing follow-ups
+- ✅ **One lead at a time**: Shows lead info, AI reasoning, AI-generated message, action buttons
+- ✅ **Progress indicator**: "1 of 3" with animated progress bar
+- ✅ **Auto-advance**: Moves to next lead automatically after action
+- ✅ **Skip option**: Allows skipping leads
+- ✅ **Completion screen**: "Momentum built! X follow-ups completed"
+- ✅ **Estimated time**: 90 seconds per follow-up (displayed in mins)
+- ✅ **Priority sorting**: Overdue first, then action needed, then today
+- ✅ **Encouraging UX**: No guilt language, positive messaging
+- ✅ **Email integration**: Daily email updated with Momentum format
+  - Subject: "X Follow-Ups Today (Y Minutes)"
+  - "Start Session" button links to dashboard
+  - "Open in Email" / "Open in Text" buttons for each lead
+- ✅ **Analytics tracking**:
+  - `momentum_session_started`
+  - `momentum_followup_completed`
+  - `momentum_session_completed` (with duration)
+- ✅ **Backend endpoints**:
+  - `GET /api/momentum/session`
+  - `POST /api/momentum/start`
+  - `POST /api/momentum/followup-completed`
+  - `POST /api/momentum/complete`
+
 ## Prioritized Backlog
 
 ### P0 (Critical) - Done
