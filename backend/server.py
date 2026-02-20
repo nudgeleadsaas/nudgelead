@@ -1684,11 +1684,13 @@ async def generate_followup_drafts(lead: dict, user: dict, reason: str = None) -
     
     api_key = os.environ.get("EMERGENT_LLM_KEY")
     lead_name = f"{lead.get('first_name', '')} {lead.get('last_name', '')}".strip()
+    first_name = lead.get('first_name', 'there')
     situation = lead.get("situation", "Unknown")
     notes = lead.get("notes", "No notes")
     follow_up_count = lead.get("follow_up_count", 0)
     last_contacted = lead.get("last_contacted")
     last_sent = lead.get("last_sent_message", "")
+    contact_status = lead.get("contact_status", "new")
     user_name = user.get("name", "").split()[0] if user.get("name") else "there"
     
     # Calculate days since last contact
@@ -1700,48 +1702,102 @@ async def generate_followup_drafts(lead: dict, user: dict, reason: str = None) -
         except:
             pass
     
+    # Determine lead status for tone adjustment
+    is_stale = days_since != "unknown" and days_since > 14
+    is_new = follow_up_count == 0
+    was_ignored = follow_up_count > 2 and contact_status == "new"
+    missed_meeting = "no show" in notes.lower() or "missed" in notes.lower() or "reschedule" in notes.lower()
+    
     # Determine follow-up reason
     if not reason:
         if follow_up_count == 0:
             reason = "First outreach to establish connection"
         elif situation == "Actively looking":
             reason = "Active buyer needs timely follow-up"
-        elif days_since != "unknown" and days_since > 7:
+        elif is_stale:
             reason = f"Re-engage after {days_since} days"
         else:
             reason = "Maintain consistent follow-up cadence"
     
-    system_message = """You are an AI assistant helping real estate agents write follow-up messages.
-Generate THREE versions of a follow-up message for the same lead:
+    # Build lead context for AI
+    lead_context = f"""Lead Status:
+- Name: {lead_name}
+- Situation: {situation}
+- Notes: {notes}
+- Follow-up count: {follow_up_count}
+- Days since last contact: {days_since}
+- Is stale (14+ days): {is_stale}
+- Is new lead: {is_new}
+- Previous attempts ignored: {was_ignored}
+- Missed scheduled meeting: {missed_meeting}
+- Last message sent: {last_sent[:200] if last_sent else 'None'}
+- Agent name: {user_name}
+- Follow-up reason: {reason}"""
 
-1. EMAIL: Professional but warm, 3-6 sentences, clear call-to-action
-2. TEXT: Direct and concise, 1-3 sentences, casual but professional
-3. PHONE_SCRIPT: Conversational script with opening, transition, and CTA question
+    system_message = """You are an expert sales communication writer for real estate agents. Generate THREE follow-up message versions.
 
-All versions should feel aligned in tone and purpose.
-Sign off with the agent's first name only.
+=== EMAIL ===
+Professional but warm, 3-6 sentences, clear call-to-action. Sign with agent's first name.
 
-Respond ONLY with valid JSON in this exact format:
+=== TEXT ===
+Direct and concise, 1-2 sentences max. Casual but professional.
+
+=== PHONE SCRIPT ===
+Generate a CONFIDENT, CONVERSION-FOCUSED phone script. NOT passive. NOT apologetic. NOT generic.
+
+PHONE SCRIPT MUST INCLUDE ALL 7 SECTIONS:
+
+1. OPENING (confident, assumes relationship):
+"Hey [First Name], it's [Agent] — wanted to quickly follow up on our conversation about [specific topic from notes]."
+
+2. CONTEXT REMINDER (reference specific details):
+"When we last connected, you were looking at [specific need from notes]."
+
+3. ENGAGEMENT QUESTION (direct, not "just checking in"):
+"Where are you at with that right now?"
+
+4. VALUE REINFORCEMENT (create urgency):
+"Most people in your position usually want to lock this in before [relevant trigger - timing, availability, season, rates]."
+
+5. NEXT STEP ASK (assumptive close):
+"Does it make sense to get this scheduled while we're on the phone?" OR "Are you free later today or tomorrow to move forward?"
+
+6. OBJECTION HANDLING (3 quick responses):
+If "I'm busy": "No problem — what's a better time later today or tomorrow?"
+If "Still thinking": "Totally fair — what's the main thing you're weighing right now?"
+If "Need to talk to someone": "Got it — when would be a good time for us to reconnect after that?"
+
+7. VOICEMAIL VERSION (short, direct):
+"Hey [First Name], it's [Agent]. Quick follow-up on [topic]. Call me back at [your number] when you get a chance — or I'll try you again soon."
+
+TONE RULES:
+- Be confident, direct, warm but efficient
+- Assume interest and prior discussion
+- Move toward scheduling or decision
+- NEVER say "just checking in" or "hope you're doing well"
+- NEVER over-apologize or sound uncertain
+- NEVER beg for a response or ramble
+- Sound like a top 10% sales professional
+
+Output ONLY valid JSON:
 {
-  "email_draft": "Full email message here...",
-  "text_draft": "Short text message here...",
-  "phone_script": "Hi [name], this is [agent]... conversational script here...",
-  "reason": "Brief reason for follow-up"
+  "email_draft": "Full email...",
+  "text_draft": "Short text...",
+  "phone_script": "OPENING:\\n...\\n\\nCONTEXT:\\n...\\n\\nENGAGEMENT QUESTION:\\n...\\n\\nVALUE REINFORCEMENT:\\n...\\n\\nNEXT STEP:\\n...\\n\\nOBJECTION HANDLING:\\n• If busy: ...\\n• If thinking: ...\\n• If need to consult: ...\\n\\nVOICEMAIL:\\n...",
+  "reason": "Brief reason"
 }"""
 
     prompt = f"""Generate follow-up messages for this lead:
 
-Lead: {lead_name}
-Situation: {situation}
-Notes: {notes}
-Contact count: {follow_up_count}
-Days since last contact: {days_since}
-Agent name: {user_name}
-Follow-up reason: {reason}
+{lead_context}
 
-Previous message sent: {last_sent[:200] if last_sent else 'None'}
+Important context for phone script tone:
+- If lead is STALE: Increase urgency slightly, be more direct about reconnecting
+- If lead is NEW: Be more consultative, focus on understanding needs
+- If PREVIOUS ATTEMPTS IGNORED: Be slightly more direct, emphasize value
+- If MISSED MEETING: Confidently reschedule without being passive-aggressive
 
-Create personalized, helpful messages that feel natural and not salesy."""
+Create messages that feel natural and professional — like a top performer, not a generic rep."""
 
     try:
         if not api_key:
@@ -1781,24 +1837,60 @@ Create personalized, helpful messages that feel natural and not salesy."""
         return generate_fallback_drafts(lead, user_name, reason)
 
 def generate_fallback_drafts(lead: dict, user_name: str, reason: str) -> dict:
-    """Generate simple fallback drafts when AI is unavailable"""
-    lead_name = lead.get("first_name", "there")
+    """Generate confident, sales-driven fallback drafts when AI is unavailable"""
+    first_name = lead.get("first_name", "there")
     situation = lead.get("situation", "")
+    notes = lead.get("notes", "")
     
-    # Email draft
-    email_draft = f"""Hi {lead_name},
+    # Determine context for phone script
+    if "actively" in situation.lower():
+        urgency_trigger = "rates and inventory are shifting quickly"
+        context_ref = "your active home search"
+    elif "pre-approved" in notes.lower() or "preapproved" in notes.lower():
+        urgency_trigger = "your pre-approval window"
+        context_ref = "your pre-approval and next steps"
+    elif "looking" in situation.lower():
+        urgency_trigger = "the best listings go fast"
+        context_ref = "finding the right property"
+    else:
+        urgency_trigger = "timing in this market"
+        context_ref = "your real estate plans"
+    
+    # Email draft - confident, not passive
+    email_draft = f"""Hi {first_name},
 
-I wanted to check in and see how your real estate search is going. If you have any questions or would like to explore some options, I'm happy to help.
+Following up on our conversation about {context_ref}. I've got some updates I think you'll want to hear.
 
-Let me know what works best for you!
+When's a good time for a quick call this week? I'm flexible — just let me know what works.
 
 {user_name}"""
 
-    # Text draft
-    text_draft = f"Hi {lead_name}, just checking in on your home search. Any questions I can help with? - {user_name}"
+    # Text draft - direct
+    text_draft = f"Hey {first_name}, following up on {context_ref}. Got time for a quick call today or tomorrow? - {user_name}"
     
-    # Phone script
-    phone_script = f"""Hi {lead_name}, this is {user_name}. I wanted to follow up and see how things are going with your real estate plans. [Pause for response] Great! I'd love to help if you have any questions. What's on your mind?"""
+    # Phone script - full 7-section format, confident tone
+    phone_script = f"""OPENING:
+"Hey {first_name}, it's {user_name} — wanted to quickly follow up on our conversation about {context_ref}."
+
+CONTEXT:
+"Last time we spoke, you mentioned [reference specific detail from your notes]. Just wanted to see where things stand."
+
+ENGAGEMENT QUESTION:
+"Where are you at with that right now?"
+
+VALUE REINFORCEMENT:
+"Most people in your situation want to move forward while {urgency_trigger}. I want to make sure you're in a good position."
+
+NEXT STEP:
+"Does it make sense to get something on the calendar while we're talking? I've got availability this week."
+
+OBJECTION HANDLING:
+• If "I'm busy": "No problem — what's a better time later today or tomorrow?"
+• If "Still thinking about it": "Totally fair — what's the main thing you're weighing right now?"
+• If "Need to talk to my partner/spouse": "Got it — when would be a good time for us to reconnect after that conversation?"
+
+VOICEMAIL:
+"Hey {first_name}, it's {user_name}. Quick follow-up on {context_ref}. Give me a call back when you get a chance — or I'll try you again soon.\""""
     
     return {
         "email_draft": email_draft,
@@ -1807,6 +1899,7 @@ Let me know what works best for you!
         "reason": reason or "Regular follow-up",
         "ai_powered": False
     }
+
 
 async def pregenerate_lead_drafts(lead_id: str, user_id: str, reason: str = None):
     """Background task to pre-generate drafts for a lead"""
