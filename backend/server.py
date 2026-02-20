@@ -2970,7 +2970,36 @@ async def suggest_followup(request: AIFollowUpRequest, user: dict = Depends(get_
         tone_instructions = "Write a short, casual text message. Keep it under 300 characters. Be friendly and direct."
     else:  # phone
         tone_desc = "phone call script"
-        tone_instructions = "Write conversational talking points or a short phone script. Include a greeting, main points to cover, and a closing. Format as bullet points or short paragraphs."
+        tone_instructions = """Generate a CONFIDENT, CONVERSION-FOCUSED phone script. NOT passive. NOT apologetic. NOT generic.
+
+REQUIRED 7 SECTIONS:
+
+1. OPENING: Confident, assumes relationship
+"Hey [First Name], it's [Agent] — wanted to quickly follow up on our conversation about [topic from notes]."
+
+2. CONTEXT: Reference specific details
+"Last time we spoke, you mentioned [specific detail]. Just wanted to see where things stand."
+
+3. ENGAGEMENT QUESTION: Direct, NOT "just checking in"
+"Where are you at with that right now?"
+
+4. VALUE REINFORCEMENT: Create natural urgency
+"Most people in your position want to move forward while [timing/availability/rates]. I want to make sure you're in a good position."
+
+5. NEXT STEP ASK: Assumptive close
+"Does it make sense to get this scheduled while we're on the phone?" OR "Are you free today or tomorrow to finalize?"
+
+6. OBJECTION HANDLING: 3 quick confident responses
+• If "I'm busy": "No problem — what's a better time later today or tomorrow?"
+• If "Still thinking": "Totally fair — what's the main thing you're weighing right now?"
+• If "Need to consult someone": "Got it — when should we reconnect after that?"
+
+7. VOICEMAIL: Short and direct
+"Hey [Name], it's [Agent]. Quick follow-up on [topic]. Call me back when you get a chance — or I'll try you again soon."
+
+TONE: Be confident, direct, warm but efficient. Assume interest. Move toward scheduling. NEVER say "just checking in", over-apologize, or sound uncertain. Sound like a TOP 10% sales professional.
+
+Format with clear section headers."""
     
     # Import and use OpenAI via emergentintegrations
     from emergentintegrations.llm.chat import LlmChat, UserMessage
