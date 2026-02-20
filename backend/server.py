@@ -2318,7 +2318,7 @@ async def get_momentum_session(user: dict = Depends(get_current_user)):
     else:
         message = f"Stay consistent — {total_followups} follow-ups, about {estimated_minutes} minutes."
     
-    # Prepare lead data for frontend
+    # Prepare lead data for frontend with pre-generated drafts
     leads_data = []
     for lead in momentum_leads:
         leads_data.append({
@@ -2333,7 +2333,13 @@ async def get_momentum_session(user: dict = Depends(get_current_user)):
             "last_contacted": lead.get("last_contacted"),
             "follow_up_count": lead.get("follow_up_count", 0),
             "priority_label": lead.get("priority_label", "today"),
-            "contact_status": lead.get("contact_status", "new")
+            "contact_status": lead.get("contact_status", "new"),
+            # Pre-generated drafts
+            "email_draft": lead.get("next_email_draft"),
+            "text_draft": lead.get("next_text_draft"),
+            "phone_script": lead.get("next_phone_script"),
+            "draft_reason": lead.get("draft_reason"),
+            "draft_generated_at": lead.get("draft_generated_at")
         })
     
     return {
