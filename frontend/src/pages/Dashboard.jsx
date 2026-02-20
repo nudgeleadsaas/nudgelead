@@ -435,6 +435,7 @@ export const Dashboard = () => {
         lead={selectedLead}
         onReschedule={handleReschedule}
         gmailConnected={gmailConnected}
+        onLeadUpdated={() => fetchDashboard()}
       />
 
       {/* Lead Form Modal */}
