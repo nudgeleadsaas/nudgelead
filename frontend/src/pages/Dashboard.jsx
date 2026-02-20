@@ -233,6 +233,9 @@ export const Dashboard = () => {
             <p className="text-[#57534E]">Here's what needs your attention today.</p>
           </motion.div>
 
+          {/* Momentum Mode Card */}
+          <MomentumCard onStartSession={() => setIsMomentumSessionOpen(true)} />
+
           {/* Top Row: FIS Card + Stats */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 mb-8">
             {/* FIS Card - Takes 4 columns on large screens */}
