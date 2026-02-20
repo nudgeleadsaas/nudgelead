@@ -3307,8 +3307,10 @@ async def generate_ai_message_for_lead(lead: dict, user_name: str) -> str:
         return "Check in about their real estate search progress."
 
 def generate_email_html(user_name: str, leads: List[dict], suggested_messages: List[str], overdue_count: int = 0, sent_this_week: int = 0) -> str:
-    """Generate premium Executive Brief HTML email content for daily summary"""
+    """Generate Momentum Mode HTML email content for daily summary"""
     due_count = len(leads)
+    total_followups = due_count + overdue_count
+    estimated_minutes = max(1, round(total_followups * 90 / 60)) if total_followups > 0 else 0
     plural = "s" if due_count != 1 else ""
     first_name = user_name.split()[0] if user_name else "there"
     
@@ -3318,7 +3320,8 @@ def generate_email_html(user_name: str, leads: List[dict], suggested_messages: L
         lead_name = f"{lead.get('first_name', '')} {lead.get('last_name', '')}".strip() or "Unknown Lead"
         situation = lead.get('situation', 'Unknown')
         lead_source = lead.get('lead_source', '')
-        notes = lead.get('notes', '')[:100] if lead.get('notes') else ''
+        email = lead.get('email', '')
+        phone = lead.get('phone', '')
         
         # Build context string
         context_parts = []
@@ -3331,50 +3334,54 @@ def generate_email_html(user_name: str, leads: List[dict], suggested_messages: L
         message = suggested_messages[i] if i < len(suggested_messages) else "Follow up on their interest."
         lead_id = lead.get("lead_id", "")
         
-        # Generate AI reasoning based on lead data
-        if situation == "Actively looking":
-            why_matters = "Active buyers move fast. Staying top of mind increases your chance of winning this deal."
-        elif situation == "Looking soon (30-90 days)":
-            why_matters = "They're warming up. Consistent touchpoints now build trust before they're ready to act."
-        elif situation == "Just browsing":
-            why_matters = "Early engagement plants seeds. When they're ready, you'll be the first call."
-        elif situation == "Past client / referral":
-            why_matters = "Referrals are your highest-converting leads. A quick check-in keeps the relationship strong."
-        else:
-            why_matters = "Timely follow-up demonstrates professionalism and keeps the conversation moving forward."
+        # Build action buttons based on available contact info
+        action_buttons = ""
+        if email:
+            # Create mailto link with subject and body
+            subject = f"Following up"
+            mailto_link = f"mailto:{email}?subject={subject}&body={message}"
+            action_buttons += f"""
+                                                <td style="padding-right: 8px;">
+                                                    <a href="{mailto_link}" style="display: inline-block; background-color: #0F4C3A; color: #FFFFFF; padding: 10px 16px; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 600;">Open in Email</a>
+                                                </td>
+            """
+        if phone:
+            # Create sms link
+            clean_phone = ''.join(c for c in phone if c.isdigit() or c == '+')
+            sms_link = f"sms:{clean_phone}?&body={message}"
+            action_buttons += f"""
+                                                <td>
+                                                    <a href="{sms_link}" style="display: inline-block; background-color: #0F4C3A; color: #FFFFFF; padding: 10px 16px; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 600;">Open in Text</a>
+                                                </td>
+            """
+        
+        if not action_buttons:
+            action_buttons = f"""
+                                                <td>
+                                                    <a href="https://nudgelead.com/dashboard?lead={lead_id}" style="display: inline-block; background-color: #0F4C3A; color: #FFFFFF; padding: 10px 16px; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 600;">View in Dashboard</a>
+                                                </td>
+            """
         
         leads_html += f"""
                         <!-- Lead Card -->
                         <tr>
-                            <td style="padding: 0 32px 24px 32px;">
+                            <td style="padding: 0 32px 16px 32px;">
                                 <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #FFFFFF; border-radius: 8px; border: 1px solid #E5E7EB; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
                                     <tr>
-                                        <td style="padding: 24px;">
+                                        <td style="padding: 20px;">
                                             <!-- Lead Name -->
-                                            <div style="font-weight: 600; color: #111827; font-size: 18px; margin-bottom: 4px;">{lead_name}</div>
-                                            <div style="color: #6B7280; font-size: 14px; margin-bottom: 20px;">{lead_context}</div>
+                                            <div style="font-weight: 600; color: #111827; font-size: 17px; margin-bottom: 4px;">{lead_name}</div>
+                                            <div style="color: #6B7280; font-size: 13px; margin-bottom: 16px;">{lead_context}</div>
                                             
-                                            <!-- Why This Matters -->
-                                            <div style="font-size: 11px; font-weight: 600; color: #6B7280; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px;">Why This Matters</div>
-                                            <div style="color: #374151; font-size: 15px; line-height: 1.5; margin-bottom: 20px;">{why_matters}</div>
-                                            
-                                            <!-- NudgeLead Suggests -->
-                                            <div style="font-size: 11px; font-weight: 600; color: #6B7280; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;">NudgeLead Suggests</div>
-                                            <div style="background-color: #F9FAFB; border-radius: 6px; padding: 16px; margin-bottom: 20px;">
-                                                <div style="color: #374151; font-size: 14px; line-height: 1.6; font-style: italic;">"{message}"</div>
+                                            <!-- Quick Context -->
+                                            <div style="background-color: #F9FAFB; border-radius: 6px; padding: 12px; margin-bottom: 16px;">
+                                                <div style="color: #374151; font-size: 13px; line-height: 1.5; font-style: italic;">"{message}"</div>
                                             </div>
                                             
-                                            <!-- CTA Button -->
-                                            <table width="100%" cellpadding="0" cellspacing="0">
+                                            <!-- Action Buttons -->
+                                            <table cellpadding="0" cellspacing="0">
                                                 <tr>
-                                                    <td>
-                                                        <a href="https://nudgelead.com/dashboard?lead={lead_id}" style="display: block; background-color: #0F4C3A; color: #FFFFFF; padding: 12px 20px; text-decoration: none; border-radius: 6px; font-size: 15px; font-weight: 600; text-align: center;">Send This Follow-Up</a>
-                                                    </td>
-                                                </tr>
-                                                <tr>
-                                                    <td style="padding-top: 12px; text-align: center;">
-                                                        <a href="https://nudgelead.com/dashboard?lead={lead_id}&action=contacted" style="color: #6B7280; font-size: 13px; text-decoration: none;">Already contacted? Mark as done</a>
-                                                    </td>
+                                                    {action_buttons}
                                                 </tr>
                                             </table>
                                         </td>
@@ -3389,7 +3396,7 @@ def generate_email_html(user_name: str, leads: List[dict], suggested_messages: L
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Your Morning Follow-Up Brief</title>
+    <title>Today's Momentum Session</title>
 </head>
 <body style="margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background-color: #F3F4F6; -webkit-font-smoothing: antialiased;">
     <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #F3F4F6; padding: 40px 16px;">
@@ -3409,70 +3416,55 @@ def generate_email_html(user_name: str, leads: List[dict], suggested_messages: L
                         </td>
                     </tr>
                     
-                    <!-- Executive Framing Section -->
+                    <!-- Momentum Session Header -->
                     <tr>
                         <td style="padding: 32px 32px 8px 32px;">
-                            <div style="color: #374151; font-size: 16px; line-height: 1.6;">Good morning, {first_name}.</div>
+                            <div style="display: inline-block; background-color: #FEF3C7; color: #92400E; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 4px; margin-bottom: 12px;">🎯 TODAY'S MOMENTUM SESSION</div>
                         </td>
                     </tr>
                     <tr>
                         <td style="padding: 0 32px 8px 32px;">
-                            <div style="color: #111827; font-size: 24px; font-weight: 600; line-height: 1.4;">You have {due_count} follow-up{plural} ready today.</div>
+                            <div style="color: #111827; font-size: 28px; font-weight: 700; line-height: 1.3;">{total_followups} Follow-Up{plural}</div>
                         </td>
                     </tr>
+                    <tr>
+                        <td style="padding: 0 32px 24px 32px;">
+                            <div style="color: #6B7280; font-size: 16px; line-height: 1.5;">Estimated time: <strong>{estimated_minutes} minute{'s' if estimated_minutes != 1 else ''}</strong></div>
+                        </td>
+                    </tr>
+                    
+                    <!-- Start Session CTA -->
                     <tr>
                         <td style="padding: 0 32px 32px 32px;">
-                            <div style="color: #6B7280; font-size: 15px; line-height: 1.5;">Consistent outreach compounds results.</div>
+                            <a href="https://nudgelead.com/dashboard?momentum=start" style="display: block; background-color: #0F4C3A; color: #FFFFFF; padding: 16px 24px; text-decoration: none; border-radius: 8px; font-size: 16px; font-weight: 600; text-align: center;">Start Session →</a>
                         </td>
                     </tr>
                     
-                    <!-- Lead Priority Cards -->
-                    {leads_html}
-                    
-                    <!-- Momentum Section -->
+                    <!-- Divider -->
                     <tr>
-                        <td style="padding: 8px 32px 0 32px;">
+                        <td style="padding: 0 32px 24px 32px;">
                             <div style="height: 1px; background-color: #E5E7EB;"></div>
                         </td>
                     </tr>
-                    <tr>
-                        <td style="padding: 24px 32px;">
-                            <div style="font-size: 11px; font-weight: 600; color: #6B7280; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px;">Your Momentum</div>
-                            <table width="100%" cellpadding="0" cellspacing="0">
-                                <tr>
-                                    <td style="color: #374151; font-size: 14px; padding: 4px 0;">
-                                        <span style="font-weight: 600;">{due_count}</span> <span style="color: #6B7280;">due today</span>
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <td style="color: #374151; font-size: 14px; padding: 4px 0;">
-                                        <span style="font-weight: 600;">{overdue_count}</span> <span style="color: #6B7280;">overdue</span>
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <td style="color: #374151; font-size: 14px; padding: 4px 0;">
-                                        <span style="font-weight: 600;">{sent_this_week}</span> <span style="color: #6B7280;">sent this week</span>
-                                    </td>
-                                </tr>
-                            </table>
-                        </td>
-                    </tr>
+                    
+                    <!-- Lead Cards -->
+                    {leads_html}
                     
                     <!-- Footer -->
                     <tr>
-                        <td style="padding: 0 32px;">
+                        <td style="padding: 16px 32px;">
                             <div style="height: 1px; background-color: #E5E7EB;"></div>
                         </td>
                     </tr>
                     <tr>
                         <td style="padding: 24px 32px; text-align: center;">
-                            <div style="color: #374151; font-size: 14px; font-style: italic; margin-bottom: 4px;">The right message. The right time.</div>
+                            <div style="color: #374151; font-size: 14px; margin-bottom: 4px;">Stay consistent. Build momentum.</div>
                             <div style="color: #6B7280; font-size: 14px;">— NudgeLead</div>
                         </td>
                     </tr>
                     <tr>
                         <td style="padding: 0 32px 32px 32px; text-align: center;">
-                            <div style="color: #9CA3AF; font-size: 12px; line-height: 1.5;">You're receiving this because you have leads due for follow-up.</div>
+                            <div style="color: #9CA3AF; font-size: 12px; line-height: 1.5;">You're receiving this because you have follow-ups scheduled.</div>
                         </td>
                     </tr>
                     
