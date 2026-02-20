@@ -60,6 +60,11 @@ function AppRouter() {
           <Admin />
         </ProtectedRoute>
       } />
+      <Route path="/follow-up" element={
+        <ProtectedRoute>
+          <FollowUp />
+        </ProtectedRoute>
+      } />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
