@@ -370,10 +370,10 @@ export const Dashboard = () => {
                       key={lead.lead_id}
                       lead={lead}
                       urgency="today"
-                      onView={handleViewLead}
+                      onEdit={handleEditLead}
+                      onDelete={handleDeleteLead}
                       onAISuggest={handleAISuggest}
-                      onQuickUpdate={handleQuickUpdate}
-                      onLeadUpdate={handleLeadUpdate}
+                      onRefresh={fetchDashboard}
                     />
                   ))}
                 </div>
