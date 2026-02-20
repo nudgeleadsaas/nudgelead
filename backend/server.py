@@ -2067,6 +2067,157 @@ async def undo_followup(
     
     return {"success": True, "message": "Follow-up undone successfully"}
 
+# ============ DRAFT MANAGEMENT ROUTES ============
+
+@api_router.get("/leads/{lead_id}/drafts")
+async def get_lead_drafts(
+    lead_id: str,
+    user: dict = Depends(get_current_user)
+):
+    """
+    Get pre-generated drafts for a lead.
+    If drafts are stale (>72 hours) or missing, regenerate them.
+    """
+    lead = await db.leads.find_one(
+        {"lead_id": lead_id, "user_id": user["user_id"]},
+        {"_id": 0}
+    )
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    
+    now = datetime.now(timezone.utc)
+    needs_refresh = False
+    
+    # Check if drafts exist
+    if not lead.get("next_email_draft"):
+        needs_refresh = True
+    
+    # Check if drafts are stale (>72 hours)
+    draft_generated_at = lead.get("draft_generated_at")
+    if draft_generated_at:
+        try:
+            generated_time = datetime.fromisoformat(draft_generated_at.replace("Z", "+00:00"))
+            if generated_time.tzinfo is None:
+                generated_time = generated_time.replace(tzinfo=timezone.utc)
+            hours_old = (now - generated_time).total_seconds() / 3600
+            if hours_old > 72:
+                needs_refresh = True
+        except:
+            needs_refresh = True
+    else:
+        needs_refresh = True
+    
+    # Regenerate if needed
+    if needs_refresh:
+        drafts = await generate_followup_drafts(lead, user)
+        
+        # Update lead with new drafts
+        await db.leads.update_one(
+            {"lead_id": lead_id},
+            {"$set": {
+                "next_email_draft": drafts["email_draft"],
+                "next_text_draft": drafts["text_draft"],
+                "next_phone_script": drafts["phone_script"],
+                "draft_generated_at": now.isoformat(),
+                "draft_reason": drafts["reason"]
+            }}
+        )
+        
+        # Track analytics
+        await db.analytics_events.insert_one({
+            "event_id": f"evt_{uuid.uuid4().hex[:12]}",
+            "event_name": "draft_pregenerated",
+            "user_id": user["user_id"],
+            "lead_id": lead_id,
+            "trigger": "on_demand",
+            "created_at": now.isoformat()
+        })
+        
+        return {
+            "email_draft": drafts["email_draft"],
+            "text_draft": drafts["text_draft"],
+            "phone_script": drafts["phone_script"],
+            "reason": drafts["reason"],
+            "generated_at": now.isoformat(),
+            "freshly_generated": True
+        }
+    
+    return {
+        "email_draft": lead.get("next_email_draft", ""),
+        "text_draft": lead.get("next_text_draft", ""),
+        "phone_script": lead.get("next_phone_script", ""),
+        "reason": lead.get("draft_reason", ""),
+        "generated_at": lead.get("draft_generated_at"),
+        "freshly_generated": False
+    }
+
+@api_router.post("/leads/{lead_id}/drafts/refresh")
+async def refresh_lead_drafts(
+    lead_id: str,
+    user: dict = Depends(get_current_user)
+):
+    """
+    Force regenerate drafts for a lead.
+    """
+    lead = await db.leads.find_one(
+        {"lead_id": lead_id, "user_id": user["user_id"]},
+        {"_id": 0}
+    )
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    
+    now = datetime.now(timezone.utc)
+    drafts = await generate_followup_drafts(lead, user)
+    
+    # Update lead with new drafts
+    await db.leads.update_one(
+        {"lead_id": lead_id},
+        {"$set": {
+            "next_email_draft": drafts["email_draft"],
+            "next_text_draft": drafts["text_draft"],
+            "next_phone_script": drafts["phone_script"],
+            "draft_generated_at": now.isoformat(),
+            "draft_reason": drafts["reason"]
+        }}
+    )
+    
+    # Track analytics
+    await db.analytics_events.insert_one({
+        "event_id": f"evt_{uuid.uuid4().hex[:12]}",
+        "event_name": "draft_pregenerated",
+        "user_id": user["user_id"],
+        "lead_id": lead_id,
+        "trigger": "manual_refresh",
+        "created_at": now.isoformat()
+    })
+    
+    return {
+        "email_draft": drafts["email_draft"],
+        "text_draft": drafts["text_draft"],
+        "phone_script": drafts["phone_script"],
+        "reason": drafts["reason"],
+        "generated_at": now.isoformat()
+    }
+
+@api_router.post("/leads/{lead_id}/drafts/track-format-switch")
+async def track_format_switch(
+    lead_id: str,
+    from_format: str,
+    to_format: str,
+    user: dict = Depends(get_current_user)
+):
+    """Track when user switches between draft formats."""
+    await db.analytics_events.insert_one({
+        "event_id": f"evt_{uuid.uuid4().hex[:12]}",
+        "event_name": "draft_format_switched",
+        "user_id": user["user_id"],
+        "lead_id": lead_id,
+        "from_format": from_format,
+        "to_format": to_format,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    })
+    return {"success": True}
+
 # ============ MOMENTUM MODE ROUTES ============
 
 # In-memory storage for active momentum sessions
