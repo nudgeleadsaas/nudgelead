@@ -3547,9 +3547,13 @@ async def _send_daily_summary_to_user(user_id: str) -> dict:
         msg = await generate_ai_message_for_lead(lead, user.get("name", "there"))
         suggested_messages.append(msg)
     
-    # Generate email content with new Executive Brief design
+    # Calculate momentum session stats
+    total_followups = len(leads) + overdue_count
+    estimated_minutes = max(1, round(total_followups * 90 / 60)) if total_followups > 0 else 0
+    
+    # Generate Momentum Mode email content
     user_name = user.get("name", "there")
-    email_subject = "Your Morning Follow-Up Brief"
+    email_subject = f"{total_followups} Follow-Ups Today ({estimated_minutes} Minutes)"
     html_content = generate_email_html(user_name, leads, suggested_messages, overdue_count, sent_this_week)
     text_content = generate_email_text(user_name, leads, suggested_messages, overdue_count, sent_this_week)
     
