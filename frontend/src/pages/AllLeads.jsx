@@ -146,6 +146,26 @@ export const AllLeads = () => {
     setIsLeadModalOpen(true);
   };
 
+  const handleEditLead = (lead) => {
+    setEditingLead(lead);
+    setIsLeadModalOpen(true);
+  };
+
+  const handleDeleteLead = async (leadId) => {
+    if (!window.confirm("Are you sure you want to delete this lead?")) {
+      return;
+    }
+    
+    try {
+      await axios.delete(`${API}/leads/${leadId}`, { withCredentials: true });
+      toast.success("Lead deleted successfully");
+      fetchLeads();
+    } catch (error) {
+      console.error("Error deleting lead:", error);
+      toast.error("Failed to delete lead");
+    }
+  };
+
   if (isLoading || !user) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#FAFAF9]">
