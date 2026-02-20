@@ -279,6 +279,43 @@ class ActivityLogEntry(BaseModel):
     metadata: Optional[dict] = None
     created_at: str
 
+# ============ EMAIL FOLLOW-UP PAGE MODELS ============
+
+class EmailFollowUpDraft(BaseModel):
+    draft_id: str
+    lead_id: str
+    user_id: str
+    ai_message_email: str  # Full email message
+    ai_message_text: str   # SMS-style short message
+    ai_message_phone: str  # Phone script
+    ai_reason: str         # Why this follow-up is suggested
+    suggested_next_date: str  # ISO date string
+    fis_score: int = 0  # Follow-up Intelligence Score at time of generation
+    message_type_default: str = "email"  # Default message type
+    status: str = "pending"  # pending, completed, expired
+    created_at: str
+    completed_at: Optional[str] = None
+    expires_at: str  # Drafts expire after 48 hours
+
+class EmailFollowUpResponse(BaseModel):
+    draft_id: str
+    lead_id: str
+    lead_name: str
+    lead_email: Optional[str] = None
+    lead_phone: Optional[str] = None
+    lead_situation: Optional[str] = None
+    lead_context: str
+    ai_message: str
+    ai_reason: str
+    suggested_next_date: str
+    fis_score: int
+    message_type: str
+    created_at: str
+
+class MarkAsSentRequest(BaseModel):
+    message_type: str  # "email" or "text"
+    edited_message: Optional[str] = None
+
 # ============ AUTH HELPERS ============
 
 def hash_password(password: str) -> str:
