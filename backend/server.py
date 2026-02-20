@@ -4401,19 +4401,6 @@ async def setup_admin(request_data: AdminSetupRequest):
         "email": request_data.email
     }
 
-# Include the router in the main app
-app.include_router(api_router)
-
-# ============ ADMIN ROUTER SETUP ============
-from routes.admin import router as admin_router, init_admin_router
-
-# Initialize admin router with database and auth dependency
-init_admin_router(db, get_current_user)
-
-# Include admin router under /api prefix
-app.include_router(admin_router, prefix="/api")
-
-
 # ============ EMAIL FOLLOW-UP PAGE ENDPOINTS ============
 
 async def generate_full_ai_drafts_for_lead(lead: dict, user_name: str) -> dict:
@@ -4819,6 +4806,20 @@ async def track_follow_up_event(
     })
     
     return {"success": True}
+
+
+# Include the router in the main app
+app.include_router(api_router)
+
+# ============ ADMIN ROUTER SETUP ============
+from routes.admin import router as admin_router, init_admin_router
+
+# Initialize admin router with database and auth dependency
+init_admin_router(db, get_current_user)
+
+# Include admin router under /api prefix
+app.include_router(admin_router, prefix="/api")
+
 
 
 app.add_middleware(
