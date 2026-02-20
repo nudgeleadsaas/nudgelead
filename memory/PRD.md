@@ -179,6 +179,25 @@ Build NudgeLead - an AI-powered follow-up assistant for real estate agents that 
 - ✅ Updated `/api/auth/session` endpoint to handle both Emergent Auth sessions AND direct Google OAuth sessions (distinguished by `sess_` prefix)
 - ✅ Cookie domain handling for both nudgelead.com and preview environments
 - ✅ Proper session validation with expiry checking
+- ✅ Fixed redirect URL calculation to use `host` header instead of `referer` (which contained Google URLs)
+
+### Auto-Confirm Follow-Up System (Feb 20, 2026)
+- ✅ **Automatic follow-up confirmation**: When user clicks "Open in Email", "Open in Text", or "Copy Message"
+- ✅ **AI-powered next follow-up scheduling**: Uses GPT-5.2 to recommend optimal next follow-up date based on lead situation, message type, and engagement history
+- ✅ **Fallback scheduling**: Rule-based timing when AI is unavailable
+- ✅ **Message type timing**: SMS = faster follow-up (2-4 days), Email = moderate (3-7 days)
+- ✅ **Toast with Undo**: 6-second toast showing "Follow-up logged. Next touch: [date]" with Undo button
+- ✅ **Full undo functionality**: Restores all previous state (last_contacted, follow_up_date, follow_up_count, contact_status)
+- ✅ **10-second undo window**: Changes persist automatically after window expires
+- ✅ **2-second debounce**: Prevents rapid clicks from creating duplicate entries
+- ✅ **Activity logging**: Tracks followup_sent and followup_undo events
+- ✅ **Analytics events**: Tracks auto_followup_logged and auto_followup_undo for analytics
+- ✅ **FIS score updates**: Triggers Follow-Up Intelligence Score recalculation
+- ✅ **Dashboard refresh**: Automatically refreshes lead data after confirmation
+- ✅ **Backend endpoints**:
+  - `POST /api/leads/{lead_id}/auto-confirm-followup`
+  - `POST /api/leads/{lead_id}/undo-followup`
+- ✅ **Collections created**: `activity_logs`, `analytics_events`
 
 ## Prioritized Backlog
 
