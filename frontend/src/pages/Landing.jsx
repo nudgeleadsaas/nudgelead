@@ -8,24 +8,28 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { 
-  Clock, 
-  Brain, 
-  MessageSquare, 
-  CheckCircle2, 
   ArrowRight, 
   Mail, 
   Lock, 
   User,
-  Zap,
-  Calendar,
-  Users,
-  AlertCircle,
   X,
   Check,
-  Timer,
-  Inbox,
+  CheckCircle2,
+  TrendingUp,
+  Phone,
+  MessageSquare,
+  Zap,
+  Target,
+  Clock,
+  BarChart3,
+  ChevronDown,
+  Play,
+  Edit3,
+  RefreshCw,
   Send,
-  ChevronDown
+  AlertTriangle,
+  Minus,
+  Plus
 } from "lucide-react";
 import axios from "axios";
 
@@ -63,11 +67,38 @@ const AnimatedSection = ({ children, className = "" }) => {
   );
 };
 
+// FAQ Accordion Component
+const FAQItem = ({ question, answer, isOpen, onClick }) => (
+  <motion.div 
+    variants={fadeInUp}
+    className="border-b border-stone-200 last:border-0"
+  >
+    <button
+      onClick={onClick}
+      className="w-full py-6 flex items-center justify-between text-left"
+    >
+      <span className="text-lg font-semibold text-[#1C1917] pr-4">{question}</span>
+      <div className={`w-8 h-8 rounded-full bg-stone-100 flex items-center justify-center flex-shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`}>
+        <ChevronDown className="w-5 h-5 text-[#57534E]" />
+      </div>
+    </button>
+    <motion.div
+      initial={false}
+      animate={{ height: isOpen ? 'auto' : 0, opacity: isOpen ? 1 : 0 }}
+      transition={{ duration: 0.3 }}
+      className="overflow-hidden"
+    >
+      <p className="pb-6 text-[#57534E] leading-relaxed">{answer}</p>
+    </motion.div>
+  </motion.div>
+);
+
 export const Landing = () => {
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [showAuthModal, setShowAuthModal] = useState(false);
+  const [openFAQ, setOpenFAQ] = useState(0);
   
   // Login form state
   const [loginEmail, setLoginEmail] = useState("");
@@ -99,7 +130,6 @@ export const Landing = () => {
 
   const handleGoogleLogin = () => {
     const clientId = "582478940311-sv9n00ndrvplr8o916qog81o7tp4nk1n.apps.googleusercontent.com";
-    // Use current origin for redirect to support both preview and production URLs
     const currentOrigin = window.location.origin;
     const redirectUri = `${currentOrigin}/api/auth/google/callback`;
     const scope = "openid email profile";
@@ -120,7 +150,6 @@ export const Landing = () => {
     e.preventDefault();
     setIsLoading(true);
     try {
-      // Detect browser timezone
       const browserTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
       
       const response = await axios.post(`${API}/auth/login`, {
@@ -142,7 +171,6 @@ export const Landing = () => {
     e.preventDefault();
     setIsLoading(true);
     try {
-      // Detect browser timezone
       const browserTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
       
       const response = await axios.post(`${API}/auth/register`, {
@@ -173,10 +201,33 @@ export const Landing = () => {
     );
   }
 
+  const faqs = [
+    {
+      question: "Is this just a reminder app?",
+      answer: "No. Reminder tools tell you something is due. NudgeLead tells you what to say, when to say it, and tracks how well you execute. It's a complete follow-up execution system."
+    },
+    {
+      question: "Does it send messages automatically?",
+      answer: "No. You stay in control. When you're ready, click Send and it opens directly in your email or text app. You decide what goes out and when."
+    },
+    {
+      question: "Do I need to replace my CRM?",
+      answer: "No. NudgeLead works alongside your CRM. It handles daily execution — the actual follow-up actions — while your CRM continues to store and organize your data."
+    },
+    {
+      question: "What if I prefer to call my leads?",
+      answer: "NudgeLead generates phone follow-up scripts and suggested call timing as well. You'll receive personalized call talking points and structured guidance so your conversations are confident and consistent."
+    },
+    {
+      question: "Why require a credit card?",
+      answer: "Because this is a serious execution system. If it doesn't improve your follow-up discipline within 14 days, cancel anytime. The card requirement ensures you're committed to actually using the tool."
+    }
+  ];
+
   return (
     <div className="min-h-screen bg-[#FAFAF9]">
       {/* Navigation */}
-      <nav className="fixed top-0 left-0 right-0 z-50 bg-[#FAFAF9]/90 backdrop-blur-md border-b border-stone-100">
+      <nav className="fixed top-0 left-0 right-0 z-50 bg-[#FAFAF9]/95 backdrop-blur-md border-b border-stone-100">
         <div className="max-w-6xl mx-auto px-4 sm:px-6">
           <div className="flex items-center justify-between h-16">
             <div className="flex items-center gap-2">
@@ -193,8 +244,8 @@ export const Landing = () => {
               <button onClick={() => scrollToSection('features')} className="text-sm text-[#57534E] hover:text-[#1C1917] transition-colors">
                 Features
               </button>
-              <button onClick={() => scrollToSection('pricing')} className="text-sm text-[#57534E] hover:text-[#1C1917] transition-colors">
-                Pricing
+              <button onClick={() => scrollToSection('faq')} className="text-sm text-[#57534E] hover:text-[#1C1917] transition-colors">
+                FAQ
               </button>
             </div>
             <div className="flex items-center gap-3">
@@ -210,641 +261,763 @@ export const Landing = () => {
                 onClick={() => setShowAuthModal(true)}
                 data-testid="nav-cta-btn"
               >
-                Start Free Trial
+                Start 14-Day Trial
               </Button>
             </div>
           </div>
         </div>
       </nav>
 
-      {/* Hero Section - Optimized for mobile scroll discovery */}
-      <section className="pt-20 pb-8 md:pt-36 md:pb-24 px-4 sm:px-6 min-h-[auto] md:min-h-[85vh] flex flex-col justify-center">
-        <div className="max-w-5xl mx-auto text-center">
+      {/* ===== HERO SECTION ===== */}
+      <section className="pt-24 md:pt-32 pb-16 md:pb-24 px-4 sm:px-6">
+        <div className="max-w-5xl mx-auto">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6 }}
-            className="space-y-4 md:space-y-6"
+            className="text-center space-y-6"
           >
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 md:px-4 md:py-2 bg-[#E8F3F1] rounded-full text-[#0F4C3A] text-xs md:text-sm font-medium">
-              <Clock className="w-3 h-3 md:w-4 md:h-4" />
-              14-Day Free Trial • Then $29/month
-            </div>
-            
-            <h1 className="text-3xl sm:text-5xl md:text-6xl font-bold tracking-tight text-[#1C1917] leading-tight" style={{ fontFamily: 'Manrope, sans-serif' }}>
-              Follow up with every lead.{" "}
-              <span className="text-[#0F4C3A]">Close more deals.</span>
+            <h1 className="text-4xl sm:text-5xl md:text-6xl font-bold tracking-tight text-[#1C1917] leading-[1.1]" style={{ fontFamily: 'Manrope, sans-serif' }}>
+              Your competition is following up.
+              <br />
+              <span className="text-[#0F4C3A]">Are you?</span>
             </h1>
             
-            <p className="text-base sm:text-xl text-[#57534E] max-w-2xl mx-auto leading-relaxed">
-              NudgeLead tells you who to contact today and writes the message for you. Try it free.
+            <p className="text-lg sm:text-xl text-[#57534E] max-w-3xl mx-auto leading-relaxed">
+              Most deals aren't lost because of price. They're lost because someone stopped following up. 
+              NudgeLead is an AI-powered follow-up system that tells you who to contact, what to say, 
+              and when to reach out — so you close more deals and stop leaking income.
             </p>
             
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2 md:pt-4">
+            <div className="flex flex-col items-center gap-3 pt-4">
               <Button 
                 size="lg"
-                className="w-full sm:w-auto bg-[#0F4C3A] hover:bg-[#0d3f30] text-white text-base px-8 h-12 md:h-14 rounded-xl font-semibold shadow-lg shadow-[#0F4C3A]/20"
+                className="bg-[#0F4C3A] hover:bg-[#0d3f30] text-white text-lg px-10 h-14 rounded-xl font-semibold shadow-lg shadow-[#0F4C3A]/20"
                 onClick={() => setShowAuthModal(true)}
                 data-testid="hero-cta-btn"
               >
-                Start Free Trial
+                Start Your 14-Day Trial
                 <ArrowRight className="w-5 h-5 ml-2" />
               </Button>
+              <p className="text-sm text-[#57534E]">
+                Credit card required • Cancel anytime • 2-minute setup
+              </p>
             </div>
-            
-            <p className="text-xs md:text-sm text-[#57534E]">
-              No charge for 14 days. Cancel anytime.
-            </p>
           </motion.div>
-        </div>
-        
-        {/* Scroll Down Indicator - Mobile Only */}
-        <motion.div 
-          className="flex md:hidden flex-col items-center mt-6 pt-4"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 1, duration: 0.5 }}
-        >
-          <button 
-            onClick={() => scrollToSection('problem-section')}
-            className="flex flex-col items-center gap-1 text-[#57534E] hover:text-[#0F4C3A] transition-colors"
+
+          {/* Dashboard Screenshot */}
+          <motion.div
+            initial={{ opacity: 0, y: 40 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.8, delay: 0.3 }}
+            className="mt-16"
           >
-            <span className="text-xs font-medium">See how it works</span>
-            <motion.div
-              animate={{ y: [0, 6, 0] }}
-              transition={{ duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
-            >
-              <ChevronDown className="w-5 h-5" />
-            </motion.div>
-          </button>
-        </motion.div>
-      </section>
-
-      {/* Problem Section - Higher contrast background for mobile scroll visibility */}
-      <section id="problem-section" className="py-12 md:py-24 px-4 sm:px-6 bg-[#F0EBE3]">
-        <div className="max-w-5xl mx-auto">
-          <AnimatedSection className="space-y-8 md:space-y-12">
-            <motion.div variants={fadeInUp} className="text-center space-y-3 md:space-y-4">
-              <h2 className="text-2xl sm:text-4xl font-bold text-[#1C1917]" style={{ fontFamily: 'Manrope, sans-serif' }}>
-                Following up shouldn't feel like a second job
-              </h2>
-              <p className="text-base md:text-lg text-[#57534E] max-w-2xl mx-auto">
-                You're already busy. But leads slip through the cracks, and that costs you money.
-              </p>
-            </motion.div>
-            
-            <div className="grid md:grid-cols-3 gap-6">
-              {[
-                {
-                  icon: Brain,
-                  title: "Mental overload",
-                  description: "Trying to remember who needs a follow-up and when is exhausting."
-                },
-                {
-                  icon: MessageSquare,
-                  title: "Repetitive writing",
-                  description: "Typing the same \"just checking in\" emails over and over wastes time."
-                },
-                {
-                  icon: AlertCircle,
-                  title: "CRMs are bloated",
-                  description: "Traditional CRMs have too many features you don't need and don't use."
-                }
-              ].map((item, index) => (
-                <motion.div
-                  key={index}
-                  variants={fadeInUp}
-                  className="p-6 rounded-2xl bg-stone-50 border border-stone-100"
-                >
-                  <div className="w-12 h-12 rounded-xl bg-red-50 flex items-center justify-center mb-4">
-                    <item.icon className="w-6 h-6 text-red-500" />
+            <p className="text-center text-sm font-medium text-[#0F4C3A] mb-4 uppercase tracking-wide">
+              Your daily revenue protection system.
+            </p>
+            <div className="bg-white rounded-2xl border border-stone-200 shadow-2xl overflow-hidden">
+              {/* Browser chrome */}
+              <div className="bg-stone-100 px-4 py-3 flex items-center gap-2 border-b border-stone-200">
+                <div className="flex gap-1.5">
+                  <div className="w-3 h-3 rounded-full bg-red-400"></div>
+                  <div className="w-3 h-3 rounded-full bg-amber-400"></div>
+                  <div className="w-3 h-3 rounded-full bg-green-400"></div>
+                </div>
+                <div className="flex-1 text-center">
+                  <div className="inline-block bg-white rounded-md px-4 py-1 text-xs text-[#57534E]">
+                    app.nudgelead.com/dashboard
                   </div>
-                  <h3 className="text-lg font-semibold text-[#1C1917] mb-2">{item.title}</h3>
-                  <p className="text-[#57534E]">{item.description}</p>
-                </motion.div>
-              ))}
-            </div>
-          </AnimatedSection>
-        </div>
-      </section>
-
-      {/* Solution Section */}
-      <section className="py-16 md:py-24 px-4 sm:px-6">
-        <div className="max-w-5xl mx-auto">
-          <AnimatedSection className="space-y-12">
-            <motion.div variants={fadeInUp} className="text-center space-y-4">
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-[#E8F3F1] rounded-full text-[#0F4C3A] text-sm font-medium">
-                The Solution
-              </div>
-              <h2 className="text-3xl sm:text-4xl font-bold text-[#1C1917]" style={{ fontFamily: 'Manrope, sans-serif' }}>
-                One simple place for what matters today
-              </h2>
-              <p className="text-lg text-[#57534E] max-w-2xl mx-auto">
-                NudgeLead replaces mental reminders and manual follow-up with a calm, focused dashboard that tells you exactly what to do.
-              </p>
-            </motion.div>
-
-            <motion.div variants={fadeInUp} className="grid md:grid-cols-2 gap-8 items-center">
-              <div className="space-y-6">
-                {[
-                  {
-                    icon: Inbox,
-                    title: "See who needs attention",
-                    description: "Your daily dashboard shows overdue leads, today's follow-ups, and upcoming tasks at a glance."
-                  },
-                  {
-                    icon: Send,
-                    title: "Ready-made message suggestions",
-                    description: "Get contextual follow-up messages you can copy, edit, or send — no more blank page anxiety."
-                  },
-                  {
-                    icon: Timer,
-                    title: "Finish in minutes, not hours",
-                    description: "Complete your daily follow-ups in 5-10 minutes instead of scattered throughout the day."
-                  }
-                ].map((item, index) => (
-                  <div key={index} className="flex gap-4">
-                    <div className="w-10 h-10 rounded-lg bg-[#E8F3F1] flex items-center justify-center flex-shrink-0">
-                      <item.icon className="w-5 h-5 text-[#0F4C3A]" />
-                    </div>
-                    <div>
-                      <h3 className="font-semibold text-[#1C1917] mb-1">{item.title}</h3>
-                      <p className="text-sm text-[#57534E]">{item.description}</p>
-                    </div>
-                  </div>
-                ))}
+                </div>
               </div>
               
-              {/* Mock Dashboard Preview */}
-              <div className="bg-white rounded-2xl border border-stone-200 shadow-xl p-6 space-y-4">
-                <div className="flex items-center gap-2 text-sm text-[#57534E]">
-                  <span className="font-medium text-[#1C1917]">Today's Dashboard</span>
-                </div>
-                <div className="grid grid-cols-3 gap-3">
-                  <div className="bg-stone-50 rounded-xl p-4 text-center">
-                    <div className="text-2xl font-bold text-[#1C1917]">24</div>
-                    <div className="text-xs text-[#57534E]">Total Leads</div>
-                  </div>
-                  <div className="bg-amber-50 rounded-xl p-4 text-center">
-                    <div className="text-2xl font-bold text-amber-600">5</div>
-                    <div className="text-xs text-[#57534E]">Due Today</div>
-                  </div>
-                  <div className="bg-red-50 rounded-xl p-4 text-center">
-                    <div className="text-2xl font-bold text-red-500">2</div>
-                    <div className="text-xs text-[#57534E]">Overdue</div>
-                  </div>
-                </div>
-                <div className="space-y-2 pt-2">
-                  <div className="text-xs font-medium text-[#57534E] uppercase tracking-wide">Follow up today</div>
-                  {["Sarah M. — Actively looking", "Mike R. — Looking soon", "Jennifer L. — Referral"].map((name, i) => (
-                    <div key={i} className="flex items-center justify-between p-3 bg-stone-50 rounded-lg">
-                      <span className="text-sm text-[#1C1917]">{name}</span>
-                      <Button size="sm" variant="ghost" className="h-7 text-xs text-[#0F4C3A]">
-                        Nudge
-                      </Button>
+              {/* Mock Dashboard */}
+              <div className="p-6 md:p-8 bg-[#FAFAF9]">
+                <div className="flex flex-col md:flex-row gap-6">
+                  {/* Momentum Session Card */}
+                  <div className="flex-1 bg-[#0F4C3A] rounded-xl p-6 text-white">
+                    <div className="flex items-center gap-2 mb-4">
+                      <Zap className="w-5 h-5" />
+                      <span className="text-sm font-medium opacity-80 uppercase tracking-wide">Today's Momentum Session</span>
                     </div>
-                  ))}
-                </div>
-              </div>
-            </motion.div>
-          </AnimatedSection>
-        </div>
-      </section>
-
-      {/* AI Message Preview Section */}
-      <section className="py-16 md:py-24 px-4 sm:px-6 bg-white">
-        <div className="max-w-5xl mx-auto">
-          <AnimatedSection className="space-y-12">
-            <motion.div variants={fadeInUp} className="text-center space-y-4">
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-[#E8F3F1] rounded-full text-[#0F4C3A] text-sm font-medium">
-                <Zap className="w-4 h-4" />
-                AI-Powered Messages
-              </div>
-              <h2 className="text-3xl sm:text-4xl font-bold text-[#1C1917]" style={{ fontFamily: 'Manrope, sans-serif' }}>
-                Stop typing the same emails over and over
-              </h2>
-              <p className="text-lg text-[#57534E] max-w-2xl mx-auto">
-                Add a quick note about your lead, and NudgeLead writes personalized follow-up messages for you. Just copy, edit if needed, and send.
-              </p>
-            </motion.div>
-
-            <motion.div variants={fadeInUp} className="grid md:grid-cols-2 gap-8 items-start">
-              {/* Lead Note Input */}
-              <div className="space-y-4">
-                <div className="bg-stone-50 rounded-2xl border border-stone-200 p-6 space-y-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-[#0F4C3A] flex items-center justify-center text-white font-semibold text-sm">
-                      MR
-                    </div>
-                    <div>
-                      <div className="font-semibold text-[#1C1917]">Marcus Rodriguez</div>
-                      <div className="text-sm text-[#57534E]">marcus.r@email.com</div>
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    <div className="text-xs font-medium text-[#57534E] uppercase tracking-wide">Your Note</div>
-                    <div className="bg-white rounded-xl p-4 border border-stone-200 text-[#1C1917]">
-                      "Interested in buying a home in a few months. Looking at 3-4 bedroom houses in the Westside area. Budget around $650k. First-time buyer."
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 text-sm text-[#57534E]">
-                    <Calendar className="w-4 h-4" />
-                    <span>Last contacted: 5 days ago</span>
-                  </div>
-                </div>
-                <div className="flex items-center justify-center gap-2 text-[#0F4C3A] font-medium">
-                  <ArrowRight className="w-5 h-5" />
-                  <span>AI generates your message</span>
-                </div>
-              </div>
-
-              {/* AI Generated Message Preview */}
-              <div className="bg-white rounded-2xl border border-stone-200 shadow-xl overflow-hidden">
-                <div className="bg-gradient-to-r from-[#0F4C3A] to-[#1a6b52] p-4">
-                  <div className="flex items-center gap-2 text-white">
-                    <Zap className="w-5 h-5" />
-                    <span className="font-semibold">AI-Generated Follow-Up</span>
-                  </div>
-                </div>
-                <div className="p-6 space-y-4">
-                  <div className="space-y-1">
-                    <div className="text-xs font-medium text-[#A8A29E] uppercase tracking-wide">To</div>
-                    <div className="text-[#1C1917] font-medium">Marcus Rodriguez</div>
-                  </div>
-                  <div className="space-y-1">
-                    <div className="text-xs font-medium text-[#A8A29E] uppercase tracking-wide">Subject</div>
-                    <div className="text-[#1C1917] font-medium">Quick update on Westside homes in your price range</div>
-                  </div>
-                  <div className="space-y-1">
-                    <div className="text-xs font-medium text-[#A8A29E] uppercase tracking-wide">Message</div>
-                    <div className="bg-stone-50 rounded-xl p-4 text-[#57534E] text-sm leading-relaxed space-y-3">
-                      <p>Hi Marcus,</p>
-                      <p>Hope you're doing well! I wanted to check in since we last spoke about your home search. I know you mentioned looking for a 3-4 bedroom in the Westside area around $650k — great news, a few new listings just hit the market that could be a perfect fit.</p>
-                      <p>Since you're planning to buy in the next few months, now's actually a great time to get pre-approved if you haven't already. It'll put you in a stronger position when you find the right place.</p>
-                      <p>Would you have 15 minutes this week to catch up? I'd love to share what's available and answer any questions.</p>
-                      <p>Best,<br />Amanda Chen</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3 pt-2">
-                    <Button size="sm" className="bg-[#0F4C3A] hover:bg-[#0d3f30] text-white rounded-lg">
-                      <Send className="w-4 h-4 mr-2" />
-                      Copy Message
-                    </Button>
-                    <Button size="sm" variant="outline" className="rounded-lg border-stone-200">
-                      Regenerate
+                    <div className="text-3xl font-bold mb-1">3 Follow-Ups</div>
+                    <div className="text-sm opacity-70 mb-6">~4 mins to complete</div>
+                    <Button className="bg-white text-[#0F4C3A] hover:bg-stone-100 font-semibold">
+                      Start Session
+                      <ArrowRight className="w-4 h-4 ml-2" />
                     </Button>
                   </div>
+                  
+                  {/* FIS Score Card */}
+                  <div className="flex-1 bg-white rounded-xl border border-stone-200 p-6">
+                    <div className="flex items-center justify-between mb-4">
+                      <span className="text-sm font-medium text-[#57534E] uppercase tracking-wide">Follow-Up Intelligence Score</span>
+                      <TrendingUp className="w-5 h-5 text-emerald-500" />
+                    </div>
+                    <div className="flex items-baseline gap-3 mb-2">
+                      <span className="text-5xl font-bold text-[#1C1917]">87</span>
+                      <span className="text-emerald-500 font-semibold">+5</span>
+                    </div>
+                    <div className="inline-block px-3 py-1 bg-emerald-100 text-emerald-700 text-sm font-semibold rounded-full">
+                      Strong Performer
+                    </div>
+                  </div>
+                </div>
+                
+                {/* AI Message Preview */}
+                <div className="mt-6 bg-white rounded-xl border border-stone-200 p-6">
+                  <div className="flex items-center gap-2 mb-4">
+                    <MessageSquare className="w-5 h-5 text-[#0F4C3A]" />
+                    <span className="text-sm font-medium text-[#57534E]">AI-Generated Follow-Up</span>
+                  </div>
+                  <div className="bg-stone-50 rounded-lg p-4 text-sm text-[#57534E]">
+                    <p className="mb-2"><strong>To:</strong> Sarah Mitchell</p>
+                    <p>"Hi Sarah, I wanted to follow up on our conversation about the Westside property. I know you mentioned wanting to schedule a second viewing..."</p>
+                  </div>
                 </div>
               </div>
-            </motion.div>
-
-            <motion.div variants={fadeInUp} className="text-center">
-              <Button 
-                size="lg"
-                className="bg-[#0F4C3A] hover:bg-[#0d3f30] text-white text-base px-8 h-14 rounded-xl font-semibold shadow-lg shadow-[#0F4C3A]/20"
-                onClick={() => setShowAuthModal(true)}
-              >
-                Try AI Messages Free for 14 Days
-                <ArrowRight className="w-5 h-5 ml-2" />
-              </Button>
-            </motion.div>
-          </AnimatedSection>
-        </div>
-      </section>
-
-      {/* How It Works */}
-      <section id="how-it-works" className="py-16 md:py-24 px-4 sm:px-6 bg-white">
-        <div className="max-w-5xl mx-auto">
-          <AnimatedSection className="space-y-12">
-            <motion.div variants={fadeInUp} className="text-center space-y-4">
-              <h2 className="text-3xl sm:text-4xl font-bold text-[#1C1917]" style={{ fontFamily: 'Manrope, sans-serif' }}>
-                How it works
-              </h2>
-              <p className="text-lg text-[#57534E]">
-                Three simple steps to start converting more leads
-              </p>
-            </motion.div>
-
-            <div className="grid md:grid-cols-3 gap-8">
-              {[
-                {
-                  step: "1",
-                  title: "Sign Up in Seconds",
-                  description: "Enter your info + card to start your free trial. No charge for 14 days.",
-                  icon: User
-                },
-                {
-                  step: "2",
-                  title: "Automate Your Follow-Ups",
-                  description: "NudgeLead reminds you who to contact and when. Never forget a lead again.",
-                  icon: Calendar
-                },
-                {
-                  step: "3",
-                  title: "Convert More Leads",
-                  description: "See results immediately. Continue for just $29/month after your trial.",
-                  icon: Send
-                }
-              ].map((item, index) => (
-                <motion.div
-                  key={index}
-                  variants={fadeInUp}
-                  className="relative"
-                >
-                  <div className="text-center space-y-4">
-                    <div className="w-16 h-16 mx-auto rounded-2xl bg-[#E8F3F1] flex items-center justify-center">
-                      <item.icon className="w-7 h-7 text-[#0F4C3A]" />
-                    </div>
-                    <div className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-[#0F4C3A] text-white text-sm font-bold">
-                      {item.step}
-                    </div>
-                    <h3 className="text-xl font-semibold text-[#1C1917]">{item.title}</h3>
-                    <p className="text-[#57534E]">{item.description}</p>
-                  </div>
-                </motion.div>
-              ))}
             </div>
-          </AnimatedSection>
+          </motion.div>
         </div>
       </section>
 
-      {/* Dashboard Positioning */}
-      <section className="py-16 md:py-24 px-4 sm:px-6 bg-[#0F4C3A]">
-        <div className="max-w-4xl mx-auto text-center">
-          <AnimatedSection className="space-y-6">
-            <motion.h2 variants={fadeInUp} className="text-3xl sm:text-4xl font-bold text-white" style={{ fontFamily: 'Manrope, sans-serif' }}>
-              An at-a-glance snapshot — not another analytics tool
-            </motion.h2>
-            <motion.p variants={fadeInUp} className="text-lg text-[#A7C4BC] max-w-2xl mx-auto">
-              No charts. No pipelines. No reports. Just instant clarity on what matters today so you can take action, not analyze data.
-            </motion.p>
-            <motion.div variants={fadeInUp} className="flex flex-wrap justify-center gap-4 pt-4">
-              {["No analytics dashboards", "No sales pipelines", "No complex reports"].map((item, i) => (
-                <div key={i} className="flex items-center gap-2 px-4 py-2 bg-white/10 rounded-full text-white text-sm">
-                  <X className="w-4 h-4 text-red-400" />
-                  {item}
-                </div>
-              ))}
-            </motion.div>
-          </AnimatedSection>
-        </div>
-      </section>
-
-      {/* Features Section */}
-      <section id="features" className="py-16 md:py-24 px-4 sm:px-6">
-        <div className="max-w-5xl mx-auto">
-          <AnimatedSection className="space-y-12">
-            <motion.div variants={fadeInUp} className="text-center space-y-4">
-              <h2 className="text-3xl sm:text-4xl font-bold text-[#1C1917]" style={{ fontFamily: 'Manrope, sans-serif' }}>
-                Features that save you time
-              </h2>
-              <p className="text-lg text-[#57534E]">
-                Every feature is designed for one purpose: get you back to what you do best
-              </p>
-            </motion.div>
-
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {[
-                {
-                  icon: Zap,
-                  title: "At-a-glance dashboard",
-                  description: "See everything important in seconds — overdue, today, upcoming."
-                },
-                {
-                  icon: Calendar,
-                  title: "Daily follow-up reminders",
-                  description: "Know exactly who needs attention today without thinking about it."
-                },
-                {
-                  icon: MessageSquare,
-                  title: "Message suggestions",
-                  description: "AI-powered message ideas so you don't have to start from scratch."
-                },
-                {
-                  icon: Users,
-                  title: "Simple categorization",
-                  description: "Tag leads by situation — actively looking, browsing, referral, etc."
-                },
-                {
-                  icon: CheckCircle2,
-                  title: "Works with your tools",
-                  description: "Copy messages to any email client, CRM, or messaging app."
-                },
-                {
-                  icon: Clock,
-                  title: "5-minute daily routine",
-                  description: "Complete all your follow-ups in a single focused session."
-                }
-              ].map((feature, index) => (
-                <motion.div
-                  key={index}
-                  variants={fadeInUp}
-                  className="p-6 rounded-2xl bg-white border border-stone-100 hover:border-[#0F4C3A]/20 hover:shadow-lg transition-all duration-300"
-                >
-                  <div className="w-12 h-12 rounded-xl bg-[#E8F3F1] flex items-center justify-center mb-4">
-                    <feature.icon className="w-6 h-6 text-[#0F4C3A]" />
-                  </div>
-                  <h3 className="text-lg font-semibold text-[#1C1917] mb-2">{feature.title}</h3>
-                  <p className="text-[#57534E] text-sm">{feature.description}</p>
-                </motion.div>
-              ))}
-            </div>
-          </AnimatedSection>
-        </div>
-      </section>
-
-      {/* Who It's For */}
-      <section className="py-16 md:py-24 px-4 sm:px-6 bg-white">
-        <div className="max-w-5xl mx-auto">
-          <AnimatedSection className="space-y-12">
-            <motion.div variants={fadeInUp} className="text-center space-y-4">
-              <h2 className="text-3xl sm:text-4xl font-bold text-[#1C1917]" style={{ fontFamily: 'Manrope, sans-serif' }}>
-                Is NudgeLead for you?
-              </h2>
-            </motion.div>
-
-            <div className="grid md:grid-cols-2 gap-8">
-              <motion.div variants={fadeInUp} className="p-8 rounded-2xl bg-[#E8F3F1] border border-[#0F4C3A]/10">
-                <div className="flex items-center gap-2 mb-6">
-                  <Check className="w-6 h-6 text-[#0F4C3A]" />
-                  <h3 className="text-xl font-semibold text-[#0F4C3A]">Perfect for</h3>
-                </div>
-                <ul className="space-y-4">
-                  {[
-                    "Real estate agents managing multiple leads",
-                    "Contractors juggling project inquiries",
-                    "Consultants with ongoing client touchpoints",
-                    "Small business owners handling inbound leads",
-                    "Solo professionals who hate traditional CRMs"
-                  ].map((item, i) => (
-                    <li key={i} className="flex items-start gap-3">
-                      <CheckCircle2 className="w-5 h-5 text-[#0F4C3A] flex-shrink-0 mt-0.5" />
-                      <span className="text-[#1C1917]">{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </motion.div>
-
-              <motion.div variants={fadeInUp} className="p-8 rounded-2xl bg-stone-50 border border-stone-200">
-                <div className="flex items-center gap-2 mb-6">
-                  <X className="w-6 h-6 text-[#57534E]" />
-                  <h3 className="text-xl font-semibold text-[#57534E]">Not designed for</h3>
-                </div>
-                <ul className="space-y-4">
-                  {[
-                    "Large enterprise sales teams",
-                    "Complex multi-stage sales pipelines",
-                    "Teams needing detailed analytics & reporting",
-                    "Organizations requiring team permissions"
-                  ].map((item, i) => (
-                    <li key={i} className="flex items-start gap-3">
-                      <X className="w-5 h-5 text-[#A8A29E] flex-shrink-0 mt-0.5" />
-                      <span className="text-[#57534E]">{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </motion.div>
-            </div>
-          </AnimatedSection>
-        </div>
-      </section>
-
-      {/* Pricing Section */}
-      <section id="pricing" className="py-16 md:py-24 px-4 sm:px-6">
-        <div className="max-w-3xl mx-auto">
+      {/* ===== THE HIDDEN INCOME LEAK ===== */}
+      <section className="py-20 md:py-28 px-4 sm:px-6 bg-[#1C1917]">
+        <div className="max-w-4xl mx-auto">
           <AnimatedSection className="space-y-8">
             <motion.div variants={fadeInUp} className="text-center space-y-4">
-              <h2 className="text-3xl sm:text-4xl font-bold text-[#1C1917]" style={{ fontFamily: 'Manrope, sans-serif' }}>
-                Simple, Transparent Pricing
+              <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold text-white leading-tight" style={{ fontFamily: 'Manrope, sans-serif' }}>
+                You're not losing leads.
+                <br />
+                <span className="text-[#E8F3F1]">You're losing follow-up consistency.</span>
               </h2>
-              <p className="text-lg text-[#57534E] max-w-xl mx-auto">
-                Start your 14-day free trial and see how much easier lead follow-up can be. After the trial, your subscription automatically continues at $29/month. Cancel anytime — no surprises.
-              </p>
             </motion.div>
+            
+            <motion.p variants={fadeInUp} className="text-lg text-stone-400 text-center max-w-2xl mx-auto">
+              Warm leads go cold fast. If you manage 40–100 leads at any given time and miss follow-ups 
+              on just 10–20% of them, that's thousands in potential income quietly disappearing.
+            </motion.p>
 
-            <motion.div variants={fadeInUp} className="bg-white rounded-3xl border border-stone-200 shadow-xl overflow-hidden">
-              <div className="p-8 text-center border-b border-stone-100">
-                <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#E8F3F1] rounded-full text-[#0F4C3A] text-sm font-medium mb-4">
-                  14-Day Free Trial
-                </div>
-                <div className="flex items-baseline justify-center gap-1 mb-2">
-                  <span className="text-5xl font-bold text-[#1C1917]">$29</span>
-                  <span className="text-xl text-[#57534E]">/month</span>
-                </div>
-                <p className="text-[#57534E]">after your free trial ends</p>
+            <motion.div variants={fadeInUp} className="pt-8">
+              <div className="text-center mb-6">
+                <span className="text-sm font-semibold text-emerald-400 uppercase tracking-wide">Your competitors are:</span>
               </div>
-              <div className="p-8 space-y-4">
+              <div className="grid md:grid-cols-3 gap-4">
                 {[
-                  { text: "Save Time", desc: "Automatic follow-up reminders keep you on track" },
-                  { text: "Never Lose a Lead", desc: "Keep your contacts organized and prioritized" },
-                  { text: "Boost Conversions", desc: "Know exactly who to follow up with and when" },
-                  { text: "AI Message Suggestions", desc: "Get personalized messages in seconds" },
-                  { text: "Unlimited Leads", desc: "No caps on your growth" }
-                ].map((feature, i) => (
-                  <div key={i} className="flex items-start gap-3">
-                    <CheckCircle2 className="w-5 h-5 text-[#0F4C3A] flex-shrink-0 mt-0.5" />
-                    <div>
-                      <span className="text-[#1C1917] font-medium">{feature.text}</span>
-                      <span className="text-[#57534E]"> — {feature.desc}</span>
-                    </div>
+                  "Sending the extra message",
+                  "Making the extra call",
+                  "Staying top of mind"
+                ].map((item, i) => (
+                  <div key={i} className="flex items-center gap-3 bg-white/5 rounded-xl px-5 py-4">
+                    <Check className="w-5 h-5 text-emerald-400 flex-shrink-0" />
+                    <span className="text-white font-medium">{item}</span>
                   </div>
                 ))}
               </div>
-              <div className="p-8 bg-stone-50">
-                <Button 
-                  size="lg"
-                  className="w-full bg-[#0F4C3A] hover:bg-[#0d3f30] text-white h-14 rounded-xl font-semibold text-base"
-                  onClick={() => setShowAuthModal(true)}
-                  data-testid="pricing-cta-btn"
-                >
-                  Start Free Trial
-                  <ArrowRight className="w-5 h-5 ml-2" />
-                </Button>
-                <p className="text-center text-sm text-[#57534E] mt-4">
-                  Enter your card now. No charge until your trial ends.
-                </p>
-              </div>
+            </motion.div>
+
+            <motion.p variants={fadeInUp} className="text-center text-stone-400 pt-6 text-lg">
+              Consistency compounds. Inconsistent follow-up compounds too — <em>just in the wrong direction.</em>
+            </motion.p>
+          </AnimatedSection>
+        </div>
+      </section>
+
+      {/* ===== WHY CRMs DON'T FIX THIS ===== */}
+      <section className="py-20 md:py-28 px-4 sm:px-6">
+        <div className="max-w-5xl mx-auto">
+          <AnimatedSection className="space-y-12">
+            <motion.div variants={fadeInUp} className="text-center space-y-4">
+              <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold text-[#1C1917]" style={{ fontFamily: 'Manrope, sans-serif' }}>
+                CRMs organize deals.
+                <br />
+                <span className="text-[#57534E]">They don't ensure execution.</span>
+              </h2>
+            </motion.div>
+
+            <div className="grid md:grid-cols-2 gap-8 items-center">
+              <motion.div variants={fadeInUp} className="space-y-6">
+                <p className="text-lg text-[#57534E]">You still:</p>
+                <div className="space-y-4">
+                  {[
+                    "Forget who's due",
+                    "Delay follow-ups",
+                    "Overthink what to write",
+                    "Let \"tomorrow\" turn into next week"
+                  ].map((item, i) => (
+                    <div key={i} className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-full bg-red-100 flex items-center justify-center flex-shrink-0">
+                        <X className="w-4 h-4 text-red-500" />
+                      </div>
+                      <span className="text-[#1C1917] font-medium">{item}</span>
+                    </div>
+                  ))}
+                </div>
+              </motion.div>
+
+              <motion.div variants={fadeInUp} className="bg-[#E8F3F1] rounded-2xl p-8">
+                <div className="space-y-6">
+                  <div className="flex items-start gap-4">
+                    <div className="w-12 h-12 rounded-xl bg-[#0F4C3A] flex items-center justify-center flex-shrink-0">
+                      <Target className="w-6 h-6 text-white" />
+                    </div>
+                    <div>
+                      <h3 className="text-xl font-bold text-[#1C1917] mb-2">CRMs track data.</h3>
+                      <p className="text-[#57534E]">They store information but don't tell you what to do with it.</p>
+                    </div>
+                  </div>
+                  <div className="border-t border-[#0F4C3A]/10 pt-6">
+                    <div className="flex items-start gap-4">
+                      <div className="w-12 h-12 rounded-xl bg-[#0F4C3A] flex items-center justify-center flex-shrink-0">
+                        <Zap className="w-6 h-6 text-white" />
+                      </div>
+                      <div>
+                        <h3 className="text-xl font-bold text-[#0F4C3A] mb-2">NudgeLead drives daily action.</h3>
+                        <p className="text-[#57534E]">It tells you exactly who to contact, when, and what to say.</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </motion.div>
+            </div>
+          </AnimatedSection>
+        </div>
+      </section>
+
+      {/* ===== THE DAILY REVENUE ENGINE ===== */}
+      <section id="how-it-works" className="py-20 md:py-28 px-4 sm:px-6 bg-white">
+        <div className="max-w-5xl mx-auto">
+          <AnimatedSection className="space-y-12">
+            <motion.div variants={fadeInUp} className="text-center space-y-4">
+              <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold text-[#1C1917]" style={{ fontFamily: 'Manrope, sans-serif' }}>
+                Every morning, NudgeLead builds
+                <br />
+                <span className="text-[#0F4C3A]">your Momentum Session.</span>
+              </h2>
+            </motion.div>
+
+            <div className="grid md:grid-cols-2 gap-12 items-center">
+              <motion.div variants={fadeInUp} className="space-y-6">
+                <p className="text-lg text-[#57534E]">When you log in, you see:</p>
+                <div className="space-y-5">
+                  {[
+                    "Exactly how many follow-ups are due",
+                    "How long it will take",
+                    "The message ready to send",
+                    "A single \"Start Session\" button"
+                  ].map((item, i) => (
+                    <div key={i} className="flex items-center gap-4">
+                      <div className="w-10 h-10 rounded-xl bg-[#E8F3F1] flex items-center justify-center flex-shrink-0">
+                        <Check className="w-5 h-5 text-[#0F4C3A]" />
+                      </div>
+                      <span className="text-[#1C1917] font-medium text-lg">{item}</span>
+                    </div>
+                  ))}
+                </div>
+                
+                <div className="pt-6 space-y-2">
+                  <p className="text-[#57534E] font-medium">No digging.</p>
+                  <p className="text-[#57534E] font-medium">No sorting.</p>
+                  <p className="text-[#57534E] font-medium">No decision fatigue.</p>
+                  <p className="text-[#0F4C3A] font-bold text-lg">Just execution.</p>
+                </div>
+              </motion.div>
+
+              {/* Momentum Session Screenshot */}
+              <motion.div variants={fadeInUp}>
+                <div className="bg-[#0F4C3A] rounded-2xl p-8 shadow-2xl">
+                  <div className="flex items-center gap-2 mb-6">
+                    <div className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center">
+                      <Zap className="w-5 h-5 text-white" />
+                    </div>
+                    <div>
+                      <div className="text-white/60 text-xs uppercase tracking-wide">Today's Momentum Session</div>
+                      <div className="text-white/60 text-xs">Ready to execute</div>
+                    </div>
+                  </div>
+                  <div className="text-white text-4xl font-bold mb-1">2 follow-ups</div>
+                  <div className="flex items-center gap-2 text-white/70 mb-8">
+                    <Clock className="w-4 h-4" />
+                    <span>~3 mins</span>
+                  </div>
+                  <Button className="w-full bg-white text-[#0F4C3A] hover:bg-stone-100 h-12 font-semibold text-lg">
+                    <Play className="w-5 h-5 mr-2" />
+                    Start Session
+                  </Button>
+                </div>
+              </motion.div>
+            </div>
+          </AnimatedSection>
+        </div>
+      </section>
+
+      {/* ===== WHAT ACTUALLY INCREASES YOUR INCOME ===== */}
+      <section className="py-20 md:py-28 px-4 sm:px-6 bg-[#F5F3EF]">
+        <div className="max-w-4xl mx-auto">
+          <AnimatedSection className="space-y-12">
+            <motion.div variants={fadeInUp} className="text-center space-y-4">
+              <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold text-[#1C1917]" style={{ fontFamily: 'Manrope, sans-serif' }}>
+                There are only three ways
+                <br />
+                to grow sales income:
+              </h2>
+            </motion.div>
+
+            <motion.div variants={fadeInUp} className="grid md:grid-cols-3 gap-6">
+              {[
+                { num: "1", title: "More leads", desc: "What most chase" },
+                { num: "2", title: "Higher close rate", desc: "Harder to improve" },
+                { num: "3", title: "Faster pipeline velocity", desc: "Often overlooked" }
+              ].map((item, i) => (
+                <div key={i} className="bg-white rounded-2xl p-6 border border-stone-200">
+                  <div className="w-10 h-10 rounded-full bg-[#E8F3F1] flex items-center justify-center text-[#0F4C3A] font-bold mb-4">
+                    {item.num}
+                  </div>
+                  <h3 className="text-xl font-bold text-[#1C1917] mb-1">{item.title}</h3>
+                  <p className="text-sm text-[#57534E]">{item.desc}</p>
+                </div>
+              ))}
+            </motion.div>
+
+            <motion.div variants={fadeInUp} className="text-center space-y-4 pt-4">
+              <p className="text-lg text-[#57534E]">
+                Most salespeople chase more leads.
+              </p>
+              <p className="text-xl text-[#1C1917] font-semibold">
+                Elite operators improve follow-up consistency — which increases close rate <em>and</em> pipeline velocity.
+              </p>
+              <p className="text-[#0F4C3A] font-bold text-lg pt-2">
+                NudgeLead strengthens the lever most people ignore.
+              </p>
             </motion.div>
           </AnimatedSection>
         </div>
       </section>
 
-      {/* FAQ Section */}
-      <section className="py-16 md:py-24 px-4 sm:px-6 bg-white">
-        <div className="max-w-3xl mx-auto">
-          <AnimatedSection className="space-y-8">
+      {/* ===== NEVER MISS A MESSAGE OPPORTUNITY ===== */}
+      <section id="features" className="py-20 md:py-28 px-4 sm:px-6">
+        <div className="max-w-5xl mx-auto">
+          <AnimatedSection className="space-y-12">
             <motion.div variants={fadeInUp} className="text-center space-y-4">
-              <h2 className="text-3xl sm:text-4xl font-bold text-[#1C1917]" style={{ fontFamily: 'Manrope, sans-serif' }}>
+              <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold text-[#1C1917]" style={{ fontFamily: 'Manrope, sans-serif' }}>
+                Follow up without hesitation.
+              </h2>
+              <p className="text-lg text-[#57534E] max-w-2xl mx-auto">
+                When it's time to reach out, NudgeLead drafts a follow-up message based on 
+                your notes, lead history, and context.
+              </p>
+            </motion.div>
+
+            <div className="grid md:grid-cols-2 gap-8 items-start">
+              {/* Actions */}
+              <motion.div variants={fadeInUp} className="space-y-6">
+                <p className="text-lg text-[#57534E]">You can:</p>
+                <div className="space-y-4">
+                  {[
+                    { icon: Send, label: "Send", desc: "Opens directly in your email or text app" },
+                    { icon: Edit3, label: "Edit", desc: "Customize the message to your voice" },
+                    { icon: RefreshCw, label: "Regenerate", desc: "Get a fresh AI-written version" }
+                  ].map((item, i) => (
+                    <div key={i} className="flex items-start gap-4 p-4 bg-white rounded-xl border border-stone-200">
+                      <div className="w-10 h-10 rounded-lg bg-[#E8F3F1] flex items-center justify-center flex-shrink-0">
+                        <item.icon className="w-5 h-5 text-[#0F4C3A]" />
+                      </div>
+                      <div>
+                        <h4 className="font-semibold text-[#1C1917]">{item.label}</h4>
+                        <p className="text-sm text-[#57534E]">{item.desc}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="bg-[#E8F3F1] rounded-xl p-4 mt-6">
+                  <p className="text-[#0F4C3A] font-medium">
+                    You stay in control. AI removes friction.
+                  </p>
+                </div>
+              </motion.div>
+
+              {/* Message Preview */}
+              <motion.div variants={fadeInUp}>
+                <div className="bg-white rounded-2xl border border-stone-200 shadow-xl overflow-hidden">
+                  <div className="bg-stone-50 px-6 py-4 border-b border-stone-200">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-full bg-[#0F4C3A] flex items-center justify-center text-white font-semibold">
+                        SM
+                      </div>
+                      <div>
+                        <div className="font-semibold text-[#1C1917]">Sarah Mitchell</div>
+                        <div className="text-sm text-[#57534E]">Actively looking • Westside area</div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="p-6 space-y-4">
+                    <div>
+                      <div className="text-xs font-medium text-[#A8A29E] uppercase tracking-wide mb-2">Notes</div>
+                      <p className="text-sm text-[#57534E] bg-stone-50 rounded-lg p-3">
+                        "Interested in 3-4 bedroom homes. Budget $650k. Preapproved. Wants to move by summer."
+                      </p>
+                    </div>
+                    <div>
+                      <div className="text-xs font-medium text-[#A8A29E] uppercase tracking-wide mb-2">Draft Message</div>
+                      <div className="bg-[#E8F3F1] rounded-lg p-4 text-[#1C1917] text-sm leading-relaxed">
+                        <p>Hi Sarah,</p>
+                        <p className="mt-2">I wanted to follow up and share a few new listings that just hit the market in the Westside area — all 3-4 bedrooms within your budget...</p>
+                      </div>
+                    </div>
+                    <div className="flex gap-3 pt-2">
+                      <Button className="bg-[#0F4C3A] hover:bg-[#0d3f30] text-white flex-1">
+                        <Send className="w-4 h-4 mr-2" />
+                        Send
+                      </Button>
+                      <Button variant="outline" className="border-stone-200">
+                        <Edit3 className="w-4 h-4 mr-2" />
+                        Edit
+                      </Button>
+                      <Button variant="outline" className="border-stone-200">
+                        <RefreshCw className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </motion.div>
+            </div>
+          </AnimatedSection>
+        </div>
+      </section>
+
+      {/* ===== PHONE FOLLOW-UPS ===== */}
+      <section className="py-20 md:py-28 px-4 sm:px-6 bg-white">
+        <div className="max-w-5xl mx-auto">
+          <AnimatedSection className="space-y-12">
+            <div className="grid md:grid-cols-2 gap-12 items-center">
+              <motion.div variants={fadeInUp} className="space-y-6">
+                <h2 className="text-3xl sm:text-4xl font-bold text-[#1C1917]" style={{ fontFamily: 'Manrope, sans-serif' }}>
+                  Prefer calling your leads?
+                </h2>
+                <p className="text-lg text-[#57534E]">
+                  NudgeLead also generates phone follow-up scripts.
+                </p>
+                <p className="text-[#57534E]">
+                  If you'd rather pick up the phone, you'll receive:
+                </p>
+                <div className="space-y-4">
+                  {[
+                    "A suggested call follow-up date",
+                    "A personalized call script based on your notes",
+                    "A recommended next touchpoint after the call"
+                  ].map((item, i) => (
+                    <div key={i} className="flex items-center gap-3">
+                      <Phone className="w-5 h-5 text-[#0F4C3A]" />
+                      <span className="text-[#1C1917]">{item}</span>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-[#57534E] pt-4">
+                  Whether you email, text, or call — NudgeLead gives you the structure and messaging to stay consistent.
+                </p>
+              </motion.div>
+
+              <motion.div variants={fadeInUp}>
+                <div className="bg-stone-50 rounded-2xl p-6 border border-stone-200">
+                  <div className="flex items-center gap-3 mb-6">
+                    <div className="w-12 h-12 rounded-xl bg-[#0F4C3A] flex items-center justify-center">
+                      <Phone className="w-6 h-6 text-white" />
+                    </div>
+                    <div>
+                      <div className="font-semibold text-[#1C1917]">Phone Script</div>
+                      <div className="text-sm text-[#57534E]">For: Mike Johnson</div>
+                    </div>
+                  </div>
+                  <div className="space-y-3 text-sm text-[#57534E]">
+                    <div className="flex items-start gap-3">
+                      <span className="text-[#0F4C3A] font-bold">1.</span>
+                      <span>Open with: "Hi Mike, this is [Name] from [Company]. Is now a good time for a quick chat?"</span>
+                    </div>
+                    <div className="flex items-start gap-3">
+                      <span className="text-[#0F4C3A] font-bold">2.</span>
+                      <span>Reference previous conversation about pre-approval timeline</span>
+                    </div>
+                    <div className="flex items-start gap-3">
+                      <span className="text-[#0F4C3A] font-bold">3.</span>
+                      <span>Ask: "Have you had a chance to review the listings I sent?"</span>
+                    </div>
+                    <div className="flex items-start gap-3">
+                      <span className="text-[#0F4C3A] font-bold">4.</span>
+                      <span>Offer to schedule in-person showing this week</span>
+                    </div>
+                  </div>
+                </div>
+              </motion.div>
+            </div>
+          </AnimatedSection>
+        </div>
+      </section>
+
+      {/* ===== FOLLOW-UP INTELLIGENCE SCORE ===== */}
+      <section className="py-20 md:py-28 px-4 sm:px-6 bg-[#0F4C3A]">
+        <div className="max-w-5xl mx-auto">
+          <AnimatedSection className="space-y-12">
+            <motion.div variants={fadeInUp} className="text-center space-y-4">
+              <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold text-white" style={{ fontFamily: 'Manrope, sans-serif' }}>
+                What gets measured improves.
+              </h2>
+            </motion.div>
+
+            <div className="grid md:grid-cols-2 gap-12 items-center">
+              <motion.div variants={fadeInUp} className="space-y-6">
+                <p className="text-lg text-[#A7C4BC]">NudgeLead tracks:</p>
+                <div className="space-y-4">
+                  {[
+                    "On-time follow-ups",
+                    "Overdue leads",
+                    "Completion rate",
+                    "Weekly improvement trends"
+                  ].map((item, i) => (
+                    <div key={i} className="flex items-center gap-3">
+                      <BarChart3 className="w-5 h-5 text-emerald-400" />
+                      <span className="text-white font-medium">{item}</span>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-[#A7C4BC] pt-4">
+                  You receive a Follow-Up Intelligence Score and status level such as:
+                </p>
+                <div className="inline-block bg-emerald-500/20 text-emerald-300 px-4 py-2 rounded-full font-bold">
+                  Elite Operator
+                </div>
+                <p className="text-[#A7C4BC]">
+                  This turns follow-up into a measurable performance system — not guesswork.
+                </p>
+              </motion.div>
+
+              {/* FIS Screenshot */}
+              <motion.div variants={fadeInUp}>
+                <div className="bg-white rounded-2xl p-8">
+                  <div className="flex items-center justify-between mb-6">
+                    <span className="text-sm font-medium text-[#57534E] uppercase tracking-wide">Follow-Up Intelligence Score</span>
+                    <div className="flex items-center gap-1 text-emerald-500 font-semibold">
+                      <TrendingUp className="w-4 h-4" />
+                      <span>+8</span>
+                    </div>
+                  </div>
+                  <div className="text-center mb-6">
+                    <div className="text-7xl font-bold text-[#1C1917]">100</div>
+                    <div className="inline-block mt-3 px-4 py-2 bg-emerald-100 text-emerald-700 text-sm font-bold rounded-full">
+                      Elite Operator
+                    </div>
+                  </div>
+                  <div className="space-y-3 text-sm">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[#57534E]">On-Time Rate</span>
+                      <span className="font-semibold text-[#1C1917]">98%</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[#57534E]">Overdue</span>
+                      <span className="font-semibold text-emerald-600">0</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[#57534E]">Weekly Completion</span>
+                      <span className="font-semibold text-[#1C1917]">12/12</span>
+                    </div>
+                  </div>
+                  <div className="mt-6 pt-4 border-t border-stone-100">
+                    <p className="text-sm text-[#57534E]">
+                      <strong className="text-[#0F4C3A]">Tip:</strong> Maintain consistency to keep your elite status.
+                    </p>
+                  </div>
+                </div>
+              </motion.div>
+            </div>
+          </AnimatedSection>
+        </div>
+      </section>
+
+      {/* ===== REAL ROI ===== */}
+      <section className="py-20 md:py-28 px-4 sm:px-6">
+        <div className="max-w-4xl mx-auto">
+          <AnimatedSection className="space-y-12">
+            <motion.div variants={fadeInUp} className="text-center space-y-4">
+              <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold text-[#1C1917]" style={{ fontFamily: 'Manrope, sans-serif' }}>
+                You don't need dramatic improvement.
+                <br />
+                <span className="text-[#0F4C3A]">You need consistent execution.</span>
+              </h2>
+            </motion.div>
+
+            <motion.div variants={fadeInUp} className="bg-[#E8F3F1] rounded-2xl p-8 md:p-12">
+              <p className="text-lg text-[#1C1917] text-center mb-8">
+                If one additional follow-up per week leads to:
+              </p>
+              <div className="grid md:grid-cols-2 gap-6 max-w-2xl mx-auto mb-8">
+                <div className="bg-white rounded-xl p-6 text-center">
+                  <div className="text-3xl font-bold text-[#0F4C3A] mb-2">+1</div>
+                  <div className="text-[#57534E]">Extra appointment per month</div>
+                </div>
+                <div className="bg-white rounded-xl p-6 text-center">
+                  <div className="text-3xl font-bold text-[#0F4C3A] mb-2">+1</div>
+                  <div className="text-[#57534E]">Additional closed deal per quarter</div>
+                </div>
+              </div>
+              <p className="text-xl text-[#0F4C3A] font-bold text-center">
+                NudgeLead pays for itself many times over.
+              </p>
+            </motion.div>
+
+            <motion.div variants={fadeInUp} className="text-center space-y-2 pt-4">
+              <p className="text-lg text-[#57534E]">This is not about doing more.</p>
+              <p className="text-2xl font-bold text-[#1C1917]">It's about missing less.</p>
+            </motion.div>
+          </AnimatedSection>
+        </div>
+      </section>
+
+      {/* ===== WHO IT'S FOR ===== */}
+      <section className="py-20 md:py-28 px-4 sm:px-6 bg-white">
+        <div className="max-w-4xl mx-auto">
+          <AnimatedSection className="space-y-12">
+            <motion.div variants={fadeInUp} className="text-center space-y-4">
+              <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold text-[#1C1917]" style={{ fontFamily: 'Manrope, sans-serif' }}>
+                Built for income-dependent operators.
+              </h2>
+            </motion.div>
+
+            <motion.div variants={fadeInUp} className="grid sm:grid-cols-2 md:grid-cols-3 gap-4">
+              {[
+                "Real estate agents",
+                "Loan officers",
+                "Sales reps",
+                "Consultants",
+                "Founders",
+                "Anyone managing warm leads manually or in a CRM"
+              ].map((item, i) => (
+                <div key={i} className="flex items-center gap-3 p-4 bg-stone-50 rounded-xl">
+                  <CheckCircle2 className="w-5 h-5 text-[#0F4C3A] flex-shrink-0" />
+                  <span className="text-[#1C1917] font-medium">{item}</span>
+                </div>
+              ))}
+            </motion.div>
+
+            <motion.p variants={fadeInUp} className="text-center text-xl text-[#0F4C3A] font-semibold pt-4">
+              If your income depends on follow-up, this system protects it.
+            </motion.p>
+          </AnimatedSection>
+        </div>
+      </section>
+
+      {/* ===== FAQ ===== */}
+      <section id="faq" className="py-20 md:py-28 px-4 sm:px-6 bg-[#FAFAF9]">
+        <div className="max-w-3xl mx-auto">
+          <AnimatedSection className="space-y-12">
+            <motion.div variants={fadeInUp} className="text-center">
+              <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold text-[#1C1917]" style={{ fontFamily: 'Manrope, sans-serif' }}>
                 Frequently Asked Questions
               </h2>
             </motion.div>
 
-            <div className="space-y-4">
-              {[
-                {
-                  question: "Do I need a credit card to start?",
-                  answer: "Yes, we ask for your card upfront to ensure a seamless experience. Your card won't be charged until the 14-day trial ends."
-                },
-                {
-                  question: "What happens after the trial ends?",
-                  answer: "Your subscription automatically continues at $29/month unless canceled. You'll get full access to all features with no interruption."
-                },
-                {
-                  question: "Can I cancel anytime?",
-                  answer: "Absolutely. Cancel anytime during your trial or subscription — no long-term commitment, no questions asked."
-                },
-                {
-                  question: "Is my data secure?",
-                  answer: "Yes. We use industry-standard security practices, including encrypted connections, to protect your data. We do not sell or share your lead data for marketing purposes. Your leads remain yours — always."
-                }
-              ].map((faq, i) => (
-                <motion.div
+            <div className="bg-white rounded-2xl border border-stone-200 divide-y divide-stone-200 overflow-hidden">
+              {faqs.map((faq, i) => (
+                <FAQItem
                   key={i}
-                  variants={fadeInUp}
-                  className="p-6 rounded-2xl bg-stone-50 border border-stone-100"
-                >
-                  <h3 className="text-lg font-semibold text-[#1C1917] mb-2">{faq.question}</h3>
-                  <p className="text-[#57534E]">{faq.answer}</p>
-                </motion.div>
+                  question={faq.question}
+                  answer={faq.answer}
+                  isOpen={openFAQ === i}
+                  onClick={() => setOpenFAQ(openFAQ === i ? -1 : i)}
+                />
               ))}
             </div>
           </AnimatedSection>
         </div>
       </section>
 
-      {/* Final CTA */}
-      <section className="py-16 md:py-24 px-4 sm:px-6 bg-[#0F4C3A]">
+      {/* ===== OFFER ===== */}
+      <section className="py-20 md:py-28 px-4 sm:px-6">
+        <div className="max-w-3xl mx-auto">
+          <AnimatedSection className="space-y-8">
+            <motion.div variants={fadeInUp} className="text-center space-y-4">
+              <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold text-[#1C1917]" style={{ fontFamily: 'Manrope, sans-serif' }}>
+                14 Days to Improve Your Close Rate
+              </h2>
+            </motion.div>
+
+            <motion.div variants={fadeInUp} className="bg-white rounded-3xl border border-stone-200 shadow-xl overflow-hidden">
+              <div className="p-8 md:p-10 space-y-6">
+                <div className="grid sm:grid-cols-2 gap-4">
+                  {[
+                    "Daily Momentum Sessions",
+                    "AI follow-up timing",
+                    "AI-written email and text messages",
+                    "AI-generated phone scripts",
+                    "Direct send functionality",
+                    "Follow-Up Intelligence Score",
+                    "Improvement insights",
+                    "Unlimited leads"
+                  ].map((feature, i) => (
+                    <div key={i} className="flex items-center gap-3">
+                      <Check className="w-5 h-5 text-[#0F4C3A] flex-shrink-0" />
+                      <span className="text-[#1C1917]">{feature}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="bg-stone-50 p-8 md:p-10 border-t border-stone-200">
+                <div className="text-center space-y-4">
+                  <div className="flex items-baseline justify-center gap-2">
+                    <span className="text-4xl font-bold text-[#1C1917]">$29</span>
+                    <span className="text-[#57534E]">/month after trial</span>
+                  </div>
+                  <Button 
+                    size="lg"
+                    className="w-full sm:w-auto bg-[#0F4C3A] hover:bg-[#0d3f30] text-white text-lg px-12 h-14 rounded-xl font-semibold"
+                    onClick={() => setShowAuthModal(true)}
+                    data-testid="offer-cta-btn"
+                  >
+                    Start Your 14-Day Trial
+                    <ArrowRight className="w-5 h-5 ml-2" />
+                  </Button>
+                  <p className="text-sm text-[#57534E]">
+                    Credit card required • Cancel anytime
+                  </p>
+                </div>
+              </div>
+            </motion.div>
+          </AnimatedSection>
+        </div>
+      </section>
+
+      {/* ===== FINAL SECTION ===== */}
+      <section className="py-20 md:py-28 px-4 sm:px-6 bg-[#1C1917]">
         <div className="max-w-3xl mx-auto text-center">
           <AnimatedSection className="space-y-8">
             <motion.div variants={fadeInUp} className="space-y-4">
-              <h2 className="text-3xl sm:text-4xl font-bold text-white" style={{ fontFamily: 'Manrope, sans-serif' }}>
-                Ready to convert more leads?
+              <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold text-white" style={{ fontFamily: 'Manrope, sans-serif' }}>
+                The fortune is in the follow-up.
               </h2>
-              <p className="text-lg text-[#A7C4BC] max-w-xl mx-auto">
-                Start your 14-day free trial today. No charge until your trial ends. Cancel anytime.
+              <p className="text-lg text-stone-400 max-w-xl mx-auto">
+                While others let leads drift…
+                <br />
+                You'll be the one staying consistent.
+              </p>
+              <p className="text-xl text-white font-semibold pt-4">
+                Start protecting your revenue today.
               </p>
             </motion.div>
             
-            <motion.div variants={fadeInUp} className="space-y-3">
+            <motion.div variants={fadeInUp} className="space-y-3 pt-4">
               <Button 
                 size="lg"
-                className="bg-white text-[#0F4C3A] hover:bg-stone-100 text-base px-8 h-14 rounded-xl font-semibold shadow-lg"
+                className="bg-white text-[#0F4C3A] hover:bg-stone-100 text-lg px-10 h-14 rounded-xl font-semibold shadow-lg"
                 onClick={() => setShowAuthModal(true)}
                 data-testid="final-cta-btn"
               >
-                Start Free Trial – Cancel Anytime
+                Start Your 14-Day Trial
                 <ArrowRight className="w-5 h-5 ml-2" />
               </Button>
-              <p className="text-sm text-[#A7C4BC]">
-                Enter your card now. No charge until your trial ends.
-              </p>
             </motion.div>
           </AnimatedSection>
         </div>
       </section>
 
       {/* Footer */}
-      <footer className="py-12 px-4 sm:px-6 border-t border-stone-100">
+      <footer className="py-12 px-4 sm:px-6 border-t border-stone-100 bg-[#FAFAF9]">
         <div className="max-w-5xl mx-auto">
           <div className="flex flex-col md:flex-row items-center justify-between gap-6">
             <div className="flex items-center gap-2">
