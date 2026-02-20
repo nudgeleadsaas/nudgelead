@@ -253,6 +253,34 @@ Build NudgeLead - an AI-powered follow-up assistant for real estate agents that 
   - `POST /api/leads/{lead_id}/drafts/refresh` - Force regenerate
   - `POST /api/leads/{lead_id}/drafts/track-format-switch` - Analytics
 
+### Email Follow-Up Page Flow (Feb 20, 2026)
+- ✅ **New /follow-up page**: Dedicated page for sending follow-ups from daily emails
+- ✅ **Deep-link from emails**: Daily emails now link to `/follow-up?leadId=X&type=email` instead of mailto/sms
+- ✅ **Instant message loading**: AI messages pre-generated during daily email job, stored in `email_followup_drafts` collection
+- ✅ **Zero loading delay**: No AI generation on page load - messages already exist
+- ✅ **Lead info display**: Shows lead name, context, situation, FIS score badge
+- ✅ **"Why Now" section**: AI-generated reason for why this follow-up is timely
+- ✅ **Email/Text toggle**: Switch between formats with instant message update
+- ✅ **Editable message box**: Edit AI-generated message before sending
+- ✅ **Character count**: Shows X/160 for text mode (SMS limit)
+- ✅ **Regenerate button**: Generate new AI message on demand
+- ✅ **Primary action buttons**:
+  - Email mode: "Open in Email App" (mailto: link with pre-filled content)
+  - Text mode: "Open in Messages" (sms: link with pre-filled content)
+- ✅ **Secondary actions**: "Copy to Clipboard", "Mark as Sent"
+- ✅ **Mark as Sent UX**:
+  - Updates follow-up as completed
+  - Schedules next follow-up automatically
+  - Shows success animation: "Nice. Momentum builds consistency."
+  - Redirects to dashboard after 2.5 seconds
+- ✅ **Analytics tracking**: page_loaded, regenerate_clicked, message_edited, copy_clicked, open_email_clicked, open_text_clicked, mark_sent
+- ✅ **Backend endpoints**:
+  - `GET /api/follow-up?leadId=X&type=email` - Get pre-generated draft
+  - `POST /api/follow-up/{draft_id}/regenerate` - Regenerate AI message
+  - `POST /api/follow-up/{draft_id}/mark-sent` - Complete follow-up
+  - `POST /api/follow-up/{draft_id}/track` - Track user events
+- ✅ **Email generation updated**: Daily emails now pre-generate full drafts and link to /follow-up page
+
 ## Prioritized Backlog
 
 ### P0 (Critical) - Done
