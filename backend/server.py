@@ -1637,6 +1637,181 @@ def get_fallback_followup_recommendation(lead: dict, message_type: str) -> dict:
     
     return {"days": base_days, "reason": reason, "ai_powered": False}
 
+async def generate_followup_drafts(lead: dict, user: dict, reason: str = None) -> dict:
+    """
+    Pre-generate follow-up drafts for all formats (email, text, phone script).
+    Returns dict with email_draft, text_draft, phone_script, and reason.
+    """
+    from emergentintegrations.llm.chat import LlmChat, UserMessage
+    import json
+    
+    api_key = os.environ.get("EMERGENT_LLM_KEY")
+    lead_name = f"{lead.get('first_name', '')} {lead.get('last_name', '')}".strip()
+    situation = lead.get("situation", "Unknown")
+    notes = lead.get("notes", "No notes")
+    follow_up_count = lead.get("follow_up_count", 0)
+    last_contacted = lead.get("last_contacted")
+    last_sent = lead.get("last_sent_message", "")
+    user_name = user.get("name", "").split()[0] if user.get("name") else "there"
+    
+    # Calculate days since last contact
+    days_since = "unknown"
+    if last_contacted:
+        try:
+            last_date = datetime.strptime(last_contacted, "%Y-%m-%d")
+            days_since = (datetime.now() - last_date).days
+        except:
+            pass
+    
+    # Determine follow-up reason
+    if not reason:
+        if follow_up_count == 0:
+            reason = "First outreach to establish connection"
+        elif situation == "Actively looking":
+            reason = "Active buyer needs timely follow-up"
+        elif days_since != "unknown" and days_since > 7:
+            reason = f"Re-engage after {days_since} days"
+        else:
+            reason = "Maintain consistent follow-up cadence"
+    
+    system_message = """You are an AI assistant helping real estate agents write follow-up messages.
+Generate THREE versions of a follow-up message for the same lead:
+
+1. EMAIL: Professional but warm, 3-6 sentences, clear call-to-action
+2. TEXT: Direct and concise, 1-3 sentences, casual but professional
+3. PHONE_SCRIPT: Conversational script with opening, transition, and CTA question
+
+All versions should feel aligned in tone and purpose.
+Sign off with the agent's first name only.
+
+Respond ONLY with valid JSON in this exact format:
+{
+  "email_draft": "Full email message here...",
+  "text_draft": "Short text message here...",
+  "phone_script": "Hi [name], this is [agent]... conversational script here...",
+  "reason": "Brief reason for follow-up"
+}"""
+
+    prompt = f"""Generate follow-up messages for this lead:
+
+Lead: {lead_name}
+Situation: {situation}
+Notes: {notes}
+Contact count: {follow_up_count}
+Days since last contact: {days_since}
+Agent name: {user_name}
+Follow-up reason: {reason}
+
+Previous message sent: {last_sent[:200] if last_sent else 'None'}
+
+Create personalized, helpful messages that feel natural and not salesy."""
+
+    try:
+        if not api_key:
+            raise ValueError("No API key")
+        
+        chat = LlmChat(
+            api_key=api_key,
+            session_id=f"draft_gen_{uuid.uuid4().hex[:8]}",
+            system_message=system_message
+        ).with_model("openai", "gpt-5.2")
+        
+        response = await asyncio.wait_for(
+            chat.send_message(UserMessage(text=prompt)),
+            timeout=15.0
+        )
+        
+        # Parse JSON response
+        response_text = response.text.strip()
+        if response_text.startswith("```"):
+            response_text = response_text.split("```")[1]
+            if response_text.startswith("json"):
+                response_text = response_text[4:]
+        response_text = response_text.strip()
+        
+        data = json.loads(response_text)
+        
+        return {
+            "email_draft": data.get("email_draft", ""),
+            "text_draft": data.get("text_draft", ""),
+            "phone_script": data.get("phone_script", ""),
+            "reason": data.get("reason", reason),
+            "ai_powered": True
+        }
+        
+    except Exception as e:
+        logger.warning(f"Draft generation failed: {e}, using fallback")
+        return generate_fallback_drafts(lead, user_name, reason)
+
+def generate_fallback_drafts(lead: dict, user_name: str, reason: str) -> dict:
+    """Generate simple fallback drafts when AI is unavailable"""
+    lead_name = lead.get("first_name", "there")
+    situation = lead.get("situation", "")
+    
+    # Email draft
+    email_draft = f"""Hi {lead_name},
+
+I wanted to check in and see how your real estate search is going. If you have any questions or would like to explore some options, I'm happy to help.
+
+Let me know what works best for you!
+
+{user_name}"""
+
+    # Text draft
+    text_draft = f"Hi {lead_name}, just checking in on your home search. Any questions I can help with? - {user_name}"
+    
+    # Phone script
+    phone_script = f"""Hi {lead_name}, this is {user_name}. I wanted to follow up and see how things are going with your real estate plans. [Pause for response] Great! I'd love to help if you have any questions. What's on your mind?"""
+    
+    return {
+        "email_draft": email_draft,
+        "text_draft": text_draft,
+        "phone_script": phone_script,
+        "reason": reason or "Regular follow-up",
+        "ai_powered": False
+    }
+
+async def pregenerate_lead_drafts(lead_id: str, user_id: str, reason: str = None):
+    """Background task to pre-generate drafts for a lead"""
+    try:
+        lead = await db.leads.find_one({"lead_id": lead_id, "user_id": user_id}, {"_id": 0})
+        if not lead:
+            return
+        
+        user = await db.users.find_one({"user_id": user_id}, {"_id": 0})
+        if not user:
+            return
+        
+        drafts = await generate_followup_drafts(lead, user, reason)
+        now = datetime.now(timezone.utc)
+        
+        # Update lead with drafts
+        await db.leads.update_one(
+            {"lead_id": lead_id},
+            {"$set": {
+                "next_email_draft": drafts["email_draft"],
+                "next_text_draft": drafts["text_draft"],
+                "next_phone_script": drafts["phone_script"],
+                "draft_generated_at": now.isoformat(),
+                "draft_reason": drafts["reason"]
+            }}
+        )
+        
+        # Track analytics
+        await db.analytics_events.insert_one({
+            "event_id": f"evt_{uuid.uuid4().hex[:12]}",
+            "event_name": "draft_pregenerated",
+            "user_id": user_id,
+            "lead_id": lead_id,
+            "ai_powered": drafts.get("ai_powered", False),
+            "created_at": now.isoformat()
+        })
+        
+        logger.info(f"Pre-generated drafts for lead {lead_id}")
+        
+    except Exception as e:
+        logger.error(f"Failed to pre-generate drafts for lead {lead_id}: {e}")
+
 @api_router.post("/leads/{lead_id}/auto-confirm-followup", response_model=AutoConfirmResponse)
 async def auto_confirm_followup(
     lead_id: str,
