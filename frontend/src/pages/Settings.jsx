@@ -265,64 +265,28 @@ export const Settings = () => {
                   Send emails directly from NudgeLead using your Gmail account
                 </p>
               </div>
-              {profile?.gmail_connected ? (
-                <Badge className="bg-green-100 text-green-700">
-                  <Check className="w-3 h-3 mr-1" />
-                  Connected
-                </Badge>
-              ) : (
-                <Badge className="bg-stone-100 text-stone-600">
-                  Not Connected
-                </Badge>
-              )}
+              <Badge className="bg-amber-100 text-amber-700 font-medium">
+                Coming Soon
+              </Badge>
             </div>
 
             <Separator className="my-4" />
 
-            {profile?.gmail_connected ? (
-              <div className="space-y-4">
-                <div className="flex items-center gap-3 p-4 bg-green-50 rounded-xl">
-                  <Mail className="w-5 h-5 text-green-600" />
-                  <div>
-                    <p className="font-medium text-green-700">Gmail is connected</p>
-                    <p className="text-sm text-green-600">You can send emails directly from AI suggestions</p>
-                  </div>
+            <div className="space-y-4">
+              <div className="flex items-start gap-3 p-4 bg-gradient-to-r from-amber-50 to-orange-50 rounded-xl border border-amber-100">
+                <Mail className="w-5 h-5 text-amber-600 mt-0.5" />
+                <div>
+                  <p className="font-medium text-amber-800">Gmail Integration Coming Soon</p>
+                  <p className="text-sm text-amber-700 mt-1">
+                    Send emails directly from NudgeLead using your Gmail account. 
+                    No more copy-paste — just click and send.
+                  </p>
+                  <p className="text-xs text-amber-600 mt-2">
+                    In the meantime, you can copy messages and paste them into your email app.
+                  </p>
                 </div>
-                <Button
-                  variant="outline"
-                  onClick={handleDisconnectGmail}
-                  className="h-10 rounded-xl border-red-200 text-red-600 hover:bg-red-50"
-                  data-testid="disconnect-gmail-btn"
-                >
-                  <Unlink className="w-4 h-4 mr-2" />
-                  Disconnect Gmail
-                </Button>
               </div>
-            ) : (
-              <div className="space-y-4">
-                <div className="flex items-start gap-3 p-4 bg-amber-50 rounded-xl">
-                  <AlertCircle className="w-5 h-5 text-amber-600 mt-0.5" />
-                  <div>
-                    <p className="font-medium text-amber-700">Gmail not connected</p>
-                    <p className="text-sm text-amber-600">
-                      Connect your Gmail to send follow-up emails directly from NudgeLead. 
-                      You can still copy and paste messages without connecting.
-                    </p>
-                  </div>
-                </div>
-                <Button
-                  onClick={handleConnectGmail}
-                  className="h-11 px-6 rounded-xl bg-[#0F4C3A] hover:bg-[#0d3f30]"
-                  data-testid="connect-gmail-btn"
-                >
-                  <Link className="w-4 h-4 mr-2" />
-                  Connect Gmail Account
-                </Button>
-                <p className="text-xs text-[#A8A29E]">
-                  We only request permission to send emails on your behalf. We never read your emails.
-                </p>
-              </div>
-            )}
+            </div>
           </motion.div>
         </div>
       </main>
