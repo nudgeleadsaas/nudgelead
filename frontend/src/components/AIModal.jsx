@@ -128,6 +128,7 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
       
       // Map to drafts format
       setDrafts({
+        email_subject: response.data.email_subject || "",
         email_draft: response.data.message || "",
         text_draft: "",
         phone_script: "",
@@ -135,6 +136,7 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
         freshly_generated: true
       });
       setEditedMessage(response.data.message || "");
+      setEditedSubject(response.data.email_subject || "");
       
     } catch (error) {
       console.error("Error generating suggestion:", error);
