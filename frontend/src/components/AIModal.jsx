@@ -396,6 +396,7 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
   const handleClose = () => {
     setSuggestion(null);
     setEditedMessage("");
+    setEditedSubject("");
     setShowSendForm(false);
     setSelectedTemplate(null);
     setActiveTab("ai");
