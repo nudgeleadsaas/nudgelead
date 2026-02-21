@@ -2266,6 +2266,7 @@ async def get_lead_drafts(
         await db.leads.update_one(
             {"lead_id": lead_id},
             {"$set": {
+                "next_email_subject": drafts.get("email_subject", "Quick follow-up"),
                 "next_email_draft": drafts["email_draft"],
                 "next_text_draft": drafts["text_draft"],
                 "next_phone_script": drafts["phone_script"],
@@ -2285,6 +2286,7 @@ async def get_lead_drafts(
         })
         
         return {
+            "email_subject": drafts.get("email_subject", "Quick follow-up"),
             "email_draft": drafts["email_draft"],
             "text_draft": drafts["text_draft"],
             "phone_script": drafts["phone_script"],
@@ -2294,6 +2296,7 @@ async def get_lead_drafts(
         }
     
     return {
+        "email_subject": lead.get("next_email_subject", "Quick follow-up"),
         "email_draft": lead.get("next_email_draft", ""),
         "text_draft": lead.get("next_text_draft", ""),
         "phone_script": lead.get("next_phone_script", ""),
@@ -2324,6 +2327,7 @@ async def refresh_lead_drafts(
     await db.leads.update_one(
         {"lead_id": lead_id},
         {"$set": {
+            "next_email_subject": drafts.get("email_subject", "Quick follow-up"),
             "next_email_draft": drafts["email_draft"],
             "next_text_draft": drafts["text_draft"],
             "next_phone_script": drafts["phone_script"],
@@ -2343,6 +2347,7 @@ async def refresh_lead_drafts(
     })
     
     return {
+        "email_subject": drafts.get("email_subject", "Quick follow-up"),
         "email_draft": drafts["email_draft"],
         "text_draft": drafts["text_draft"],
         "phone_script": drafts["phone_script"],
