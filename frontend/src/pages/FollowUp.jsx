@@ -92,10 +92,13 @@ export const FollowUp = () => {
       // Set initial message based on type
       if (initialType === "text") {
         setEditedMessage(response.data.ai_message_text || "");
+        setEditedSubject("");
       } else if (initialType === "phone") {
         setEditedMessage(response.data.ai_message_phone || "");
+        setEditedSubject("");
       } else {
         setEditedMessage(response.data.ai_message_email || "");
+        setEditedSubject(response.data.ai_email_subject || "");
       }
     } catch (error) {
       console.error("Error fetching draft:", error);
