@@ -315,6 +315,30 @@ All core features implemented
 - ✅ **Context-aware**: References specific notes, situation, last message
 - ✅ **Fallback scripts**: Quality fallbacks when AI unavailable
 
+### Improved Email/Text Generation (Feb 21, 2026)
+- ✅ **Separate email subject**: AI generates `email_subject` as distinct field (3-8 words)
+- ✅ **Subject line rules**: No spammy language, no ALL CAPS, curiosity-driven
+- ✅ **Good subject examples**: "Still planning to move?", "Quick question about your timeline"
+- ✅ **Email body rules**: Starts with greeting, 3-6 sentences, ends with soft CTA question
+- ✅ **Text message limits**: Under 90 words, casual but professional
+- ✅ **Tone enforcement**: Human, confident, never desperate
+- ✅ **Banned language**: No "just checking in", no fluff
+- ✅ **Frontend updates**:
+  - ✅ AIModal.jsx: Editable Subject Line input for email format
+  - ✅ FollowUp.jsx: Subject input with "SUBJECT" label for email mode
+  - ✅ Both: Subject used in mailto: links
+- ✅ **Backend API updates**:
+  - ✅ `GET /api/leads/{lead_id}/drafts`: Returns `email_subject`
+  - ✅ `POST /api/leads/{lead_id}/drafts/refresh`: Returns `email_subject`
+  - ✅ `GET /api/follow-up`: Returns `ai_email_subject`
+  - ✅ `POST /api/follow-up/{draft_id}/regenerate`: Returns `ai_email_subject`
+- ✅ **Testing**: 100% pass rate (13/13 backend tests + frontend verification)
+
+### Gmail Integration UI (Feb 20, 2026)
+- ✅ **Settings page**: "Coming Soon" banner with descriptive text
+- ✅ **Connect to Gmail button**: Replaced with informational banner
+- ✅ **Future functionality**: Send via Gmail, track opens/responses
+
 ### P1 (High Priority) - Future
 - [ ] Push notifications/email reminders for follow-ups
 - [ ] Bulk actions on leads
