@@ -1677,7 +1677,7 @@ def get_fallback_followup_recommendation(lead: dict, message_type: str) -> dict:
 async def generate_followup_drafts(lead: dict, user: dict, reason: str = None) -> dict:
     """
     Pre-generate follow-up drafts for all formats (email, text, phone script).
-    Returns dict with email_draft, text_draft, phone_script, and reason.
+    Returns dict with email_subject, email_body, text_body, phone_script, and reason.
     """
     from emergentintegrations.llm.chat import LlmChat, UserMessage
     import json
@@ -1721,7 +1721,7 @@ async def generate_followup_drafts(lead: dict, user: dict, reason: str = None) -
     
     # Build lead context for AI
     lead_context = f"""Lead Status:
-- Name: {lead_name}
+- Name: {lead_name} (First name: {first_name})
 - Situation: {situation}
 - Notes: {notes}
 - Follow-up count: {follow_up_count}
@@ -1734,64 +1734,70 @@ async def generate_followup_drafts(lead: dict, user: dict, reason: str = None) -
 - Agent name: {user_name}
 - Follow-up reason: {reason}"""
 
-    system_message = """You are an expert sales communication writer for real estate agents. Generate THREE follow-up message versions.
+    system_message = """You are the AI Follow-Up Engine for NudgeLead. Generate high-converting, natural follow-up messages for real estate leads.
 
-=== EMAIL ===
-Professional but warm, 3-6 sentences, clear call-to-action. Sign with agent's first name.
+=== EMAIL FORMAT ===
+Generate TWO separate fields:
+- "email_subject": 3-8 words max, sparks curiosity or relevance, never generic like "Following up"
+- "email_body": Starts with greeting (e.g., "Hey Jimmy,"), 3-6 sentences, ends with soft CTA question
 
-=== TEXT ===
-Direct and concise, 1-2 sentences max. Casual but professional.
+SUBJECT LINE RULES:
+- 3-8 words only
+- No spammy language, no ALL CAPS, no excessive punctuation, no emojis
+- Focus on relevance or timing
+- Good examples: "Still planning to move?", "Quick question about your timeline", "Homes moving fast right now"
+
+EMAIL BODY RULES:
+- Do NOT include "Subject:" inside the body
+- Start with greeting using first name
+- Professional but warm, confident, calm, helpful
+- Light urgency if timing relevant (30-90 days, active market)
+- Never desperate, no fluff
+- End with soft call to action (question format)
+- Sign with agent's first name only
+
+=== TEXT FORMAT ===
+Generate ONE field only:
+- "text_body": Under 90 words, casual conversational tone, no formatting symbols
+
+TEXT RULES:
+- Direct and concise
+- Casual but professional
+- Light urgency if relevant
+- End with soft CTA question
+- Sign with agent's first name
 
 === PHONE SCRIPT ===
-Generate a CONFIDENT, CONVERSION-FOCUSED phone script. NOT passive. NOT apologetic. NOT generic.
+Generate confident, conversion-focused script with 7 sections:
+1. OPENING: Confident opener assuming relationship
+2. CONTEXT: Reference specific details from notes
+3. ENGAGEMENT QUESTION: Direct, NOT "just checking in"
+4. VALUE REINFORCEMENT: Create natural urgency
+5. NEXT STEP ASK: Assumptive close
+6. OBJECTION HANDLING: 3 quick confident responses
+7. VOICEMAIL: Short, direct version
 
-PHONE SCRIPT MUST INCLUDE ALL 7 SECTIONS:
-
-1. OPENING (confident, assumes relationship):
-"Hey [First Name], it's [Agent] — wanted to quickly follow up on our conversation about [specific topic from notes]."
-
-2. CONTEXT REMINDER (reference specific details):
-"When we last connected, you were looking at [specific need from notes]."
-
-3. ENGAGEMENT QUESTION (direct, not "just checking in"):
-"Where are you at with that right now?"
-
-4. VALUE REINFORCEMENT (create urgency):
-"Most people in your position usually want to lock this in before [relevant trigger - timing, availability, season, rates]."
-
-5. NEXT STEP ASK (assumptive close):
-"Does it make sense to get this scheduled while we're on the phone?" OR "Are you free later today or tomorrow to move forward?"
-
-6. OBJECTION HANDLING (3 quick responses):
-If "I'm busy": "No problem — what's a better time later today or tomorrow?"
-If "Still thinking": "Totally fair — what's the main thing you're weighing right now?"
-If "Need to talk to someone": "Got it — when would be a good time for us to reconnect after that?"
-
-7. VOICEMAIL VERSION (short, direct):
-"Hey [First Name], it's [Agent]. Quick follow-up on [topic]. Call me back at [your number] when you get a chance — or I'll try you again soon."
-
-TONE RULES:
-- Be confident, direct, warm but efficient
-- Assume interest and prior discussion
-- Move toward scheduling or decision
-- NEVER say "just checking in" or "hope you're doing well"
-- NEVER over-apologize or sound uncertain
-- NEVER beg for a response or ramble
-- Sound like a top 10% sales professional
+TONE RULES (ALL FORMATS):
+- Sound human, not corporate
+- Confident, calm, helpful
+- Never desperate or uncertain
+- Never say "just checking in" or "hope you're doing well"
+- End with question format CTA
 
 Output ONLY valid JSON:
 {
-  "email_draft": "Full email...",
-  "text_draft": "Short text...",
-  "phone_script": "OPENING:\\n...\\n\\nCONTEXT:\\n...\\n\\nENGAGEMENT QUESTION:\\n...\\n\\nVALUE REINFORCEMENT:\\n...\\n\\nNEXT STEP:\\n...\\n\\nOBJECTION HANDLING:\\n• If busy: ...\\n• If thinking: ...\\n• If need to consult: ...\\n\\nVOICEMAIL:\\n...",
-  "reason": "Brief reason"
+  "email_subject": "Your 3-8 word subject line",
+  "email_body": "Hey [Name],\\n\\nYour email body starting with greeting...",
+  "text_body": "Your text message under 90 words...",
+  "phone_script": "OPENING:\\n...\\n\\nCONTEXT:\\n...\\n\\nENGAGEMENT QUESTION:\\n...\\n\\nVALUE REINFORCEMENT:\\n...\\n\\nNEXT STEP:\\n...\\n\\nOBJECTION HANDLING:\\n...\\n\\nVOICEMAIL:\\n...",
+  "reason": "Brief reason for follow-up"
 }"""
 
     prompt = f"""Generate follow-up messages for this lead:
 
 {lead_context}
 
-Important context for phone script tone:
+Important context adjustments:
 - If lead is STALE: Increase urgency slightly, be more direct about reconnecting
 - If lead is NEW: Be more consultative, focus on understanding needs
 - If PREVIOUS ATTEMPTS IGNORED: Be slightly more direct, emphasize value
@@ -1824,9 +1830,16 @@ Create messages that feel natural and professional — like a top performer, not
         
         data = json.loads(response_text)
         
+        # Build email_draft combining subject and body for backward compatibility
+        email_subject = data.get("email_subject", "Quick follow-up")
+        email_body = data.get("email_body", "")
+        
         return {
-            "email_draft": data.get("email_draft", ""),
-            "text_draft": data.get("text_draft", ""),
+            "email_subject": email_subject,
+            "email_body": email_body,
+            "email_draft": email_body,  # Backward compatibility
+            "text_body": data.get("text_body", ""),
+            "text_draft": data.get("text_body", ""),  # Backward compatibility
             "phone_script": data.get("phone_script", ""),
             "reason": data.get("reason", reason),
             "ai_powered": True
@@ -1842,35 +1855,40 @@ def generate_fallback_drafts(lead: dict, user_name: str, reason: str) -> dict:
     situation = lead.get("situation", "")
     notes = lead.get("notes", "")
     
-    # Determine context for phone script
+    # Determine context for messages
     if "actively" in situation.lower():
         urgency_trigger = "rates and inventory are shifting quickly"
         context_ref = "your active home search"
+        subject_line = "Still looking for a home?"
     elif "pre-approved" in notes.lower() or "preapproved" in notes.lower():
         urgency_trigger = "your pre-approval window"
         context_ref = "your pre-approval and next steps"
+        subject_line = "Quick question about your timeline"
     elif "looking" in situation.lower():
         urgency_trigger = "the best listings go fast"
         context_ref = "finding the right property"
+        subject_line = "Homes moving fast right now"
     else:
         urgency_trigger = "timing in this market"
         context_ref = "your real estate plans"
+        subject_line = "Want to see what's available?"
     
-    # Email draft - confident, not passive
-    email_draft = f"""Hi {first_name},
+    # Email - separate subject and body
+    email_subject = subject_line
+    email_body = f"""Hey {first_name},
 
-Following up on our conversation about {context_ref}. I've got some updates I think you'll want to hear.
+I've got some updates on {context_ref} I wanted to share with you.
 
-When's a good time for a quick call this week? I'm flexible — just let me know what works.
+The market's been moving — would love to catch up and make sure you're seeing the right opportunities. When works best for a quick call this week?
 
 {user_name}"""
 
-    # Text draft - direct
-    text_draft = f"Hey {first_name}, following up on {context_ref}. Got time for a quick call today or tomorrow? - {user_name}"
+    # Text - under 90 words, casual, ends with question
+    text_body = f"Hey {first_name}, wanted to touch base about {context_ref}. Got a few minutes to chat today or tomorrow? - {user_name}"
     
-    # Phone script - full 7-section format, confident tone
+    # Phone script - full 7-section format
     phone_script = f"""OPENING:
-"Hey {first_name}, it's {user_name} — wanted to quickly follow up on our conversation about {context_ref}."
+"Hey {first_name}, it's {user_name} — wanted to quickly follow up on {context_ref}."
 
 CONTEXT:
 "Last time we spoke, you mentioned [reference specific detail from your notes]. Just wanted to see where things stand."
@@ -1893,8 +1911,11 @@ VOICEMAIL:
 "Hey {first_name}, it's {user_name}. Quick follow-up on {context_ref}. Give me a call back when you get a chance — or I'll try you again soon.\""""
     
     return {
-        "email_draft": email_draft,
-        "text_draft": text_draft,
+        "email_subject": email_subject,
+        "email_body": email_body,
+        "email_draft": email_body,  # Backward compatibility
+        "text_body": text_body,
+        "text_draft": text_body,  # Backward compatibility
         "phone_script": phone_script,
         "reason": reason or "Regular follow-up",
         "ai_powered": False
