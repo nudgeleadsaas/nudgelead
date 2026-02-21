@@ -4793,6 +4793,7 @@ async def get_follow_up_draft(
             "draft_id": f"draft_{uuid.uuid4().hex[:12]}",
             "lead_id": leadId,
             "user_id": user["user_id"],
+            "ai_email_subject": ai_drafts.get("email_subject", "Quick follow-up"),
             "ai_message_email": ai_drafts["email_draft"],
             "ai_message_text": ai_drafts["text_draft"],
             "ai_message_phone": ai_drafts["phone_script"],
