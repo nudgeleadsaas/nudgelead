@@ -452,6 +452,25 @@ export const FollowUp = () => {
           className="mb-4"
         >
           <div className="bg-white rounded-xl border border-stone-200 overflow-hidden">
+            {/* Subject Line (email only) */}
+            {messageType === "email" && (
+              <div className="px-4 py-3 border-b border-stone-100">
+                <label className="text-xs font-medium text-[#57534E] uppercase tracking-wide mb-1.5 block">
+                  Subject
+                </label>
+                <Input
+                  value={editedSubject}
+                  onChange={(e) => {
+                    setEditedSubject(e.target.value);
+                    setHasEdited(true);
+                  }}
+                  placeholder="Email subject line..."
+                  className="border-0 p-0 h-auto text-[#1C1917] font-medium focus-visible:ring-0 bg-transparent"
+                  data-testid="subject-input"
+                />
+              </div>
+            )}
+            
             <Textarea
               value={editedMessage}
               onChange={handleMessageChange}
