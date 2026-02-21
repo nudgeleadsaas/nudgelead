@@ -4838,6 +4838,7 @@ async def get_follow_up_draft(
         "lead_phone": lead.get("phone"),
         "lead_situation": lead.get("situation"),
         "lead_context": lead_context,
+        "ai_email_subject": draft.get("ai_email_subject", "Quick follow-up"),
         "ai_message_email": draft.get("ai_message_email", ""),
         "ai_message_text": draft.get("ai_message_text", ""),
         "ai_message_phone": draft.get("ai_message_phone", ""),
