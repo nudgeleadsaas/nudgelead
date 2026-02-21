@@ -508,11 +508,25 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
                 </div>
               )}
 
+              {/* Email Subject Line (only for email format) */}
+              {format === "email" && (
+                <div>
+                  <Label className="text-sm font-medium text-stone-700 mb-2 block">Subject Line</Label>
+                  <Input
+                    value={editedSubject}
+                    onChange={(e) => setEditedSubject(e.target.value)}
+                    className="border-stone-200 focus:border-[#0F4C3A] focus:ring-[#0F4C3A]/20"
+                    placeholder="Email subject line..."
+                    data-testid="subject-editor"
+                  />
+                </div>
+              )}
+
               {/* Message Editor */}
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <Label className="text-sm font-medium text-stone-700">
-                    {format === "phone" ? "Phone Script" : "Message"}
+                    {format === "phone" ? "Phone Script" : format === "email" ? "Email Body" : "Message"}
                   </Label>
                   <button
                     onClick={handleCopy}
