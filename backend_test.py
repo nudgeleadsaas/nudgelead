@@ -4,7 +4,7 @@ import json
 from datetime import datetime, timedelta
 
 class NudgeLeadAPITester:
-    def __init__(self, base_url="https://ai-followup-dev.preview.emergentagent.com/api"):
+    def __init__(self, base_url="https://sales-nudge.preview.emergentagent.com/api"):
         self.base_url = base_url
         self.session = requests.Session()  # Use session to handle cookies
         self.user_id = None
