@@ -4893,6 +4893,7 @@ async def regenerate_follow_up_draft(
     await db.email_followup_drafts.update_one(
         {"draft_id": draft_id},
         {"$set": {
+            "ai_email_subject": ai_drafts.get("email_subject", "Quick follow-up"),
             "ai_message_email": ai_drafts["email_draft"],
             "ai_message_text": ai_drafts["text_draft"],
             "ai_message_phone": ai_drafts["phone_script"],
@@ -4903,6 +4904,7 @@ async def regenerate_follow_up_draft(
     
     return {
         "success": True,
+        "ai_email_subject": ai_drafts.get("email_subject", "Quick follow-up"),
         "ai_message_email": ai_drafts["email_draft"],
         "ai_message_text": ai_drafts["text_draft"],
         "ai_message_phone": ai_drafts["phone_script"],
