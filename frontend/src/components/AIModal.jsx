@@ -103,6 +103,7 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
       
       // Set initial message based on default format (email)
       setEditedMessage(response.data.email_draft || "");
+      setEditedSubject(response.data.email_subject || "");
       setFormat("email");
       
     } catch (error) {
