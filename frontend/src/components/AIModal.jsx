@@ -163,6 +163,7 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
       // Update message for current format
       if (format === "email") {
         setEditedMessage(response.data.email_draft || "");
+        setEditedSubject(response.data.email_subject || "");
       } else if (format === "text") {
         setEditedMessage(response.data.text_draft || "");
       } else if (format === "phone") {
