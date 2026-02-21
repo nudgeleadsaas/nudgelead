@@ -74,10 +74,13 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
   useEffect(() => {
     if (format === "email") {
       setEditedMessage(drafts.email_draft || "");
+      setEditedSubject(drafts.email_subject || "");
     } else if (format === "text") {
       setEditedMessage(drafts.text_draft || "");
+      setEditedSubject("");
     } else if (format === "phone") {
       setEditedMessage(drafts.phone_script || "");
+      setEditedSubject("");
     }
     
     // Track format switch
