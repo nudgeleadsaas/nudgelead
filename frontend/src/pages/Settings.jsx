@@ -10,13 +10,9 @@ import { Separator } from "@/components/ui/separator";
 import { 
   Settings as SettingsIcon, 
   Mail, 
-  Check, 
   X, 
   Menu, 
-  Save,
-  Link,
-  Unlink,
-  AlertCircle
+  Save
 } from "lucide-react";
 import { toast } from "sonner";
 import axios from "axios";
