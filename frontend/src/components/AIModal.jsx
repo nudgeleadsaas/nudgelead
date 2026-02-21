@@ -39,6 +39,7 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
   
   // Pre-generated drafts
   const [drafts, setDrafts] = useState({
+    email_subject: "",
     email_draft: "",
     text_draft: "",
     phone_script: "",
@@ -46,6 +47,7 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
     freshly_generated: false
   });
   const [editedMessage, setEditedMessage] = useState("");
+  const [editedSubject, setEditedSubject] = useState("");
   
   const [copied, setCopied] = useState(false);
   const [copiedEmail, setCopiedEmail] = useState(false);
