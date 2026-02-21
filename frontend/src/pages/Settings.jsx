@@ -91,29 +91,6 @@ export const Settings = () => {
     }
   };
 
-  const handleConnectGmail = async () => {
-    try {
-      const response = await axios.get(`${API}/gmail/auth-url`, { withCredentials: true });
-      window.location.href = response.data.auth_url;
-    } catch (error) {
-      if (error.response?.status === 400) {
-        toast.error("Gmail integration not configured. Contact support.");
-      } else {
-        toast.error("Failed to start Gmail connection");
-      }
-    }
-  };
-
-  const handleDisconnectGmail = async () => {
-    try {
-      await axios.delete(`${API}/gmail/disconnect`, { withCredentials: true });
-      toast.success("Gmail disconnected");
-      fetchProfile();
-    } catch (error) {
-      toast.error("Failed to disconnect Gmail");
-    }
-  };
-
   if (isLoading || !user) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#FAFAF9]">
