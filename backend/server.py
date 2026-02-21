@@ -4584,8 +4584,19 @@ async def generate_full_ai_drafts_for_lead(lead: dict, user_name: str) -> dict:
         urgency_trigger = "timing in this market"
         context_ref = "your real estate plans"
     
+    # Determine subject line for fallback based on situation
+    if "actively" in situation.lower():
+        fallback_subject = "Still looking for a home?"
+    elif "pre-approved" in notes.lower() or "preapproved" in notes.lower():
+        fallback_subject = "Quick question about your timeline"
+    elif "looking" in situation.lower():
+        fallback_subject = "Homes moving fast right now"
+    else:
+        fallback_subject = "Want to see what's available?"
+    
     # Default fallback messages - confident, not passive
     fallback = {
+        "email_subject": fallback_subject,
         "email_draft": f"Hi {first_name},\n\nFollowing up on our conversation about {context_ref}. I've got some updates I think you'll want to hear.\n\nWhen's a good time for a quick call this week? I'm flexible — just let me know what works.\n\n{agent_first}",
         "text_draft": f"Hey {first_name}, following up on {context_ref}. Got time for a quick call today or tomorrow? - {agent_first}",
         "phone_script": f"""OPENING:
@@ -4623,10 +4634,18 @@ VOICEMAIL:
             system_message="""You are an expert sales communication writer for real estate agents. Generate personalized, CONFIDENT follow-up messages.
 
 === EMAIL ===
-Professional but warm, 3-6 sentences, clear call-to-action. Sign with agent's first name only.
+Generate TWO separate fields:
+- "email_subject": 3-8 words max, sparks curiosity or relevance, never generic like "Following up"
+- "email_draft": Professional but warm body, 3-6 sentences. Do NOT include "Subject:" in body. Sign with agent's first name only.
+
+SUBJECT LINE RULES:
+- 3-8 words only
+- No spammy language, no ALL CAPS, no excessive punctuation, no emojis
+- Focus on relevance or timing
+- Good examples: "Still planning to move?", "Quick question about your timeline", "Homes moving fast right now"
 
 === TEXT (SMS) ===
-Under 160 chars. Direct, casual but professional. No fluff.
+Under 90 words. Direct, casual but professional. No fluff. End with question.
 
 === PHONE SCRIPT ===
 Generate a CONFIDENT, CONVERSION-FOCUSED call script. NOT passive. NOT apologetic. NOT generic.
@@ -4634,27 +4653,12 @@ Generate a CONFIDENT, CONVERSION-FOCUSED call script. NOT passive. NOT apologeti
 REQUIRED 7 SECTIONS:
 
 1. OPENING: Confident, assumes relationship
-Example: "Hey [First Name], it's [Agent] — wanted to quickly follow up on our conversation about [topic]."
-
 2. CONTEXT: Reference specific details from notes
-Example: "When we last connected, you were looking at [specific need]."
-
 3. ENGAGEMENT QUESTION: Direct, NOT "just checking in"
-Example: "Where are you at with that right now?"
-
 4. VALUE REINFORCEMENT: Create natural urgency
-Example: "Most people in your position want to lock this in before [relevant timing trigger]."
-
 5. NEXT STEP ASK: Assumptive close
-Example: "Does it make sense to get this scheduled while we're on the phone?"
-
 6. OBJECTION HANDLING: 3 quick confident responses
-• If "I'm busy": "No problem — what's a better time later today or tomorrow?"
-• If "Still thinking": "Totally fair — what's the main thing you're weighing?"
-• If "Need to consult someone": "Got it — when should we reconnect after that?"
-
-7. VOICEMAIL: Short, direct
-Example: "Hey [Name], it's [Agent]. Quick follow-up on [topic]. Call me back when you get a chance — or I'll try you again soon."
+7. VOICEMAIL: Short, direct version
 
 === TONE RULES ===
 DO: Be confident, direct, warm but efficient. Assume interest. Move toward decision.
@@ -4666,7 +4670,8 @@ One sentence explaining why this follow-up is timely.
 
 Output ONLY valid JSON:
 {
-  "email_draft": "...",
+  "email_subject": "Your 3-8 word subject line",
+  "email_draft": "Hey [Name],\\n\\nYour email body...",
   "text_draft": "...",
   "phone_script": "OPENING:\\n...\\n\\nCONTEXT:\\n...\\n\\nENGAGEMENT QUESTION:\\n...\\n\\nVALUE REINFORCEMENT:\\n...\\n\\nNEXT STEP:\\n...\\n\\nOBJECTION HANDLING:\\n...\\n\\nVOICEMAIL:\\n...",
   "reason": "..."
@@ -4713,6 +4718,7 @@ Create confident, professional messages that a top performer would send."""
             
             parsed = json.loads(response_text)
             return {
+                "email_subject": parsed.get("email_subject", fallback["email_subject"]),
                 "email_draft": parsed.get("email_draft", fallback["email_draft"]),
                 "text_draft": parsed.get("text_draft", fallback["text_draft"]),
                 "phone_script": parsed.get("phone_script", fallback["phone_script"]),
@@ -4720,6 +4726,7 @@ Create confident, professional messages that a top performer would send."""
             }
         except json.JSONDecodeError:
             return {
+                "email_subject": fallback["email_subject"],
                 "email_draft": response[:500] if len(response) > 100 else fallback["email_draft"],
                 "text_draft": fallback["text_draft"],
                 "phone_script": fallback["phone_script"],
