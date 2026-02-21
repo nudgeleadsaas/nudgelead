@@ -204,8 +204,8 @@ export const FollowUp = () => {
       const encodedBody = encodeURIComponent(editedMessage);
       window.location.href = `sms:${cleanPhone}?&body=${encodedBody}`;
     } else if (draftData.lead_email) {
-      // Email link
-      const subject = encodeURIComponent("Following up");
+      // Email link - use the AI-generated subject
+      const subject = encodeURIComponent(editedSubject || "Following up");
       const body = encodeURIComponent(editedMessage);
       window.location.href = `mailto:${draftData.lead_email}?subject=${subject}&body=${body}`;
     }
