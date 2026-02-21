@@ -154,6 +154,7 @@ export const FollowUp = () => {
       
       setDraftData(prev => ({
         ...prev,
+        ai_email_subject: response.data.ai_email_subject,
         ai_message_email: response.data.ai_message_email,
         ai_message_text: response.data.ai_message_text,
         ai_message_phone: response.data.ai_message_phone,
@@ -163,10 +164,13 @@ export const FollowUp = () => {
       // Update current message
       if (messageType === "text") {
         setEditedMessage(response.data.ai_message_text);
+        setEditedSubject("");
       } else if (messageType === "phone") {
         setEditedMessage(response.data.ai_message_phone);
+        setEditedSubject("");
       } else {
         setEditedMessage(response.data.ai_message_email);
+        setEditedSubject(response.data.ai_email_subject || "");
       }
       
       setHasEdited(false);
