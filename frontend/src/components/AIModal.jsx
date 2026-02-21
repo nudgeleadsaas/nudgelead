@@ -359,10 +359,11 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
     if (!lead?.email) return;
 
     const openEmailApp = () => {
-      const timeframe = lead?.target_timeframe;
-      const subjectText = timeframe
-        ? `Checking in about your ${timeframe} timeline`
-        : "Quick follow up";
+      // Use the AI-generated subject if available, otherwise create one from lead context
+      const subjectText = editedSubject || 
+        (lead?.target_timeframe
+          ? `Checking in about your ${lead.target_timeframe} timeline`
+          : "Quick follow up");
 
       const subject = encodeURIComponent(subjectText);
       const body = encodeURIComponent(editedMessage);
