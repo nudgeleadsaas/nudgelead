@@ -4285,6 +4285,7 @@ async def _send_daily_summary_to_user(user_id: str) -> dict:
             "draft_id": f"draft_{uuid.uuid4().hex[:12]}",
             "lead_id": lead.get("lead_id"),
             "user_id": user_id,
+            "ai_email_subject": ai_drafts.get("email_subject", "Quick follow-up"),
             "ai_message_email": ai_drafts["email_draft"],
             "ai_message_text": ai_drafts["text_draft"],
             "ai_message_phone": ai_drafts["phone_script"],
