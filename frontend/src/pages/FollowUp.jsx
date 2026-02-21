@@ -44,6 +44,7 @@ export const FollowUp = () => {
   const [messageType, setMessageType] = useState(initialType);
   const [draftData, setDraftData] = useState(null);
   const [editedMessage, setEditedMessage] = useState("");
+  const [editedSubject, setEditedSubject] = useState("");
   const [hasEdited, setHasEdited] = useState(false);
   
   const editTimeoutRef = useRef(null);
