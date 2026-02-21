@@ -1706,7 +1706,8 @@ async def generate_followup_drafts(lead: dict, user: dict, reason: str = None) -
     is_stale = days_since != "unknown" and days_since > 14
     is_new = follow_up_count == 0
     was_ignored = follow_up_count > 2 and contact_status == "new"
-    missed_meeting = "no show" in notes.lower() or "missed" in notes.lower() or "reschedule" in notes.lower()
+    notes_lower = (notes or "").lower()
+    missed_meeting = "no show" in notes_lower or "missed" in notes_lower or "reschedule" in notes_lower
     
     # Determine follow-up reason
     if not reason:
