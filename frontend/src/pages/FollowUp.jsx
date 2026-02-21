@@ -63,10 +63,13 @@ export const FollowUp = () => {
     if (draftData) {
       if (messageType === "email") {
         setEditedMessage(draftData.ai_message_email || "");
+        setEditedSubject(draftData.ai_email_subject || "");
       } else if (messageType === "text") {
         setEditedMessage(draftData.ai_message_text || "");
+        setEditedSubject("");
       } else if (messageType === "phone") {
         setEditedMessage(draftData.ai_message_phone || "");
+        setEditedSubject("");
       }
       setHasEdited(false);
       
