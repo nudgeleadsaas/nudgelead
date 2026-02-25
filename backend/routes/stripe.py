@@ -57,6 +57,14 @@ class CreateCheckoutRequest(BaseModel):
     plan_id: str = Field(default="monthly", description="Subscription plan ID")
     origin_url: str = Field(..., description="Frontend origin URL for redirects")
 
+class SignupCheckoutRequest(BaseModel):
+    """Combined signup + checkout request for new users"""
+    email: str = Field(..., description="User email")
+    password: str = Field(..., description="User password")
+    name: str = Field(..., description="User full name")
+    plan_id: str = Field(default="monthly", description="Subscription plan ID")
+    origin_url: str = Field(..., description="Frontend origin URL for redirects")
+
 class CheckoutResponse(BaseModel):
     checkout_url: str
     session_id: str
