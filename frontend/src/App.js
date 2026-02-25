@@ -12,6 +12,9 @@ import { Admin } from "@/pages/Admin";
 import { FollowUp } from "@/pages/FollowUp";
 import Privacy from "@/pages/Privacy";
 import Terms from "@/pages/Terms";
+import PricingPage from "@/pages/PricingPage";
+import SubscriptionSuccess from "@/pages/SubscriptionSuccess";
+import SubscriptionCancel from "@/pages/SubscriptionCancel";
 import { AuthCallback } from "@/components/AuthCallback";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 
