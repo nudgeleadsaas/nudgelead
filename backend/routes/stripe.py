@@ -110,13 +110,122 @@ def get_stripe_checkout(request: Request) -> StripeCheckout:
 
 # ============ ENDPOINTS ============
 
+@router.post("/signup-checkout", response_model=CheckoutResponse)
+async def signup_and_checkout(
+    signup_request: SignupCheckoutRequest,
+    request: Request
+):
+    """
+    Combined signup + checkout for new users.
+    1. Creates a pending user account
+    2. Creates Stripe checkout session
+    3. After successful payment, account is activated
+    """
+    import bcrypt
+    
+    # Validate plan
+    plan_id = signup_request.plan_id
+    if plan_id not in SUBSCRIPTION_PLANS:
+        raise HTTPException(status_code=400, detail="Invalid subscription plan")
+    
+    plan = SUBSCRIPTION_PLANS[plan_id]
+    
+    # Check if email already exists
+    existing_user = await db.users.find_one({"email": signup_request.email.lower()})
+    if existing_user:
+        # If user exists but hasn't subscribed, allow them to continue to checkout
+        if existing_user.get("subscription_status") not in ["trialing", "active"]:
+            user = existing_user
+        else:
+            raise HTTPException(
+                status_code=400, 
+                detail="An account with this email already exists. Please sign in."
+            )
+    else:
+        # Create new user with pending status
+        user_id = f"user_{uuid.uuid4().hex[:12]}"
+        hashed_password = bcrypt.hashpw(signup_request.password.encode('utf-8'), bcrypt.gensalt())
+        
+        user = {
+            "user_id": user_id,
+            "email": signup_request.email.lower(),
+            "password": hashed_password.decode('utf-8'),
+            "name": signup_request.name,
+            "role": "user",
+            "subscription_status": "pending",  # Will be activated after payment
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.users.insert_one(user)
+        logger.info(f"Created pending user: {user_id} ({signup_request.email})")
+    
+    # Build success and cancel URLs
+    origin = signup_request.origin_url.rstrip("/")
+    success_url = f"{origin}/subscription/success?session_id={{CHECKOUT_SESSION_ID}}"
+    cancel_url = f"{origin}/subscription/cancel"
+    
+    # Initialize Stripe checkout
+    stripe_checkout = get_stripe_checkout(request)
+    
+    # Create checkout session
+    checkout_req = CheckoutSessionRequest(
+        amount=plan["amount"],
+        currency=plan["currency"],
+        success_url=success_url,
+        cancel_url=cancel_url,
+        metadata={
+            "user_id": user["user_id"],
+            "user_email": signup_request.email.lower(),
+            "user_name": signup_request.name,
+            "plan_id": plan_id,
+            "trial_days": str(plan["trial_days"]),
+            "source": "nudgelead_signup",
+            "is_new_user": "true" if not existing_user else "false"
+        }
+    )
+    
+    try:
+        session: CheckoutSessionResponse = await stripe_checkout.create_checkout_session(checkout_req)
+        
+        # Create payment transaction record
+        transaction = {
+            "transaction_id": f"txn_{uuid.uuid4().hex[:12]}",
+            "user_id": user["user_id"],
+            "user_email": signup_request.email.lower(),
+            "session_id": session.session_id,
+            "plan_id": plan_id,
+            "amount": plan["amount"],
+            "currency": plan["currency"],
+            "status": "pending",
+            "payment_status": "initiated",
+            "metadata": {
+                "plan_name": plan["name"],
+                "trial_days": plan["trial_days"],
+                "signup_flow": True
+            },
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.payment_transactions.insert_one(transaction)
+        
+        logger.info(f"Created signup checkout session {session.session_id} for {signup_request.email}")
+        
+        return CheckoutResponse(
+            checkout_url=session.url,
+            session_id=session.session_id
+        )
+        
+    except Exception as e:
+        logger.error(f"Stripe checkout error: {e}")
+        raise HTTPException(status_code=500, detail="Failed to create checkout session")
+
 @router.post("/checkout", response_model=CheckoutResponse)
 async def create_checkout_session(
     checkout_request: CreateCheckoutRequest,
     request: Request
 ):
     """
-    Create a Stripe checkout session for subscription.
+    Create a Stripe checkout session for existing users.
     Frontend sends origin_url, backend determines price (security critical).
     """
     # Get current user
