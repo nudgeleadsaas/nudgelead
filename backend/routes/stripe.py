@@ -360,6 +360,8 @@ async def get_checkout_status(
         status: CheckoutStatusResponse = await stripe_checkout.get_checkout_status(session_id)
         
         now = datetime.now(timezone.utc)
+        user_id = transaction["user_id"]
+        user_email = transaction["user_email"]
         
         # Update transaction based on Stripe status
         if status.payment_status == "paid":
@@ -378,10 +380,10 @@ async def get_checkout_status(
             trial_end = now + timedelta(days=plan["trial_days"])
             
             await db.subscriptions.update_one(
-                {"user_id": user["user_id"]},
+                {"user_id": user_id},
                 {"$set": {
-                    "user_id": user["user_id"],
-                    "user_email": user["email"],
+                    "user_id": user_id,
+                    "user_email": user_email,
                     "plan_id": transaction["plan_id"],
                     "status": "trialing",
                     "trial_ends_at": trial_end.isoformat(),
@@ -395,9 +397,9 @@ async def get_checkout_status(
                 upsert=True
             )
             
-            # Update user record
+            # Update user record - activate account and set subscription
             await db.users.update_one(
-                {"user_id": user["user_id"]},
+                {"user_id": user_id},
                 {"$set": {
                     "subscription_status": "trialing",
                     "subscription_plan": transaction["plan_id"],
@@ -406,14 +408,18 @@ async def get_checkout_status(
                 }}
             )
             
-            logger.info(f"Subscription activated for user {user['user_id']} - trial until {trial_end}")
+            logger.info(f"Subscription activated for user {user_id} - trial until {trial_end}")
+            
+            # Return user info for auto-login after signup
+            user_record = await db.users.find_one({"user_id": user_id}, {"_id": 0, "password": 0})
             
             return {
                 "status": "paid",
                 "payment_status": "paid",
                 "subscription_status": "trialing",
                 "trial_ends_at": trial_end.isoformat(),
-                "message": "Welcome to NudgeLead Pro! Your 14-day trial has started."
+                "message": "Welcome to NudgeLead Pro! Your 14-day trial has started.",
+                "user": user_record  # For auto-login after signup
             }
             
         elif status.status == "expired":
