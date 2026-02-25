@@ -42,6 +42,14 @@ const SubscriptionSuccess = () => {
         setStatus("success");
         setSubscriptionData(response.data);
         toast.success("Welcome to NudgeLead Pro!");
+        
+        // Auto-login if user data returned (from signup flow)
+        if (response.data.user) {
+          // Small delay to show success state, then redirect
+          setTimeout(() => {
+            navigate("/dashboard", { replace: true });
+          }, 2000);
+        }
         return;
       } else if (response.data.status === "expired") {
         setStatus("error");
