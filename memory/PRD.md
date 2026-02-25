@@ -339,10 +339,24 @@ All core features implemented
 - ✅ **Connect to Gmail button**: Replaced with informational banner
 - ✅ **Future functionality**: Send via Gmail, track opens/responses
 
+### Stripe Payment Integration (Feb 25, 2026)
+- ✅ **Backend routes**: `/api/stripe/` prefix with checkout, status, cancel, plans endpoints
+- ✅ **Checkout flow**: Creates Stripe checkout session with 14-day trial + $29/month
+- ✅ **Subscription tracking**: MongoDB collections for `subscriptions` and `payment_transactions`
+- ✅ **Webhook handling**: `/api/webhook/stripe` for Stripe events
+- ✅ **Frontend pages**:
+  - ✅ `/pricing` - Pricing card with features, Start Free Trial button
+  - ✅ `/subscription/success` - Payment confirmation with status polling
+  - ✅ `/subscription/cancel` - Cancellation message with retry option
+- ✅ **Navigation**: Pricing link added to landing page navbar
+- ✅ **Security**: Backend-defined prices (no frontend price manipulation)
+- ✅ **Testing**: 100% pass rate (11/11 backend tests + all UI flows)
+
 ### P1 (High Priority) - Future
+- [ ] Gmail Integration Frontend: Connect to Gmail button + Send via Gmail
+- [ ] Detailed Analytics Dashboard: Template usage charts
+- [ ] AI Suggestion History: Past suggestions per lead
 - [ ] Push notifications/email reminders for follow-ups
-- [ ] Bulk actions on leads
-- [ ] Export leads to CSV
 
 ### P2 (Medium Priority) - Future
 - [ ] Calendar integration (Google Calendar)
