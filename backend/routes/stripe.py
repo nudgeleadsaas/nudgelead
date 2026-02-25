@@ -319,18 +319,28 @@ async def get_checkout_status(
     """
     Get the status of a checkout session.
     Used by frontend polling after redirect from Stripe.
+    Works for both logged-in users and new signups.
     """
-    # Get current user
+    # Try to get current user (optional for signup flow)
+    user = None
     try:
         user = await get_current_user_from_request(request)
     except HTTPException:
-        raise HTTPException(status_code=401, detail="Please log in")
+        pass  # User not logged in - might be signup flow
     
-    # Find the transaction
-    transaction = await db.payment_transactions.find_one({
-        "session_id": session_id,
-        "user_id": user["user_id"]
-    })
+    # Find the transaction by session_id
+    # For signup flow, we find by session_id only
+    # For logged-in users, we verify ownership
+    if user:
+        transaction = await db.payment_transactions.find_one({
+            "session_id": session_id,
+            "user_id": user["user_id"]
+        })
+    else:
+        # Signup flow - find by session_id
+        transaction = await db.payment_transactions.find_one({
+            "session_id": session_id
+        })
     
     if not transaction:
         raise HTTPException(status_code=404, detail="Transaction not found")
