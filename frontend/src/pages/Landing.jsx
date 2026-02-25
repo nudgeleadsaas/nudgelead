@@ -1008,7 +1008,7 @@ export const Landing = () => {
               <Button 
                 size="lg"
                 className="bg-white text-[#0F4C3A] hover:bg-stone-100 text-lg px-10 h-14 rounded-xl font-semibold shadow-lg"
-                onClick={() => setShowAuthModal(true)}
+                onClick={() => navigate('/pricing')}
                 data-testid="final-cta-btn"
               >
                 Start Your 14-Day Trial
