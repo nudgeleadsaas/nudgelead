@@ -126,44 +126,71 @@ async def signup_and_checkout(
     3. After successful payment, webhook activates the account
     """
     import bcrypt
+    import traceback
     
-    stripe_client = get_stripe_client()
+    # Debug: Log configuration
+    logger.info(f"=== SIGNUP CHECKOUT DEBUG ===")
+    logger.info(f"STRIPE_API_KEY defined: {bool(os.environ.get('STRIPE_API_KEY'))}")
+    logger.info(f"STRIPE_API_KEY prefix: {os.environ.get('STRIPE_API_KEY', '')[:12]}...")
+    logger.info(f"STRIPE_PRICE_ID: {STRIPE_PRICE_ID}")
     
-    # Check if email already exists with active subscription
-    existing_user = await db.users.find_one({"email": signup_request.email.lower()})
-    if existing_user:
-        if existing_user.get("subscription_status") in ["trialing", "active"]:
-            raise HTTPException(
-                status_code=400, 
-                detail="An account with this email already exists and has an active subscription. Please sign in."
-            )
-        # User exists but no active subscription - allow them to continue
-        user = existing_user
-        user_id = user["user_id"]
-    else:
-        # Create new user with pending status
-        user_id = f"user_{uuid.uuid4().hex[:12]}"
-        hashed_password = bcrypt.hashpw(signup_request.password.encode('utf-8'), bcrypt.gensalt())
-        
-        user = {
-            "user_id": user_id,
-            "email": signup_request.email.lower(),
-            "password": hashed_password.decode('utf-8'),
-            "name": signup_request.name,
-            "role": "user",
-            "subscription_status": "pending",
-            "created_at": datetime.now(timezone.utc).isoformat(),
-            "updated_at": datetime.now(timezone.utc).isoformat()
-        }
-        await db.users.insert_one(user)
-        logger.info(f"Created pending user: {user_id} ({signup_request.email})")
+    try:
+        stripe_client = get_stripe_client()
+        logger.info(f"Stripe client initialized: {bool(stripe_client)}")
+    except Exception as e:
+        logger.error(f"Failed to initialize Stripe client: {e}")
+        logger.error(traceback.format_exc())
+        raise HTTPException(status_code=500, detail=f"Stripe init error: {str(e)}")
     
-    # Get or create Stripe customer
-    customer_id = await get_or_create_stripe_customer(
-        signup_request.email.lower(),
-        signup_request.name,
-        user_id
-    )
+    try:
+        # Check if email already exists with active subscription
+        existing_user = await db.users.find_one({"email": signup_request.email.lower()})
+        if existing_user:
+            if existing_user.get("subscription_status") in ["trialing", "active"]:
+                raise HTTPException(
+                    status_code=400, 
+                    detail="An account with this email already exists and has an active subscription. Please sign in."
+                )
+            # User exists but no active subscription - allow them to continue
+            user = existing_user
+            user_id = user["user_id"]
+            logger.info(f"Existing user found: {user_id}")
+        else:
+            # Create new user with pending status
+            user_id = f"user_{uuid.uuid4().hex[:12]}"
+            hashed_password = bcrypt.hashpw(signup_request.password.encode('utf-8'), bcrypt.gensalt())
+            
+            user = {
+                "user_id": user_id,
+                "email": signup_request.email.lower(),
+                "password": hashed_password.decode('utf-8'),
+                "name": signup_request.name,
+                "role": "user",
+                "subscription_status": "pending",
+                "created_at": datetime.now(timezone.utc).isoformat(),
+                "updated_at": datetime.now(timezone.utc).isoformat()
+            }
+            await db.users.insert_one(user)
+            logger.info(f"Created pending user: {user_id} ({signup_request.email})")
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"User creation error: {e}")
+        logger.error(traceback.format_exc())
+        raise HTTPException(status_code=500, detail=f"User creation error: {str(e)}")
+    
+    try:
+        # Get or create Stripe customer
+        customer_id = await get_or_create_stripe_customer(
+            signup_request.email.lower(),
+            signup_request.name,
+            user_id
+        )
+        logger.info(f"Stripe customer ID: {customer_id}")
+    except Exception as e:
+        logger.error(f"Stripe customer error: {e}")
+        logger.error(traceback.format_exc())
+        raise HTTPException(status_code=500, detail=f"Stripe customer error: {str(e)}")
     
     # Build success and cancel URLs
     origin = signup_request.origin_url.rstrip("/")
@@ -171,6 +198,7 @@ async def signup_and_checkout(
     cancel_url = f"{origin}/subscription/cancel"
     
     try:
+        logger.info(f"Creating checkout session with price: {STRIPE_PRICE_ID}")
         # Create Stripe Checkout Session in SUBSCRIPTION mode
         checkout_session = stripe_client.checkout.Session.create(
             customer=customer_id,
