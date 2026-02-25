@@ -68,6 +68,13 @@ function AppRouter() {
           <FollowUp />
         </ProtectedRoute>
       } />
+      <Route path="/pricing" element={<PricingPage />} />
+      <Route path="/subscription/success" element={
+        <ProtectedRoute>
+          <SubscriptionSuccess />
+        </ProtectedRoute>
+      } />
+      <Route path="/subscription/cancel" element={<SubscriptionCancel />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
