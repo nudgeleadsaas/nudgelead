@@ -223,6 +223,8 @@ async def signup_and_checkout(
             }
         )
         
+        logger.info(f"Checkout session created successfully: {checkout_session.id}")
+        
         # Store checkout session info
         await db.payment_transactions.insert_one({
             "transaction_id": f"txn_{uuid.uuid4().hex[:12]}",
@@ -243,8 +245,17 @@ async def signup_and_checkout(
         )
         
     except stripe.error.StripeError as e:
-        logger.error(f"Stripe error: {e}")
+        logger.error(f"Stripe API error: {e}")
+        logger.error(f"Stripe error type: {type(e).__name__}")
+        logger.error(f"Stripe error code: {getattr(e, 'code', 'N/A')}")
+        import traceback
+        logger.error(traceback.format_exc())
         raise HTTPException(status_code=500, detail=f"Payment error: {str(e)}")
+    except Exception as e:
+        logger.error(f"Unexpected error in checkout: {e}")
+        import traceback
+        logger.error(traceback.format_exc())
+        raise HTTPException(status_code=500, detail=f"Checkout error: {str(e)}")
 
 @router.post("/checkout", response_model=CheckoutResponse)
 async def create_checkout_session(
