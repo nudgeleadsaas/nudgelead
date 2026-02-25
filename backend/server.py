@@ -5080,7 +5080,7 @@ app.include_router(admin_router, prefix="/api")
 
 # ============ STRIPE ROUTER SETUP ============
 from routes.stripe import router as stripe_router, set_db as set_stripe_db
-from emergentintegrations.payments.stripe.checkout import StripeCheckout
+import stripe
 
 # Initialize stripe router with database
 set_stripe_db(db)
@@ -5088,63 +5088,238 @@ set_stripe_db(db)
 # Include stripe router under /api prefix
 app.include_router(stripe_router, prefix="/api")
 
-# Webhook endpoint (outside /api prefix for Stripe compatibility)
+# Stripe Webhook Signing Secret (set this from Stripe Dashboard)
+STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET")
+
+# Webhook endpoint for Stripe subscription events
 @app.post("/api/webhook/stripe")
 async def stripe_webhook(request: Request):
-    """Handle Stripe webhook events"""
-    stripe_api_key = os.environ.get("STRIPE_API_KEY")
-    if not stripe_api_key:
-        raise HTTPException(status_code=500, detail="Stripe not configured")
+    """
+    Handle Stripe webhook events for subscription lifecycle.
+    Events handled:
+    - checkout.session.completed: Subscription created after checkout
+    - customer.subscription.created: New subscription started
+    - customer.subscription.updated: Subscription changed (trial end, plan change)
+    - customer.subscription.deleted: Subscription canceled/ended
+    - invoice.payment_succeeded: Successful payment
+    - invoice.payment_failed: Failed payment
+    """
+    stripe.api_key = os.environ.get("STRIPE_API_KEY")
     
-    host_url = str(request.base_url).rstrip("/")
-    webhook_url = f"{host_url}/api/webhook/stripe"
-    
-    stripe_checkout = StripeCheckout(api_key=stripe_api_key, webhook_url=webhook_url)
+    payload = await request.body()
+    sig_header = request.headers.get("Stripe-Signature")
     
     try:
-        body = await request.body()
-        signature = request.headers.get("Stripe-Signature")
+        # Verify webhook signature if secret is configured
+        if STRIPE_WEBHOOK_SECRET:
+            event = stripe.Webhook.construct_event(
+                payload, sig_header, STRIPE_WEBHOOK_SECRET
+            )
+        else:
+            # For development without webhook secret
+            event = stripe.Event.construct_from(
+                json.loads(payload), stripe.api_key
+            )
+    except ValueError as e:
+        logger.error(f"Invalid webhook payload: {e}")
+        raise HTTPException(status_code=400, detail="Invalid payload")
+    except stripe.error.SignatureVerificationError as e:
+        logger.error(f"Invalid webhook signature: {e}")
+        raise HTTPException(status_code=400, detail="Invalid signature")
+    
+    event_type = event["type"]
+    data = event["data"]["object"]
+    
+    logger.info(f"Stripe webhook received: {event_type}")
+    
+    now = datetime.now(timezone.utc)
+    
+    # ============ CHECKOUT SESSION COMPLETED ============
+    if event_type == "checkout.session.completed":
+        session_id = data["id"]
+        customer_id = data.get("customer")
+        subscription_id = data.get("subscription")
+        metadata = data.get("metadata", {})
+        user_id = metadata.get("user_id")
         
-        webhook_response = await stripe_checkout.handle_webhook(body, signature)
+        logger.info(f"Checkout completed: session={session_id}, subscription={subscription_id}, user={user_id}")
         
-        logger.info(f"Stripe webhook received: {webhook_response.event_type}")
-        
-        # Handle different event types
-        if webhook_response.event_type == "checkout.session.completed":
-            # Payment successful
-            session_id = webhook_response.session_id
-            metadata = webhook_response.metadata or {}
-            user_id = metadata.get("user_id")
+        if subscription_id and user_id:
+            # Get subscription details from Stripe
+            subscription = stripe.Subscription.retrieve(subscription_id)
             
-            if user_id:
-                # Update transaction
-                await db.payment_transactions.update_one(
-                    {"session_id": session_id},
-                    {"$set": {
-                        "status": "paid",
-                        "payment_status": "paid",
-                        "updated_at": datetime.now(timezone.utc).isoformat()
-                    }}
-                )
-                logger.info(f"Payment confirmed via webhook for user {user_id}")
-        
-        elif webhook_response.event_type == "checkout.session.expired":
-            session_id = webhook_response.session_id
+            trial_end = None
+            if subscription.trial_end:
+                trial_end = datetime.fromtimestamp(subscription.trial_end, tz=timezone.utc).isoformat()
+            
+            current_period_end = datetime.fromtimestamp(
+                subscription.current_period_end, tz=timezone.utc
+            ).isoformat()
+            
+            # Create/update subscription record
+            await db.subscriptions.update_one(
+                {"user_id": user_id},
+                {"$set": {
+                    "user_id": user_id,
+                    "stripe_subscription_id": subscription_id,
+                    "stripe_customer_id": customer_id,
+                    "status": subscription.status,  # 'trialing' or 'active'
+                    "trial_ends_at": trial_end,
+                    "current_period_end": current_period_end,
+                    "cancel_at_period_end": subscription.cancel_at_period_end,
+                    "plan_id": "monthly",
+                    "created_at": now.isoformat(),
+                    "updated_at": now.isoformat()
+                }},
+                upsert=True
+            )
+            
+            # Activate user account
+            await db.users.update_one(
+                {"user_id": user_id},
+                {"$set": {
+                    "subscription_status": subscription.status,
+                    "stripe_customer_id": customer_id,
+                    "stripe_subscription_id": subscription_id,
+                    "trial_ends_at": trial_end,
+                    "updated_at": now.isoformat()
+                }}
+            )
+            
+            # Update transaction
             await db.payment_transactions.update_one(
                 {"session_id": session_id},
                 {"$set": {
-                    "status": "expired",
-                    "payment_status": "expired",
-                    "updated_at": datetime.now(timezone.utc).isoformat()
+                    "status": "completed",
+                    "stripe_subscription_id": subscription_id,
+                    "updated_at": now.isoformat()
                 }}
             )
+            
+            logger.info(f"Account activated for user {user_id} with subscription {subscription_id}")
+    
+    # ============ SUBSCRIPTION UPDATED ============
+    elif event_type == "customer.subscription.updated":
+        subscription_id = data["id"]
+        status = data["status"]
+        cancel_at_period_end = data.get("cancel_at_period_end", False)
         
-        return {"received": True}
+        trial_end = None
+        if data.get("trial_end"):
+            trial_end = datetime.fromtimestamp(data["trial_end"], tz=timezone.utc).isoformat()
         
-    except Exception as e:
-        logger.error(f"Webhook error: {e}")
-        raise HTTPException(status_code=400, detail=str(e))
-
+        current_period_end = datetime.fromtimestamp(
+            data["current_period_end"], tz=timezone.utc
+        ).isoformat()
+        
+        # Find subscription by stripe_subscription_id
+        subscription = await db.subscriptions.find_one({"stripe_subscription_id": subscription_id})
+        
+        if subscription:
+            user_id = subscription["user_id"]
+            
+            await db.subscriptions.update_one(
+                {"stripe_subscription_id": subscription_id},
+                {"$set": {
+                    "status": status,
+                    "trial_ends_at": trial_end,
+                    "current_period_end": current_period_end,
+                    "cancel_at_period_end": cancel_at_period_end,
+                    "updated_at": now.isoformat()
+                }}
+            )
+            
+            await db.users.update_one(
+                {"user_id": user_id},
+                {"$set": {
+                    "subscription_status": status,
+                    "subscription_cancel_at_period_end": cancel_at_period_end,
+                    "updated_at": now.isoformat()
+                }}
+            )
+            
+            logger.info(f"Subscription updated for user {user_id}: status={status}")
+    
+    # ============ SUBSCRIPTION DELETED/CANCELED ============
+    elif event_type == "customer.subscription.deleted":
+        subscription_id = data["id"]
+        
+        subscription = await db.subscriptions.find_one({"stripe_subscription_id": subscription_id})
+        
+        if subscription:
+            user_id = subscription["user_id"]
+            
+            await db.subscriptions.update_one(
+                {"stripe_subscription_id": subscription_id},
+                {"$set": {
+                    "status": "canceled",
+                    "canceled_at": now.isoformat(),
+                    "updated_at": now.isoformat()
+                }}
+            )
+            
+            await db.users.update_one(
+                {"user_id": user_id},
+                {"$set": {
+                    "subscription_status": "canceled",
+                    "updated_at": now.isoformat()
+                }}
+            )
+            
+            logger.info(f"Subscription canceled for user {user_id}")
+    
+    # ============ INVOICE PAYMENT FAILED ============
+    elif event_type == "invoice.payment_failed":
+        subscription_id = data.get("subscription")
+        
+        if subscription_id:
+            subscription = await db.subscriptions.find_one({"stripe_subscription_id": subscription_id})
+            
+            if subscription:
+                user_id = subscription["user_id"]
+                
+                await db.subscriptions.update_one(
+                    {"stripe_subscription_id": subscription_id},
+                    {"$set": {
+                        "status": "past_due",
+                        "payment_failed_at": now.isoformat(),
+                        "updated_at": now.isoformat()
+                    }}
+                )
+                
+                await db.users.update_one(
+                    {"user_id": user_id},
+                    {"$set": {"subscription_status": "past_due"}}
+                )
+                
+                logger.warning(f"Payment failed for user {user_id}")
+    
+    # ============ INVOICE PAYMENT SUCCEEDED ============
+    elif event_type == "invoice.payment_succeeded":
+        subscription_id = data.get("subscription")
+        
+        if subscription_id:
+            subscription = await db.subscriptions.find_one({"stripe_subscription_id": subscription_id})
+            
+            if subscription and subscription.get("status") == "past_due":
+                user_id = subscription["user_id"]
+                
+                await db.subscriptions.update_one(
+                    {"stripe_subscription_id": subscription_id},
+                    {"$set": {
+                        "status": "active",
+                        "updated_at": now.isoformat()
+                    }}
+                )
+                
+                await db.users.update_one(
+                    {"user_id": user_id},
+                    {"$set": {"subscription_status": "active"}}
+                )
+                
+                logger.info(f"Payment recovered for user {user_id}")
+    
+    return {"received": True}
 
 
 app.add_middleware(
