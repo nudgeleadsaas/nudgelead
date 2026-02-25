@@ -1,22 +1,17 @@
 """
-Stripe Payment Integration for NudgeLead
-Handles 14-day free trial + $29/month subscription
+Stripe Subscription Integration for NudgeLead
+Handles subscription checkout with 14-day trial + $29/month
+Uses Stripe's native subscription mode with Price ID
 """
-from fastapi import APIRouter, HTTPException, Depends, Request
+from fastapi import APIRouter, HTTPException, Request, Header
 from pydantic import BaseModel, Field
 from typing import Optional, Dict
 from datetime import datetime, timezone, timedelta
-from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 import uuid
-
-from emergentintegrations.payments.stripe.checkout import (
-    StripeCheckout, 
-    CheckoutSessionResponse, 
-    CheckoutStatusResponse, 
-    CheckoutSessionRequest
-)
+import stripe
+import json
 
 logger = logging.getLogger(__name__)
 
@@ -31,25 +26,20 @@ def set_db(database):
     global db
     db = database
 
-# ============ PRICING CONFIGURATION ============
-# IMPORTANT: Never accept amounts from frontend - security critical
-SUBSCRIPTION_PLANS = {
-    "monthly": {
-        "name": "NudgeLead Pro Monthly",
-        "amount": 29.00,  # Float format for Stripe
-        "currency": "usd",
-        "interval": "month",
-        "trial_days": 14,
-        "features": [
-            "Unlimited leads",
-            "AI follow-up suggestions",
-            "Daily email summaries",
-            "Phone scripts",
-            "Momentum Mode",
-            "FIS Score tracking"
-        ]
-    }
-}
+# ============ STRIPE CONFIGURATION ============
+# Price ID from Stripe Dashboard for $29/month subscription
+STRIPE_PRICE_ID = "price_1T4ZzqC54XWXvEFjJavxRJPs"
+TRIAL_PERIOD_DAYS = 14
+
+# Plan features for display
+PLAN_FEATURES = [
+    "Unlimited leads",
+    "AI follow-up suggestions", 
+    "Daily email summaries",
+    "Phone scripts",
+    "Momentum Mode",
+    "FIS Score tracking"
+]
 
 # ============ REQUEST/RESPONSE MODELS ============
 
@@ -73,40 +63,54 @@ class SubscriptionStatusResponse(BaseModel):
     is_active: bool
     plan: Optional[str] = None
     trial_ends_at: Optional[str] = None
-    subscription_ends_at: Optional[str] = None
-    status: str  # "trialing", "active", "canceled", "expired", "none"
-
-class PaymentTransaction(BaseModel):
-    transaction_id: str
-    user_id: str
-    user_email: str
-    session_id: str
-    plan_id: str
-    amount: float
-    currency: str
-    status: str  # "pending", "paid", "failed", "expired"
-    payment_status: str
-    metadata: Optional[Dict] = None
-    created_at: str
-    updated_at: str
+    current_period_end: Optional[str] = None
+    status: str  # "trialing", "active", "canceled", "past_due", "unpaid", "none"
+    cancel_at_period_end: bool = False
 
 # ============ HELPER FUNCTIONS ============
 
-async def get_current_user_from_request(request: Request) -> dict:
-    """Get current user from session cookie or auth header"""
-    from server import get_current_user
-    return await get_current_user(request)
-
-def get_stripe_checkout(request: Request) -> StripeCheckout:
-    """Initialize Stripe checkout with dynamic webhook URL"""
+def get_stripe_client():
+    """Get configured Stripe client"""
     api_key = os.environ.get("STRIPE_API_KEY")
     if not api_key:
         raise HTTPException(status_code=500, detail="Stripe not configured")
+    stripe.api_key = api_key
+    return stripe
+
+async def get_current_user_from_request(request: Request) -> dict:
+    """Get current user from session cookie"""
+    from server import get_current_user
+    return await get_current_user(request)
+
+async def get_or_create_stripe_customer(user_email: str, user_name: str, user_id: str) -> str:
+    """Get existing Stripe customer or create new one"""
+    stripe_client = get_stripe_client()
     
-    host_url = str(request.base_url).rstrip("/")
-    webhook_url = f"{host_url}/api/webhook/stripe"
+    # Check if user already has a Stripe customer ID
+    user = await db.users.find_one({"user_id": user_id})
+    if user and user.get("stripe_customer_id"):
+        return user["stripe_customer_id"]
     
-    return StripeCheckout(api_key=api_key, webhook_url=webhook_url)
+    # Check if customer exists in Stripe by email
+    customers = stripe_client.Customer.list(email=user_email, limit=1)
+    if customers.data:
+        customer_id = customers.data[0].id
+    else:
+        # Create new customer
+        customer = stripe_client.Customer.create(
+            email=user_email,
+            name=user_name,
+            metadata={"user_id": user_id}
+        )
+        customer_id = customer.id
+    
+    # Store customer ID in user record
+    await db.users.update_one(
+        {"user_id": user_id},
+        {"$set": {"stripe_customer_id": customer_id}}
+    )
+    
+    return customer_id
 
 # ============ ENDPOINTS ============
 
@@ -116,31 +120,26 @@ async def signup_and_checkout(
     request: Request
 ):
     """
-    Combined signup + checkout for new users.
+    Combined signup + subscription checkout for new users.
     1. Creates a pending user account
-    2. Creates Stripe checkout session
-    3. After successful payment, account is activated
+    2. Creates Stripe checkout session in subscription mode
+    3. After successful payment, webhook activates the account
     """
     import bcrypt
     
-    # Validate plan
-    plan_id = signup_request.plan_id
-    if plan_id not in SUBSCRIPTION_PLANS:
-        raise HTTPException(status_code=400, detail="Invalid subscription plan")
+    stripe_client = get_stripe_client()
     
-    plan = SUBSCRIPTION_PLANS[plan_id]
-    
-    # Check if email already exists
+    # Check if email already exists with active subscription
     existing_user = await db.users.find_one({"email": signup_request.email.lower()})
     if existing_user:
-        # If user exists but hasn't subscribed, allow them to continue to checkout
-        if existing_user.get("subscription_status") not in ["trialing", "active"]:
-            user = existing_user
-        else:
+        if existing_user.get("subscription_status") in ["trialing", "active"]:
             raise HTTPException(
                 status_code=400, 
-                detail="An account with this email already exists. Please sign in."
+                detail="An account with this email already exists and has an active subscription. Please sign in."
             )
+        # User exists but no active subscription - allow them to continue
+        user = existing_user
+        user_id = user["user_id"]
     else:
         # Create new user with pending status
         user_id = f"user_{uuid.uuid4().hex[:12]}"
@@ -152,72 +151,72 @@ async def signup_and_checkout(
             "password": hashed_password.decode('utf-8'),
             "name": signup_request.name,
             "role": "user",
-            "subscription_status": "pending",  # Will be activated after payment
+            "subscription_status": "pending",
             "created_at": datetime.now(timezone.utc).isoformat(),
             "updated_at": datetime.now(timezone.utc).isoformat()
         }
         await db.users.insert_one(user)
         logger.info(f"Created pending user: {user_id} ({signup_request.email})")
     
+    # Get or create Stripe customer
+    customer_id = await get_or_create_stripe_customer(
+        signup_request.email.lower(),
+        signup_request.name,
+        user_id
+    )
+    
     # Build success and cancel URLs
     origin = signup_request.origin_url.rstrip("/")
     success_url = f"{origin}/subscription/success?session_id={{CHECKOUT_SESSION_ID}}"
     cancel_url = f"{origin}/subscription/cancel"
     
-    # Initialize Stripe checkout
-    stripe_checkout = get_stripe_checkout(request)
-    
-    # Create checkout session
-    checkout_req = CheckoutSessionRequest(
-        amount=plan["amount"],
-        currency=plan["currency"],
-        success_url=success_url,
-        cancel_url=cancel_url,
-        metadata={
-            "user_id": user["user_id"],
-            "user_email": signup_request.email.lower(),
-            "user_name": signup_request.name,
-            "plan_id": plan_id,
-            "trial_days": str(plan["trial_days"]),
-            "source": "nudgelead_signup",
-            "is_new_user": "true" if not existing_user else "false"
-        }
-    )
-    
     try:
-        session: CheckoutSessionResponse = await stripe_checkout.create_checkout_session(checkout_req)
-        
-        # Create payment transaction record
-        transaction = {
-            "transaction_id": f"txn_{uuid.uuid4().hex[:12]}",
-            "user_id": user["user_id"],
-            "user_email": signup_request.email.lower(),
-            "session_id": session.session_id,
-            "plan_id": plan_id,
-            "amount": plan["amount"],
-            "currency": plan["currency"],
-            "status": "pending",
-            "payment_status": "initiated",
-            "metadata": {
-                "plan_name": plan["name"],
-                "trial_days": plan["trial_days"],
-                "signup_flow": True
+        # Create Stripe Checkout Session in SUBSCRIPTION mode
+        checkout_session = stripe_client.checkout.Session.create(
+            customer=customer_id,
+            payment_method_types=["card"],
+            mode="subscription",  # SUBSCRIPTION MODE
+            line_items=[{
+                "price": STRIPE_PRICE_ID,
+                "quantity": 1,
+            }],
+            subscription_data={
+                "trial_period_days": TRIAL_PERIOD_DAYS,  # 14-day trial
+                "metadata": {
+                    "user_id": user_id,
+                }
             },
-            "created_at": datetime.now(timezone.utc).isoformat(),
-            "updated_at": datetime.now(timezone.utc).isoformat()
-        }
-        await db.payment_transactions.insert_one(transaction)
-        
-        logger.info(f"Created signup checkout session {session.session_id} for {signup_request.email}")
-        
-        return CheckoutResponse(
-            checkout_url=session.url,
-            session_id=session.session_id
+            success_url=success_url,
+            cancel_url=cancel_url,
+            metadata={
+                "user_id": user_id,
+                "user_email": signup_request.email.lower(),
+                "signup_flow": "true"
+            }
         )
         
-    except Exception as e:
-        logger.error(f"Stripe checkout error: {e}")
-        raise HTTPException(status_code=500, detail="Failed to create checkout session")
+        # Store checkout session info
+        await db.payment_transactions.insert_one({
+            "transaction_id": f"txn_{uuid.uuid4().hex[:12]}",
+            "user_id": user_id,
+            "user_email": signup_request.email.lower(),
+            "session_id": checkout_session.id,
+            "stripe_customer_id": customer_id,
+            "status": "pending",
+            "type": "subscription",
+            "created_at": datetime.now(timezone.utc).isoformat()
+        })
+        
+        logger.info(f"Created subscription checkout session {checkout_session.id} for user {user_id}")
+        
+        return CheckoutResponse(
+            checkout_url=checkout_session.url,
+            session_id=checkout_session.id
+        )
+        
+    except stripe.error.StripeError as e:
+        logger.error(f"Stripe error: {e}")
+        raise HTTPException(status_code=500, detail=f"Payment error: {str(e)}")
 
 @router.post("/checkout", response_model=CheckoutResponse)
 async def create_checkout_session(
@@ -225,232 +224,134 @@ async def create_checkout_session(
     request: Request
 ):
     """
-    Create a Stripe checkout session for existing users.
-    Frontend sends origin_url, backend determines price (security critical).
+    Create subscription checkout for existing logged-in users.
     """
+    stripe_client = get_stripe_client()
+    
     # Get current user
     try:
         user = await get_current_user_from_request(request)
     except HTTPException:
         raise HTTPException(status_code=401, detail="Please log in to subscribe")
     
-    # Validate plan
-    plan_id = checkout_request.plan_id
-    if plan_id not in SUBSCRIPTION_PLANS:
-        raise HTTPException(status_code=400, detail="Invalid subscription plan")
-    
-    plan = SUBSCRIPTION_PLANS[plan_id]
-    
     # Check if user already has active subscription
-    existing_sub = await db.subscriptions.find_one({
-        "user_id": user["user_id"],
-        "status": {"$in": ["trialing", "active"]}
-    })
-    if existing_sub:
-        raise HTTPException(
-            status_code=400, 
-            detail="You already have an active subscription"
-        )
+    if user.get("subscription_status") in ["trialing", "active"]:
+        raise HTTPException(status_code=400, detail="You already have an active subscription")
     
-    # Build success and cancel URLs from frontend origin (never hardcode)
+    # Get or create Stripe customer
+    customer_id = await get_or_create_stripe_customer(
+        user["email"],
+        user.get("name", ""),
+        user["user_id"]
+    )
+    
+    # Build URLs
     origin = checkout_request.origin_url.rstrip("/")
     success_url = f"{origin}/subscription/success?session_id={{CHECKOUT_SESSION_ID}}"
     cancel_url = f"{origin}/subscription/cancel"
     
-    # Initialize Stripe checkout
-    stripe_checkout = get_stripe_checkout(request)
-    
-    # Create checkout session request
-    # Note: Using amount-based checkout for custom subscription handling
-    checkout_req = CheckoutSessionRequest(
-        amount=plan["amount"],
-        currency=plan["currency"],
-        success_url=success_url,
-        cancel_url=cancel_url,
-        metadata={
-            "user_id": user["user_id"],
-            "user_email": user["email"],
-            "plan_id": plan_id,
-            "trial_days": str(plan["trial_days"]),
-            "source": "nudgelead_subscription"
-        }
-    )
-    
     try:
-        # Create checkout session with Stripe
-        session: CheckoutSessionResponse = await stripe_checkout.create_checkout_session(checkout_req)
+        # Create Stripe Checkout Session in SUBSCRIPTION mode
+        checkout_session = stripe_client.checkout.Session.create(
+            customer=customer_id,
+            payment_method_types=["card"],
+            mode="subscription",
+            line_items=[{
+                "price": STRIPE_PRICE_ID,
+                "quantity": 1,
+            }],
+            subscription_data={
+                "trial_period_days": TRIAL_PERIOD_DAYS,
+                "metadata": {
+                    "user_id": user["user_id"],
+                }
+            },
+            success_url=success_url,
+            cancel_url=cancel_url,
+            metadata={
+                "user_id": user["user_id"],
+                "user_email": user["email"],
+                "signup_flow": "false"
+            }
+        )
         
-        # MANDATORY: Create payment transaction record BEFORE redirect
-        transaction = {
+        # Store checkout session info
+        await db.payment_transactions.insert_one({
             "transaction_id": f"txn_{uuid.uuid4().hex[:12]}",
             "user_id": user["user_id"],
             "user_email": user["email"],
-            "session_id": session.session_id,
-            "plan_id": plan_id,
-            "amount": plan["amount"],
-            "currency": plan["currency"],
+            "session_id": checkout_session.id,
+            "stripe_customer_id": customer_id,
             "status": "pending",
-            "payment_status": "initiated",
-            "metadata": {
-                "plan_name": plan["name"],
-                "trial_days": plan["trial_days"]
-            },
-            "created_at": datetime.now(timezone.utc).isoformat(),
-            "updated_at": datetime.now(timezone.utc).isoformat()
-        }
-        await db.payment_transactions.insert_one(transaction)
+            "type": "subscription",
+            "created_at": datetime.now(timezone.utc).isoformat()
+        })
         
-        logger.info(f"Created checkout session {session.session_id} for user {user['user_id']}")
+        logger.info(f"Created subscription checkout {checkout_session.id} for existing user {user['user_id']}")
         
         return CheckoutResponse(
-            checkout_url=session.url,
-            session_id=session.session_id
+            checkout_url=checkout_session.url,
+            session_id=checkout_session.id
         )
         
-    except Exception as e:
-        logger.error(f"Stripe checkout error: {e}")
-        raise HTTPException(status_code=500, detail="Failed to create checkout session")
+    except stripe.error.StripeError as e:
+        logger.error(f"Stripe error: {e}")
+        raise HTTPException(status_code=500, detail=f"Payment error: {str(e)}")
 
 @router.get("/checkout/status/{session_id}")
-async def get_checkout_status(
-    session_id: str,
-    request: Request
-):
+async def get_checkout_status(session_id: str, request: Request):
     """
-    Get the status of a checkout session.
-    Used by frontend polling after redirect from Stripe.
-    Works for both logged-in users and new signups.
+    Get checkout session status - used for polling after redirect.
+    Works without auth for signup flow.
     """
-    # Try to get current user (optional for signup flow)
-    user = None
-    try:
-        user = await get_current_user_from_request(request)
-    except HTTPException:
-        pass  # User not logged in - might be signup flow
-    
-    # Find the transaction by session_id
-    # For signup flow, we find by session_id only
-    # For logged-in users, we verify ownership
-    if user:
-        transaction = await db.payment_transactions.find_one({
-            "session_id": session_id,
-            "user_id": user["user_id"]
-        })
-    else:
-        # Signup flow - find by session_id
-        transaction = await db.payment_transactions.find_one({
-            "session_id": session_id
-        })
-    
-    if not transaction:
-        raise HTTPException(status_code=404, detail="Transaction not found")
-    
-    # If already processed, return cached status
-    if transaction["status"] in ["paid", "failed", "expired"]:
-        return {
-            "status": transaction["status"],
-            "payment_status": transaction["payment_status"],
-            "already_processed": True
-        }
-    
-    # Poll Stripe for latest status
-    stripe_checkout = get_stripe_checkout(request)
+    stripe_client = get_stripe_client()
     
     try:
-        status: CheckoutStatusResponse = await stripe_checkout.get_checkout_status(session_id)
+        # Retrieve session from Stripe
+        session = stripe_client.checkout.Session.retrieve(session_id)
         
-        now = datetime.now(timezone.utc)
-        user_id = transaction["user_id"]
-        user_email = transaction["user_email"]
+        # Find transaction in our DB
+        transaction = await db.payment_transactions.find_one({"session_id": session_id})
         
-        # Update transaction based on Stripe status
-        if status.payment_status == "paid":
-            # Payment successful - activate subscription
-            await db.payment_transactions.update_one(
-                {"session_id": session_id},
-                {"$set": {
-                    "status": "paid",
-                    "payment_status": status.payment_status,
-                    "updated_at": now.isoformat()
-                }}
-            )
-            
-            # Create/update subscription
-            plan = SUBSCRIPTION_PLANS.get(transaction["plan_id"], SUBSCRIPTION_PLANS["monthly"])
-            trial_end = now + timedelta(days=plan["trial_days"])
-            
-            await db.subscriptions.update_one(
-                {"user_id": user_id},
-                {"$set": {
-                    "user_id": user_id,
-                    "user_email": user_email,
-                    "plan_id": transaction["plan_id"],
-                    "status": "trialing",
-                    "trial_ends_at": trial_end.isoformat(),
-                    "subscription_starts_at": trial_end.isoformat(),
-                    "amount": plan["amount"],
-                    "currency": plan["currency"],
-                    "stripe_session_id": session_id,
-                    "created_at": now.isoformat(),
-                    "updated_at": now.isoformat()
-                }},
-                upsert=True
-            )
-            
-            # Update user record - activate account and set subscription
-            await db.users.update_one(
-                {"user_id": user_id},
-                {"$set": {
-                    "subscription_status": "trialing",
-                    "subscription_plan": transaction["plan_id"],
-                    "trial_ends_at": trial_end.isoformat(),
-                    "updated_at": now.isoformat()
-                }}
-            )
-            
-            logger.info(f"Subscription activated for user {user_id} - trial until {trial_end}")
-            
-            # Return user info for auto-login after signup
-            user_record = await db.users.find_one({"user_id": user_id}, {"_id": 0, "password": 0})
+        if session.status == "complete":
+            # Get subscription details
+            if session.subscription:
+                subscription = stripe_client.Subscription.retrieve(session.subscription)
+                
+                return {
+                    "status": "complete",
+                    "payment_status": session.payment_status,
+                    "subscription_status": subscription.status,
+                    "trial_end": datetime.fromtimestamp(subscription.trial_end, tz=timezone.utc).isoformat() if subscription.trial_end else None,
+                    "current_period_end": datetime.fromtimestamp(subscription.current_period_end, tz=timezone.utc).isoformat(),
+                    "message": "Welcome to NudgeLead Pro! Your subscription is active."
+                }
             
             return {
-                "status": "paid",
-                "payment_status": "paid",
-                "subscription_status": "trialing",
-                "trial_ends_at": trial_end.isoformat(),
-                "message": "Welcome to NudgeLead Pro! Your 14-day trial has started.",
-                "user": user_record  # For auto-login after signup
+                "status": "complete",
+                "payment_status": session.payment_status,
+                "message": "Payment successful!"
             }
-            
-        elif status.status == "expired":
-            await db.payment_transactions.update_one(
-                {"session_id": session_id},
-                {"$set": {
-                    "status": "expired",
-                    "payment_status": "expired",
-                    "updated_at": now.isoformat()
-                }}
-            )
+        
+        elif session.status == "expired":
             return {
                 "status": "expired",
-                "payment_status": "expired",
                 "message": "Checkout session expired. Please try again."
             }
+        
         else:
-            # Still pending
             return {
-                "status": status.status,
-                "payment_status": status.payment_status,
-                "message": "Payment is being processed..."
+                "status": session.status,
+                "message": "Processing..."
             }
             
-    except Exception as e:
-        logger.error(f"Error checking checkout status: {e}")
-        raise HTTPException(status_code=500, detail="Failed to check payment status")
+    except stripe.error.StripeError as e:
+        logger.error(f"Stripe error checking session: {e}")
+        raise HTTPException(status_code=400, detail=str(e))
 
 @router.get("/subscription/status", response_model=SubscriptionStatusResponse)
 async def get_subscription_status(request: Request):
-    """Get the current user's subscription status"""
+    """Get current user's subscription status"""
     try:
         user = await get_current_user_from_request(request)
     except HTTPException:
@@ -459,10 +360,8 @@ async def get_subscription_status(request: Request):
             status="none"
         )
     
-    # Check for active subscription
-    subscription = await db.subscriptions.find_one({
-        "user_id": user["user_id"]
-    })
+    # Check subscription in database
+    subscription = await db.subscriptions.find_one({"user_id": user["user_id"]})
     
     if not subscription:
         return SubscriptionStatusResponse(
@@ -470,55 +369,91 @@ async def get_subscription_status(request: Request):
             status="none"
         )
     
-    now = datetime.now(timezone.utc)
     status = subscription.get("status", "none")
-    
-    # Check if trial has expired
-    if status == "trialing":
-        trial_ends = subscription.get("trial_ends_at")
-        if trial_ends:
-            trial_end_dt = datetime.fromisoformat(trial_ends.replace("Z", "+00:00"))
-            if now > trial_end_dt:
-                # Trial expired - update status
-                await db.subscriptions.update_one(
-                    {"user_id": user["user_id"]},
-                    {"$set": {"status": "expired", "updated_at": now.isoformat()}}
-                )
-                await db.users.update_one(
-                    {"user_id": user["user_id"]},
-                    {"$set": {"subscription_status": "expired"}}
-                )
-                status = "expired"
-    
     is_active = status in ["trialing", "active"]
     
     return SubscriptionStatusResponse(
         is_active=is_active,
-        plan=subscription.get("plan_id"),
+        plan="monthly",
         trial_ends_at=subscription.get("trial_ends_at"),
-        subscription_ends_at=subscription.get("subscription_ends_at"),
-        status=status
+        current_period_end=subscription.get("current_period_end"),
+        status=status,
+        cancel_at_period_end=subscription.get("cancel_at_period_end", False)
     )
 
 @router.get("/plans")
 async def get_subscription_plans():
     """Get available subscription plans"""
-    plans = []
-    for plan_id, plan in SUBSCRIPTION_PLANS.items():
-        plans.append({
-            "id": plan_id,
-            "name": plan["name"],
-            "amount": plan["amount"],
-            "currency": plan["currency"],
-            "interval": plan["interval"],
-            "trial_days": plan["trial_days"],
-            "features": plan["features"]
-        })
-    return {"plans": plans}
+    return {
+        "plans": [{
+            "id": "monthly",
+            "name": "NudgeLead Pro",
+            "price": 29,
+            "currency": "usd",
+            "interval": "month",
+            "trial_days": TRIAL_PERIOD_DAYS,
+            "features": PLAN_FEATURES,
+            "stripe_price_id": STRIPE_PRICE_ID
+        }]
+    }
 
 @router.post("/cancel")
 async def cancel_subscription(request: Request):
-    """Cancel the current user's subscription"""
+    """Cancel subscription at end of billing period"""
+    stripe_client = get_stripe_client()
+    
+    try:
+        user = await get_current_user_from_request(request)
+    except HTTPException:
+        raise HTTPException(status_code=401, detail="Please log in")
+    
+    # Get subscription from DB
+    subscription = await db.subscriptions.find_one({
+        "user_id": user["user_id"],
+        "status": {"$in": ["trialing", "active"]}
+    })
+    
+    if not subscription or not subscription.get("stripe_subscription_id"):
+        raise HTTPException(status_code=400, detail="No active subscription found")
+    
+    try:
+        # Cancel at period end (user keeps access until end of billing cycle)
+        stripe_client.Subscription.modify(
+            subscription["stripe_subscription_id"],
+            cancel_at_period_end=True
+        )
+        
+        # Update our database
+        await db.subscriptions.update_one(
+            {"user_id": user["user_id"]},
+            {"$set": {
+                "cancel_at_period_end": True,
+                "canceled_at": datetime.now(timezone.utc).isoformat(),
+                "updated_at": datetime.now(timezone.utc).isoformat()
+            }}
+        )
+        
+        await db.users.update_one(
+            {"user_id": user["user_id"]},
+            {"$set": {"subscription_cancel_at_period_end": True}}
+        )
+        
+        logger.info(f"Subscription canceled for user {user['user_id']}")
+        
+        return {
+            "success": True,
+            "message": "Your subscription has been canceled. You'll have access until the end of your current billing period."
+        }
+        
+    except stripe.error.StripeError as e:
+        logger.error(f"Stripe cancel error: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to cancel: {str(e)}")
+
+@router.post("/reactivate")
+async def reactivate_subscription(request: Request):
+    """Reactivate a canceled subscription before it ends"""
+    stripe_client = get_stripe_client()
+    
     try:
         user = await get_current_user_from_request(request)
     except HTTPException:
@@ -526,32 +461,62 @@ async def cancel_subscription(request: Request):
     
     subscription = await db.subscriptions.find_one({
         "user_id": user["user_id"],
-        "status": {"$in": ["trialing", "active"]}
+        "cancel_at_period_end": True
     })
     
-    if not subscription:
-        raise HTTPException(status_code=400, detail="No active subscription found")
+    if not subscription or not subscription.get("stripe_subscription_id"):
+        raise HTTPException(status_code=400, detail="No canceled subscription found")
     
-    now = datetime.now(timezone.utc)
+    try:
+        # Reactivate subscription
+        stripe_client.Subscription.modify(
+            subscription["stripe_subscription_id"],
+            cancel_at_period_end=False
+        )
+        
+        await db.subscriptions.update_one(
+            {"user_id": user["user_id"]},
+            {"$set": {
+                "cancel_at_period_end": False,
+                "updated_at": datetime.now(timezone.utc).isoformat()
+            }}
+        )
+        
+        await db.users.update_one(
+            {"user_id": user["user_id"]},
+            {"$set": {"subscription_cancel_at_period_end": False}}
+        )
+        
+        return {"success": True, "message": "Subscription reactivated!"}
+        
+    except stripe.error.StripeError as e:
+        raise HTTPException(status_code=500, detail=f"Failed to reactivate: {str(e)}")
+
+# ============ CUSTOMER PORTAL ============
+
+@router.post("/portal")
+async def create_portal_session(request: Request):
+    """Create Stripe Customer Portal session for self-service management"""
+    stripe_client = get_stripe_client()
     
-    # Mark as canceled (will remain active until period ends)
-    await db.subscriptions.update_one(
-        {"user_id": user["user_id"]},
-        {"$set": {
-            "status": "canceled",
-            "canceled_at": now.isoformat(),
-            "updated_at": now.isoformat()
-        }}
-    )
+    try:
+        user = await get_current_user_from_request(request)
+    except HTTPException:
+        raise HTTPException(status_code=401, detail="Please log in")
     
-    await db.users.update_one(
-        {"user_id": user["user_id"]},
-        {"$set": {"subscription_status": "canceled"}}
-    )
+    if not user.get("stripe_customer_id"):
+        raise HTTPException(status_code=400, detail="No billing account found")
     
-    logger.info(f"Subscription canceled for user {user['user_id']}")
-    
-    return {
-        "success": True,
-        "message": "Your subscription has been canceled. You'll have access until your current period ends."
-    }
+    try:
+        # Get origin from request
+        origin = request.headers.get("origin", "https://sales-nudge.preview.emergentagent.com")
+        
+        portal_session = stripe_client.billing_portal.Session.create(
+            customer=user["stripe_customer_id"],
+            return_url=f"{origin}/settings"
+        )
+        
+        return {"url": portal_session.url}
+        
+    except stripe.error.StripeError as e:
+        raise HTTPException(status_code=500, detail=f"Portal error: {str(e)}")
