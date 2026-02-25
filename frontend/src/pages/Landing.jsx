@@ -244,6 +244,9 @@ export const Landing = () => {
               <button onClick={() => scrollToSection('features')} className="text-sm text-[#57534E] hover:text-[#1C1917] transition-colors">
                 Features
               </button>
+              <button onClick={() => navigate('/pricing')} className="text-sm text-[#57534E] hover:text-[#1C1917] transition-colors">
+                Pricing
+              </button>
               <button onClick={() => scrollToSection('faq')} className="text-sm text-[#57534E] hover:text-[#1C1917] transition-colors">
                 FAQ
               </button>
