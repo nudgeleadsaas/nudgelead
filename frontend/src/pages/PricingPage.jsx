@@ -60,7 +60,13 @@ const PricingPage = () => {
         withCredentials: true
       });
       setSubscriptionStatus(response.data);
-      setIsLoggedIn(true);
+      // Check if user is actually logged in by trying to get auth status
+      try {
+        await axios.get(`${API}/api/auth/me`, { withCredentials: true });
+        setIsLoggedIn(true);
+      } catch {
+        setIsLoggedIn(false);
+      }
     } catch (error) {
       setSubscriptionStatus({ is_active: false, status: "none" });
       setIsLoggedIn(false);
