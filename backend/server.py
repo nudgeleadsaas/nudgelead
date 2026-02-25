@@ -5078,6 +5078,73 @@ init_admin_router(db, get_current_user)
 # Include admin router under /api prefix
 app.include_router(admin_router, prefix="/api")
 
+# ============ STRIPE ROUTER SETUP ============
+from routes.stripe import router as stripe_router, set_db as set_stripe_db
+from emergentintegrations.payments.stripe.checkout import StripeCheckout
+
+# Initialize stripe router with database
+set_stripe_db(db)
+
+# Include stripe router under /api prefix
+app.include_router(stripe_router, prefix="/api")
+
+# Webhook endpoint (outside /api prefix for Stripe compatibility)
+@app.post("/api/webhook/stripe")
+async def stripe_webhook(request: Request):
+    """Handle Stripe webhook events"""
+    stripe_api_key = os.environ.get("STRIPE_API_KEY")
+    if not stripe_api_key:
+        raise HTTPException(status_code=500, detail="Stripe not configured")
+    
+    host_url = str(request.base_url).rstrip("/")
+    webhook_url = f"{host_url}/api/webhook/stripe"
+    
+    stripe_checkout = StripeCheckout(api_key=stripe_api_key, webhook_url=webhook_url)
+    
+    try:
+        body = await request.body()
+        signature = request.headers.get("Stripe-Signature")
+        
+        webhook_response = await stripe_checkout.handle_webhook(body, signature)
+        
+        logger.info(f"Stripe webhook received: {webhook_response.event_type}")
+        
+        # Handle different event types
+        if webhook_response.event_type == "checkout.session.completed":
+            # Payment successful
+            session_id = webhook_response.session_id
+            metadata = webhook_response.metadata or {}
+            user_id = metadata.get("user_id")
+            
+            if user_id:
+                # Update transaction
+                await db.payment_transactions.update_one(
+                    {"session_id": session_id},
+                    {"$set": {
+                        "status": "paid",
+                        "payment_status": "paid",
+                        "updated_at": datetime.now(timezone.utc).isoformat()
+                    }}
+                )
+                logger.info(f"Payment confirmed via webhook for user {user_id}")
+        
+        elif webhook_response.event_type == "checkout.session.expired":
+            session_id = webhook_response.session_id
+            await db.payment_transactions.update_one(
+                {"session_id": session_id},
+                {"$set": {
+                    "status": "expired",
+                    "payment_status": "expired",
+                    "updated_at": datetime.now(timezone.utc).isoformat()
+                }}
+            )
+        
+        return {"received": True}
+        
+    except Exception as e:
+        logger.error(f"Webhook error: {e}")
+        raise HTTPException(status_code=400, detail=str(e))
+
 
 
 app.add_middleware(
