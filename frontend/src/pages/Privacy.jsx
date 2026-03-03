@@ -44,97 +44,132 @@ const Privacy = () => {
               Privacy Policy
             </h1>
             <p className="text-[#57534E] mb-8">
-              <strong>Last Updated:</strong> February 14, 2026
+              <strong>Effective Date:</strong> March 3, 2026
             </p>
 
             <div className="prose prose-stone max-w-none">
               <p className="text-[#57534E] leading-relaxed mb-6">
-                NudgeLead ("we," "our," or "us") is committed to protecting your privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use our website and services at <a href="https://nudgelead.com" className="text-[#0F4C3A] hover:underline">https://nudgelead.com</a>.
+                NudgeLead LLC ("we," "us," or "our") respects your privacy. This Privacy Policy explains how we collect, use, and protect information.
               </p>
+
+              <hr className="my-8 border-stone-200" />
 
               <h2 className="text-xl font-semibold text-[#1C1917] mt-8 mb-4">1. Information We Collect</h2>
-              <p className="text-[#57534E] leading-relaxed mb-4">
-                We collect information that you provide directly to us, as well as information collected automatically when you use our services:
-              </p>
-              <ul className="list-disc pl-6 text-[#57534E] space-y-2 mb-6">
-                <li><strong>Account Information:</strong> Name, email address, and password when you create an account</li>
-                <li><strong>Google Account Information:</strong> Basic profile information (name, email, profile picture) if you sign in via Google OAuth</li>
-                <li><strong>Lead/Contact Data:</strong> Names, email addresses, phone numbers, and notes you enter about your leads and customers</li>
-                <li><strong>Usage Data:</strong> Information about how you interact with our platform, including features used and actions taken</li>
-                <li><strong>Billing Information:</strong> Payment details are processed securely via Stripe. We do not store your full credit card number on our servers</li>
-                <li><strong>Device Information:</strong> Browser type, IP address, and device identifiers</li>
+              
+              <h3 className="text-lg font-medium text-[#1C1917] mt-6 mb-3">Information You Provide</h3>
+              <ul className="list-disc pl-6 text-[#57534E] space-y-2 mb-4">
+                <li>Account information (name, email address, password)</li>
+                <li>Billing information (processed by third-party payment processors)</li>
+                <li>Lead data you input (names, email addresses, phone numbers, notes, deal values)</li>
               </ul>
 
-              <h2 className="text-xl font-semibold text-[#1C1917] mt-8 mb-4">2. How We Use Your Information</h2>
-              <p className="text-[#57534E] leading-relaxed mb-4">
-                We use the information we collect to:
-              </p>
+              <h3 className="text-lg font-medium text-[#1C1917] mt-6 mb-3">Automatically Collected Information</h3>
               <ul className="list-disc pl-6 text-[#57534E] space-y-2 mb-6">
-                <li>Provide, operate, and maintain our AI-powered follow-up reminder and message suggestion services</li>
-                <li>Generate personalized follow-up suggestions based on your lead data</li>
-                <li>Send you reminders, notifications, and daily follow-up summaries via email</li>
-                <li>Process your subscription and manage billing through Stripe</li>
-                <li>Improve and optimize our platform and user experience</li>
-                <li>Communicate with you about service updates, security alerts, and support</li>
-                <li>Comply with legal obligations and protect our rights</li>
+                <li>IP address</li>
+                <li>Device and browser information</li>
+                <li>Log data</li>
+                <li>Usage analytics</li>
+                <li>Cookies and similar technologies</li>
               </ul>
 
-              <h2 className="text-xl font-semibold text-[#1C1917] mt-8 mb-4">3. Third-Party Services</h2>
+              <hr className="my-8 border-stone-200" />
+
+              <h2 className="text-xl font-semibold text-[#1C1917] mt-8 mb-4">2. How We Use Information</h2>
               <p className="text-[#57534E] leading-relaxed mb-4">
-                We use trusted third-party services to operate our platform. These providers only process data necessary to provide their specific services:
+                We use information to:
               </p>
               <ul className="list-disc pl-6 text-[#57534E] space-y-2 mb-6">
-                <li><strong>Stripe:</strong> Secure payment processing for subscriptions. Stripe's privacy policy governs their handling of payment data.</li>
-                <li><strong>Google OAuth:</strong> Authentication services for secure sign-in. Google's privacy policy applies to data they collect.</li>
-                <li><strong>Resend:</strong> Email delivery services for sending follow-up reminders and notifications.</li>
-                <li><strong>Emergent:</strong> Cloud hosting and infrastructure services.</li>
+                <li>Provide and operate the Service</li>
+                <li>Generate AI suggestions</li>
+                <li>Send reminder emails to the account holder</li>
+                <li>Improve functionality and performance</li>
+                <li>Prevent fraud and abuse</li>
+                <li>Comply with legal obligations</li>
               </ul>
-              <p className="text-[#57534E] leading-relaxed mb-6">
-                We do not sell, rent, or share your personal information with third parties for their marketing purposes.
-              </p>
 
-              <h2 className="text-xl font-semibold text-[#1C1917] mt-8 mb-4">4. Data Security</h2>
-              <p className="text-[#57534E] leading-relaxed mb-6">
-                We implement industry-standard security measures to protect your information, including encrypted connections (HTTPS/TLS), secure authentication protocols, and access controls. While we strive to protect your data, no method of transmission over the Internet is 100% secure. We encourage you to use strong passwords and protect your account credentials.
-              </p>
+              <hr className="my-8 border-stone-200" />
 
-              <h2 className="text-xl font-semibold text-[#1C1917] mt-8 mb-4">5. Data Retention</h2>
-              <p className="text-[#57534E] leading-relaxed mb-6">
-                We retain your personal information for as long as your account is active or as needed to provide you services. If you request account deletion, we will delete your personal data within 30 days, except where we are required to retain certain information for legal, accounting, or regulatory purposes.
-              </p>
-
-              <h2 className="text-xl font-semibold text-[#1C1917] mt-8 mb-4">6. Your Rights</h2>
+              <h2 className="text-xl font-semibold text-[#1C1917] mt-8 mb-4">3. Lead Data</h2>
               <p className="text-[#57534E] leading-relaxed mb-4">
-                You have the following rights regarding your personal information:
+                You are responsible for ensuring you have lawful rights to collect, store, and process personal data about your leads.
+              </p>
+              <p className="text-[#57534E] leading-relaxed mb-4">
+                NudgeLead:
               </p>
               <ul className="list-disc pl-6 text-[#57534E] space-y-2 mb-6">
-                <li><strong>Access:</strong> Request a copy of the personal data we hold about you</li>
-                <li><strong>Correction:</strong> Request correction of inaccurate or incomplete data</li>
-                <li><strong>Deletion:</strong> Request deletion of your personal data and account</li>
-                <li><strong>Data Portability:</strong> Request an export of your lead data</li>
+                <li>Stores lead data solely as instructed by you.</li>
+                <li>Does not send communications to your leads.</li>
+                <li>Does not sell your lead data.</li>
+              </ul>
+
+              <hr className="my-8 border-stone-200" />
+
+              <h2 className="text-xl font-semibold text-[#1C1917] mt-8 mb-4">4. Data Retention</h2>
+              <p className="text-[#57534E] leading-relaxed mb-4">
+                We retain data:
+              </p>
+              <ul className="list-disc pl-6 text-[#57534E] space-y-2 mb-4">
+                <li>While your account is active, and</li>
+                <li>For a reasonable period afterward for backup, legal, or operational purposes.</li>
               </ul>
               <p className="text-[#57534E] leading-relaxed mb-6">
-                To exercise any of these rights, please contact us at <a href="mailto:support@nudgelead.com" className="text-[#0F4C3A] hover:underline">support@nudgelead.com</a>.
+                You may request deletion of your account and associated data by contacting <a href="mailto:hello@nudgelead.com" className="text-[#0F4C3A] hover:underline">hello@nudgelead.com</a>, subject to legal retention requirements.
               </p>
 
-              <h2 className="text-xl font-semibold text-[#1C1917] mt-8 mb-4">7. Children's Privacy</h2>
-              <p className="text-[#57534E] leading-relaxed mb-6">
-                NudgeLead is not intended for users under 18 years of age. We do not knowingly collect personal information from children under 18. If we learn that we have collected personal information from a child under 18, we will take steps to delete such information promptly.
+              <hr className="my-8 border-stone-200" />
+
+              <h2 className="text-xl font-semibold text-[#1C1917] mt-8 mb-4">5. Data Sharing</h2>
+              <p className="text-[#57534E] leading-relaxed mb-4">
+                We do not sell personal information.
               </p>
+              <p className="text-[#57534E] leading-relaxed mb-4">
+                We may share information with:
+              </p>
+              <ul className="list-disc pl-6 text-[#57534E] space-y-2 mb-6">
+                <li>Hosting providers</li>
+                <li>Analytics providers</li>
+                <li>Payment processors</li>
+                <li>Legal authorities if required by law</li>
+                <li>Successors in the event of a merger, acquisition, or asset sale</li>
+              </ul>
+
+              <hr className="my-8 border-stone-200" />
+
+              <h2 className="text-xl font-semibold text-[#1C1917] mt-8 mb-4">6. Security</h2>
+              <p className="text-[#57534E] leading-relaxed mb-6">
+                We implement reasonable administrative, technical, and physical safeguards to protect data. However, no system is completely secure.
+              </p>
+
+              <hr className="my-8 border-stone-200" />
+
+              <h2 className="text-xl font-semibold text-[#1C1917] mt-8 mb-4">7. Your Rights</h2>
+              <p className="text-[#57534E] leading-relaxed mb-4">
+                You may:
+              </p>
+              <ul className="list-disc pl-6 text-[#57534E] space-y-2 mb-4">
+                <li>Access or update your account information.</li>
+                <li>Request deletion of your account.</li>
+                <li>Opt out of non-essential communications.</li>
+              </ul>
+              <p className="text-[#57534E] leading-relaxed mb-6">
+                Contact us at <a href="mailto:hello@nudgelead.com" className="text-[#0F4C3A] hover:underline">hello@nudgelead.com</a>.
+              </p>
+
+              <hr className="my-8 border-stone-200" />
 
               <h2 className="text-xl font-semibold text-[#1C1917] mt-8 mb-4">8. Changes to This Policy</h2>
               <p className="text-[#57534E] leading-relaxed mb-6">
-                We may update this Privacy Policy from time to time to reflect changes in our practices or for legal, operational, or regulatory reasons. We will notify you of any material changes by updating the "Last Updated" date at the top of this policy. We encourage you to review this policy periodically.
+                We may update this Privacy Policy periodically. Continued use of the Service after updates constitutes acceptance of the revised Policy.
               </p>
 
-              <h2 className="text-xl font-semibold text-[#1C1917] mt-8 mb-4">9. Contact Us</h2>
-              <p className="text-[#57534E] leading-relaxed mb-6">
-                If you have any questions about this Privacy Policy or our data practices, please contact us at:
-              </p>
+              <hr className="my-8 border-stone-200" />
+
+              <h2 className="text-xl font-semibold text-[#1C1917] mt-8 mb-4">Contact Information</h2>
               <div className="bg-stone-50 rounded-xl p-6 mb-6">
-                <p className="text-[#1C1917] font-medium">NudgeLead</p>
-                <p className="text-[#57534E]">Email: <a href="mailto:support@nudgelead.com" className="text-[#0F4C3A] hover:underline">support@nudgelead.com</a></p>
-                <p className="text-[#57534E]">Website: <a href="https://nudgelead.com" className="text-[#0F4C3A] hover:underline">https://nudgelead.com</a></p>
+                <p className="text-[#1C1917] font-medium">NudgeLead LLC</p>
+                <p className="text-[#57534E]">10381 E 142nd Ave.</p>
+                <p className="text-[#57534E]">Brighton, CO 80602</p>
+                <p className="text-[#57534E]">Email: <a href="mailto:hello@nudgelead.com" className="text-[#0F4C3A] hover:underline">hello@nudgelead.com</a></p>
               </div>
             </div>
           </div>
@@ -144,7 +179,7 @@ const Privacy = () => {
       {/* Footer */}
       <footer className="border-t border-stone-100 py-8 px-4 sm:px-6">
         <div className="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-          <p className="text-sm text-[#A8A29E]">© 2026 NudgeLead. All rights reserved.</p>
+          <p className="text-sm text-[#A8A29E]">© 2026 NudgeLead LLC. All rights reserved.</p>
           <div className="flex items-center gap-6">
             <Link to="/privacy" className="text-sm text-[#57534E] hover:text-[#1C1917]">Privacy Policy</Link>
             <Link to="/terms" className="text-sm text-[#57534E] hover:text-[#1C1917]">Terms of Service</Link>
