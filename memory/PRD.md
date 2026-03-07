@@ -354,6 +354,24 @@ All core features implemented
 - ✅ **Security**: Backend-defined prices, pending user status until payment
 - ✅ **Testing**: 100% pass rate (9/9 backend tests + all UI flows)
 
+### First-Time User Onboarding Demo (Mar 7, 2026)
+- ✅ **Onboarding Welcome Screen**: Shows for new users with 0 leads
+- ✅ **Start Demo Button**: Creates 3 demo leads (Sarah Johnson, Mike Reynolds, Lisa Martinez)
+- ✅ **Demo Leads**: Marked with `is_demo: true` and `lead_id` starting with `demo_`
+- ✅ **Example Lead Badge**: Purple badge with sparkle icon on demo leads in LeadCard
+- ✅ **Demo Momentum Session**: Shows "DEMO MOMENTUM SESSION" header and DemoSessionHeader component
+- ✅ **Demo Completion Modal**: Appears after completing momentum session with demo leads
+- ✅ **Skip Option**: Removes demo leads and opens Add Lead modal
+- ✅ **Reminder Banner**: Shows if demo started but not completed
+- ✅ **Auto-Cleanup**: Demo leads automatically deleted when first real lead is added
+- ✅ **Onboarding Status Tracking**: User flags for `onboarding_started`, `onboarding_completed`, `demo_session_completed`
+- ✅ **Backend Endpoints**:
+  - ✅ `GET /api/onboarding/status` - Check onboarding state
+  - ✅ `POST /api/onboarding/create-demo-leads` - Create 3 demo leads
+  - ✅ `POST /api/onboarding/complete-demo-session` - Mark demo session complete
+  - ✅ `POST /api/onboarding/skip` - Skip onboarding, remove demo leads
+- ✅ **Testing**: 100% pass rate (12/12 backend tests + frontend verification)
+
 ### P1 (High Priority) - Future
 - [ ] Gmail Integration Frontend: Connect to Gmail button + Send via Gmail
 - [ ] Detailed Analytics Dashboard: Template usage charts
@@ -393,3 +411,7 @@ All core features implemented
 - `DELETE /api/leads/:id` - Delete lead
 - `POST /api/ai/suggest` - Generate AI follow-up
 - `GET /api/ai/history/:leadId` - Get suggestion history
+- `GET /api/onboarding/status` - Check user's onboarding state
+- `POST /api/onboarding/create-demo-leads` - Create demo leads for onboarding
+- `POST /api/onboarding/complete-demo-session` - Mark demo session as complete
+- `POST /api/onboarding/skip` - Skip onboarding and remove demo leads
