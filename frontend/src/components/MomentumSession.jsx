@@ -17,12 +17,14 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import axios from "axios";
+import { DemoSessionHeader } from "@/components/Onboarding";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
-export const MomentumSession = ({ isOpen, onClose, onComplete }) => {
+export const MomentumSession = ({ isOpen, onClose, onComplete, onDemoComplete }) => {
   const [sessionId, setSessionId] = useState(null);
   const [leads, setLeads] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -35,6 +37,7 @@ export const MomentumSession = ({ isOpen, onClose, onComplete }) => {
   const [completedCount, setCompletedCount] = useState(0);
   const [sessionStartTime, setSessionStartTime] = useState(null);
   const [showCompletion, setShowCompletion] = useState(false);
+  const [isDemoSession, setIsDemoSession] = useState(false);
   
   // Debounce ref
   const lastActionTime = useRef(0);
@@ -67,6 +70,7 @@ export const MomentumSession = ({ isOpen, onClose, onComplete }) => {
     setCurrentIndex(0);
     setFormat("email");
     setSessionStartTime(Date.now());
+    setIsDemoSession(false);
     
     try {
       // Get session data with pre-generated drafts
@@ -82,6 +86,12 @@ export const MomentumSession = ({ isOpen, onClose, onComplete }) => {
       
       const leadsData = sessionResponse.data.leads;
       setLeads(leadsData);
+      
+      // Check if this is a demo session (all leads are demo leads)
+      const allDemoLeads = leadsData.every(lead => 
+        lead.is_demo === true || (lead.lead_id && lead.lead_id.startsWith("demo_"))
+      );
+      setIsDemoSession(allDemoLeads);
       
       // Start the session for tracking
       const startResponse = await axios.post(`${API}/momentum/start`, {}, {
@@ -268,6 +278,11 @@ export const MomentumSession = ({ isOpen, onClose, onComplete }) => {
           {},
           { withCredentials: true }
         );
+        
+        // If this is a demo session, call the demo completion handler
+        if (isDemoSession && onDemoComplete) {
+          onDemoComplete();
+        }
       } catch (error) {
         console.error("Error completing session:", error);
       }
@@ -413,9 +428,14 @@ export const MomentumSession = ({ isOpen, onClose, onComplete }) => {
             >
               {/* Progress header */}
               <div className="text-center mb-8">
+                {isDemoSession && (
+                  <div className="mb-4">
+                    <DemoSessionHeader />
+                  </div>
+                )}
                 <div className="inline-flex items-center gap-2 text-amber-400 text-sm font-medium mb-2">
                   <Target className="w-4 h-4" />
-                  TODAY'S MOMENTUM SESSION
+                  {isDemoSession ? "DEMO MOMENTUM SESSION" : "TODAY'S MOMENTUM SESSION"}
                 </div>
                 <p className="text-stone-400 text-sm mb-4">Protect your leads before they go cold.</p>
                 <div className="flex items-center justify-center gap-4 text-stone-400">

@@ -152,6 +152,7 @@ class LeadResponse(LeadBase):
     lead_id: str
     user_id: str
     created_at: str
+    is_demo: bool = False  # Flag for demo/onboarding leads
 
 class AIFollowUpRequest(BaseModel):
     lead_id: str
@@ -1263,6 +1264,168 @@ async def mark_fis_followup_change(user_id: str):
         {"$set": {"fis_last_followup_change": datetime.now(timezone.utc).isoformat()}}
     )
 
+# ============ ONBOARDING ROUTES ============
+
+@api_router.get("/onboarding/status")
+async def get_onboarding_status(user: dict = Depends(get_current_user)):
+    """Get user's onboarding status"""
+    # Check if user has any real leads
+    real_lead_count = await db.leads.count_documents({
+        "user_id": user["user_id"],
+        "is_demo": {"$ne": True}
+    })
+    
+    # Check if user has demo leads
+    demo_lead_count = await db.leads.count_documents({
+        "user_id": user["user_id"],
+        "is_demo": True
+    })
+    
+    # Check if onboarding session was started
+    onboarding_started = user.get("onboarding_started", False)
+    onboarding_completed = user.get("onboarding_completed", False)
+    demo_session_completed = user.get("demo_session_completed", False)
+    
+    return {
+        "needs_onboarding": real_lead_count == 0 and not onboarding_completed,
+        "has_demo_leads": demo_lead_count > 0,
+        "demo_lead_count": demo_lead_count,
+        "real_lead_count": real_lead_count,
+        "onboarding_started": onboarding_started,
+        "onboarding_completed": onboarding_completed,
+        "demo_session_completed": demo_session_completed,
+        "show_reminder_banner": onboarding_started and not demo_session_completed and not onboarding_completed
+    }
+
+@api_router.post("/onboarding/create-demo-leads")
+async def create_demo_leads(user: dict = Depends(get_current_user)):
+    """Create demo leads for new user onboarding"""
+    
+    # Check if user already has leads
+    existing_leads = await db.leads.count_documents({"user_id": user["user_id"]})
+    if existing_leads > 0:
+        return {"message": "User already has leads", "created": False}
+    
+    now = datetime.now(timezone.utc)
+    
+    # Demo lead data
+    demo_leads_data = [
+        {
+            "first_name": "Sarah",
+            "last_name": "Johnson",
+            "email": "sarah.johnson@example.com",
+            "phone": "(555) 123-4567",
+            "notes": "Looking to buy a home within 60 days",
+            "status": "Active",
+            "contact_status": "contacted",
+            "situation": "Actively looking",
+            "lead_source": "Zillow",
+            "last_contacted": (now - timedelta(days=6)).strftime("%Y-%m-%d"),
+            "follow_up_date": (now - timedelta(days=2)).strftime("%Y-%m-%d"),  # At risk
+            "follow_up_count": 2,
+            "is_demo": True
+        },
+        {
+            "first_name": "Mike",
+            "last_name": "Reynolds",
+            "email": "mike.reynolds@example.com",
+            "phone": "(555) 234-5678",
+            "notes": "Interested in homes in the $450k range",
+            "status": "Nurturing",
+            "contact_status": "contacted",
+            "situation": "Looking soon",
+            "lead_source": "Open house",
+            "last_contacted": (now - timedelta(days=4)).strftime("%Y-%m-%d"),
+            "follow_up_date": now.strftime("%Y-%m-%d"),  # Due today
+            "follow_up_count": 1,
+            "is_demo": True
+        },
+        {
+            "first_name": "Lisa",
+            "last_name": "Martinez",
+            "email": "lisa.martinez@example.com",
+            "phone": "(555) 345-6789",
+            "notes": "Considering selling in the spring",
+            "status": "New",
+            "contact_status": "contacted",
+            "situation": "Just browsing",
+            "lead_source": "Referral",
+            "last_contacted": (now - timedelta(days=12)).strftime("%Y-%m-%d"),
+            "follow_up_date": (now - timedelta(days=5)).strftime("%Y-%m-%d"),  # At risk
+            "follow_up_count": 1,
+            "is_demo": True
+        }
+    ]
+    
+    created_leads = []
+    for lead_data in demo_leads_data:
+        lead_id = f"demo_{uuid.uuid4().hex[:12]}"
+        lead_doc = {
+            "lead_id": lead_id,
+            "user_id": user["user_id"],
+            **lead_data,
+            "created_at": now.isoformat()
+        }
+        await db.leads.insert_one(lead_doc)
+        created_leads.append(lead_doc)
+    
+    # Mark onboarding as started
+    await db.users.update_one(
+        {"user_id": user["user_id"]},
+        {"$set": {
+            "onboarding_started": True,
+            "onboarding_started_at": now.isoformat()
+        }}
+    )
+    
+    logger.info(f"Created {len(created_leads)} demo leads for user {user['user_id']}")
+    
+    return {
+        "message": "Demo leads created successfully",
+        "created": True,
+        "leads": [{k: v for k, v in lead.items() if k != "_id"} for lead in created_leads]
+    }
+
+@api_router.post("/onboarding/complete-demo-session")
+async def complete_demo_session(user: dict = Depends(get_current_user)):
+    """Mark demo momentum session as completed"""
+    now = datetime.now(timezone.utc)
+    
+    await db.users.update_one(
+        {"user_id": user["user_id"]},
+        {"$set": {
+            "demo_session_completed": True,
+            "demo_session_completed_at": now.isoformat()
+        }}
+    )
+    
+    return {
+        "success": True,
+        "message": "Demo session completed! Now add your real leads."
+    }
+
+@api_router.post("/onboarding/skip")
+async def skip_onboarding(user: dict = Depends(get_current_user)):
+    """Skip onboarding and remove demo leads"""
+    
+    # Remove demo leads
+    await db.leads.delete_many({
+        "user_id": user["user_id"],
+        "is_demo": True
+    })
+    
+    # Mark onboarding as completed (skipped)
+    await db.users.update_one(
+        {"user_id": user["user_id"]},
+        {"$set": {
+            "onboarding_completed": True,
+            "onboarding_skipped": True,
+            "onboarding_completed_at": datetime.now(timezone.utc).isoformat()
+        }}
+    )
+    
+    return {"success": True, "message": "Onboarding skipped"}
+
 # ============ LEAD ROUTES ============
 
 @api_router.post("/leads", response_model=LeadResponse)
@@ -1270,9 +1433,32 @@ async def create_lead(lead: LeadCreate, user: dict = Depends(get_current_user)):
     lead_id = f"lead_{uuid.uuid4().hex[:12]}"
     lead_data = lead.model_dump()
     
+    # Check if this is the user's first real lead (remove demo leads)
+    demo_leads = await db.leads.find({
+        "user_id": user["user_id"],
+        "is_demo": True
+    }).to_list(100)
+    
+    if demo_leads:
+        # User is adding their first real lead - remove demo leads
+        await db.leads.delete_many({
+            "user_id": user["user_id"],
+            "is_demo": True
+        })
+        # Mark onboarding as complete
+        await db.users.update_one(
+            {"user_id": user["user_id"]},
+            {"$set": {
+                "onboarding_completed": True,
+                "onboarding_completed_at": datetime.now(timezone.utc).isoformat()
+            }}
+        )
+        logger.info(f"Removed demo leads for user {user['user_id']} - first real lead added")
+    
     # Ensure new leads have correct initial state
     lead_data["contact_status"] = "new"  # Always start as "new"
     lead_data["last_contacted"] = None   # Never auto-set last_contacted
+    lead_data["is_demo"] = False  # Real lead, not demo
     
     # Auto-suggest follow-up date if not provided
     if not lead_data.get("follow_up_date"):

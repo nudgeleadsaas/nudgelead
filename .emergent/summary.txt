@@ -2,57 +2,55 @@
 App Name: NudgeLead
 Category: AI-powered follow-up assistant for real estate agents
 
-Goal: Build a lightweight web app that helps real estate agents manage leads and uses AI to suggest follow-up messages without full automation. The app should feel like an intelligent companion, not a heavy CRM.
+Goal: Build a lightweight web app that helps real estate agents manage leads and uses AI to suggest follow-up messages without full automation.
 
 PRODUCT REQUIREMENTS:
 - **Core Features**: User Accounts (Email/Password & Google Login), Lead Management (CRUD), Follow-Up Dashboard, and AI Follow-Up Suggestions.
 - **Admin Dashboard**: A protected  section for users with  to view system-level metrics.
-- **Bug Fix**: The Edit button on lead cards is not working and needs to be fixed. (This was completed).
-- **Follow-Up Page Flow**: When a user clicks a follow-up link in the daily email, they are taken to a dedicated, fast-loading page in the app () with the pre-generated message ready to send.
-- **High-Converting Homepage**: Redesign the homepage to be a revenue-driven, high-converting SaaS landing page with specific copy and sections targeting income-dependent operators.
-- **Improved Phone Scripts**: Rewrite the phone script generator to produce more confident, natural, and conversion-focused scripts with a specific 7-part structure (Opening, Context, Engagement, Value, Next Step, Objections, Voicemail).
-- **Gmail Coming Soon Banner**: Replace the Connect to Gmail button in the settings with a Coming Soon banner.
-- **Improved Email/Text Generation**: The AI must generate emails as a JSON object with separate  and  fields. The tone should be human, confident, and avoid spammy language. Texts must be under 90 words.
+- **Subscription Model**: Implement a 14-day free trial followed by a paid subscription using Stripe. New users must subscribe to use the app.
+- **Legal Pages**: Add and maintain Terms of Service and Privacy Policy pages.
+- **UI Language**: Use Leads at Risk instead of Overdue to create a sense of urgency.
+- **Onboarding**: Implement a first-time onboarding demo with sample leads to guide new users and eliminate the blank slate problem.
 
 **User's preferred language**: English
 
 **what currently exists?**
-The NudgeLead application is a full-stack solution (React/FastAPI/MongoDB) with JWT and Google OAuth. Key features include lead management (CRUD), a role-protected admin dashboard, Momentum Mode for daily follow-ups, and pre-generated AI drafts.
-
-Recent additions include:
-- A new dedicated  page that loads instantly with pre-generated messages when a user clicks a link from the daily summary email.
-- A completely redesigned, high-converting SaaS homepage focused on revenue impact.
-- An improved AI phone script generator that produces structured, sales-driven scripts.
-- A Coming Soon banner for the Gmail integration in the settings page.
-- The edit/delete bug on lead cards has been fixed.
+The NudgeLead application is a full-stack solution (React/FastAPI/MongoDB). It features JWT and Google OAuth, lead management, role-based admin access, and AI-powered follow-up drafts. A Stripe subscription model with a 14-day trial is integrated, requiring new users to sign up via a checkout flow. Legal pages and updated UI messaging (Leads at Risk) have been implemented. The agent was in the process of building a first-time user onboarding experience.
 
 **Last working item**:
-- Last item agent was working: Updating the AI follow-up engine to generate emails with separate  and  fields in a JSON object, and to adhere to new tone and style rules for both emails and texts. The agent has investigated the relevant files () but has not yet started implementing the changes.
-- Status: NOT STARTED
+- Last item agent was working: Implementing the first-time user onboarding demo. The agent created the backend endpoints () and frontend components (, ) and was in the process of integrating them into the main .
+- Status: IN PROGRESS
 - Agent Testing Done: N
-- Which testing method agent to use? backend testing agent
+- Which testing method agent to use? both
 - User Testing Done: N
 
 **All Pending/In progress Issue list**:
-- There are no outstanding bugs. The primary pending item is the feature implementation described below.
+- **Issue 1**: Stripe Production vs. Preview Discrepancy (P0)
+  - **Description**: The user is testing on their production environment (), which is not synchronized with the agent's changes on the preview environment. This causes confusion and apparent bugs (e.g., failed checkouts) that are not present on the preview instance.
+  - **Attempted fixes**: The agent clarified that development is confined to the preview environment and explained that the user must deploy the new code and configure production environment variables (, ) themselves.
+  - **Next debug checklist**: Remind the user that to resolve this, they must: 1. Deploy the latest code to their production server. 2. Update the environment variables in their production hosting service. 3. Add a new webhook endpoint in their Stripe dashboard pointing to their production URL.
+  - **Why fix this issue and what will be achieved with the fix?**: This is a critical operational issue blocking the user from seeing and testing the latest functional version of the application in their live environment.
+  - **Status**: BLOCKED (on user action for deployment).
+  - **Is recurring issue?**: Y
+  - **Should Test frontend/backend/both after fix?**: both
+  - **Blocked on other issue**: None
 
 **In progress Task List**:
-- **Task 1: Implement Improved Email/Text Generation Logic (P0)**
+- **Task 1**: Complete First-Time User Onboarding Demo (P0)
   - **Where to resume**:
-    1.  Modify the  and  functions in .
-    2.  Update the system prompts for the OpenAI API call to enforce the new JSON output structure:  for emails and  for texts.
-    3.  Ensure the  parsing in the backend correctly handles the new structure.
-    4.  Update the frontend components (, ) to handle the new JSON format from the API, displaying the subject and body correctly for emails.
-  - **What will be achieved with this?**: This will improve email deliverability and open rates by creating distinct, curiosity-driven subject lines. It will also enforce better formatting and a more human, professional tone across all AI-generated messages.
-  - **Status**: NOT STARTED
+    1.  ****: Fully implement the  and  functions to call the backend APIs. Wire up the state logic to correctly render  or  components.
+    2.  ****: Add logic to detect if the current session is a demo session. On completion, it should call the  endpoint.
+    3.  ****: Implement the logic within the  endpoint to automatically delete all demo leads () for a user when they add their first real lead.
+    4.  ****: Modify the component to check for  and display the Example Lead label.
+  - **What will be achieved with this?**: A guided first-time user experience that demonstrates the app's value immediately upon signup, solving the empty dashboard problem and improving user activation.
+  - **Status**: IN PROGRESS
   - **Should Test frontend/backend/both after fix?**: both
   - **Blocked on something**: None
 
 **Upcoming and Future Tasks**
 Upcoming Tasks:
 - **P0: Finalize Gmail Integration Frontend**: Implement the frontend Connect to Gmail button in the Settings page and enable the Send via Gmail functionality in .
-- **P1: Stripe Payment Integration**: Integrate Stripe to handle the 14-day free trial and subscription billing.
-- **P1: Build Detailed Analytics Dashboard**: Create a dedicated page to display template usage analytics with charts, expanding beyond the current FIS card.
+- **P1: Build Detailed Analytics Dashboard**: Create a dedicated page to display template usage analytics with charts.
 - **P1: Implement AI Suggestion History**: Add a feature to view a history of all past AI-generated suggestions for each lead.
 
 Future Tasks:
@@ -60,11 +58,10 @@ Future Tasks:
 - **P2: Add Demo Video to Landing Page**: Replace the placeholder on the landing page with a product demo video.
 
 **Completed work in this session**
-- **Bug Fix**: Fixed the non-functional Edit and Delete buttons on lead cards by correctly passing  and  props in  and .
-- **Follow-Up Page Feature**: Created a new page at  that loads pre-generated AI messages instantly from the database. This involved backend changes to store drafts and update email links, and a new frontend component.
-- **New Homepage**: Replaced the existing landing page with a high-converting, revenue-focused SaaS homepage with detailed copy and new sections.
-- **Improved Phone Scripts**: Rewrote the AI prompts in  to generate confident, sales-driven phone scripts with a structured format including objection handling and a voicemail version.
-- **Gmail Integration UI Update**: Replaced the Connect to Gmail button with a Coming Soon banner and descriptive text on the  page.
+- **Stripe Subscription Integration**: Implemented a full Stripe subscription flow using the native Python library. This includes a 14-day trial, a combined signup/checkout page for new users, and secure webhook handlers in  for managing user account status based on subscription events (, , etc.).
+- **Improved Email/Text Generation**: Updated the backend to generate and store separate  and  fields. The frontend was modified to display and utilize the separate subject line in modals and  links.
+- **Legal Pages Update**: Created  and  pages and populated them with user-provided content.
+- **UI Messaging Update (Leads at Risk)**: Replaced all instances of Overdue with At Risk across the dashboard, lead cards, momentum sessions, and email notifications to create more urgency.
 
 **Earlier issues found/mentioned but not fixed**
 - None.
@@ -76,78 +73,77 @@ Future Tasks:
 
 
 **Key Technical Concepts**
-- **Backend**: FastAPI, Python, Motor (async MongoDB), APScheduler, Pydantic
-- **Frontend**: React.js, Tailwind CSS, Framer Motion,  (for toasts)
+- **Backend**: FastAPI, Python, Motor (async MongoDB), APScheduler, Stripe Python SDK
+- **Frontend**: React.js, Tailwind CSS, Framer Motion
 - **Database**: MongoDB
-- **Authentication**: JWT, Direct Google OAuth 2.0
-- **AI**: OpenAI
+- **Payments**: Stripe (Subscriptions, Webhooks, Checkout)
+- **Authentication**: JWT, Google OAuth
 
 **key DB schema**
 - **users**: 
 - **leads**: 
-- **follow_up_drafts**:  (New schema for the  page)
 
 **changes in tech stack**
-- No new technologies were introduced.
+- The native  Python library was installed and used for robust subscription management, as the previously used wrapper lacked necessary features.
 
 **All files of reference**
-- : Heavily modified to add the  page endpoints, update the daily email scheduler to store drafts, and rewrite the phone script generation prompts.
-- : Completely rewritten with new copy and structure for the high-converting homepage.
-- : New file for the dedicated follow-up experience.
-- : Updated to show the Coming Soon banner for Gmail integration.
-- : Updated to add the route for .
-- : Updated to fix the edit/delete bug.
-- : Updated to fix the edit/delete bug.
+- : Contains Stripe webhook handler and new onboarding endpoints.
+- : Manages all Stripe checkout session creation and subscription logic.
+- : Contains logic for triggering the onboarding flow.
+- : The entry point for new user signups via Stripe.
+- : Directory for the new onboarding components.
 
 **Areas that need refactoring**:
-- ** is increasingly monolithic**: This file has grown significantly and handles auth, leads, momentum, admin, AI generation, and scheduling. It should be broken down into a modular structure using FastAPI's  in separate files under . This is becoming a critical architectural debt.
+- ** is increasingly monolithic**: This file now contains core app logic, scheduling, AI generation, and webhook handling. It is becoming difficult to maintain and should be broken down into modular  files under .
 
 **key api endpoints**
-- : Fetches a pre-generated follow-up draft.
-- : Marks a follow-up as complete and schedules the next one.
-- : Regenerates the AI message for a specific draft.
+- : Creates a Stripe Checkout session for a new user.
+- : Handles Stripe subscription lifecycle webhooks.
+- : Checks if a user should see the onboarding demo.
+- : Creates demo leads for the onboarding experience.
+- : Marks the user's onboarding as complete.
 
 **Critical Info for New Agent**
-- ** structure**: Be aware that  is a very large file. New endpoints were recently added *before* the  line to ensure they were registered correctly. This is a temporary workaround. The long-term solution is to refactor routes into separate files.
-- **Google OAuth Testing**: Google OAuth is configured for the production URL. For testing in the preview environment, always use email/password authentication.
+- **Preview vs. Production Environment**: The user is testing on their production URL, but all your work is on a separate preview URL. Your changes are NOT live on their production site. The user must deploy the code and configure environment variables (, ) in their production environment to see your work. You do not have access to their production environment.
+- **Stripe Webhooks are Critical**: The Stripe webhook handler in  is essential for activating accounts after payment. When the user deploys to production, they must add a new webhook endpoint in their Stripe Dashboard pointing to their production URL.
+- **Onboarding Flow is Incomplete**: The current task is to finish the onboarding demo. The backend routes and frontend components are partially created but need to be fully integrated. The core logic for showing/hiding components, triggering API calls, and cleaning up demo data is still pending implementation.
 
 **documents and test reports created in this job**
 -  (Updated)
 - 
 
 **Last 10 User Messages and any pending HUMAN messages**
-1.  **User**: Requested improved email/text generation with separate subject/body fields. (IN PROGRESS)
-2.  **User**: Requested a Coming Soon banner for Gmail integration. (COMPLETED)
-3.  **User**: Requested improved, sales-driven AI phone scripts. (COMPLETED)
-4.  **User**: Requested a new high-converting SaaS homepage. (COMPLETED)
-5.  **User**: Requested a new Follow-Up page flow. (COMPLETED)
-6.  **Agent**: Finished implementing the improved phone script generator.
-7.  **Agent**: Finished implementing the new landing page.
-8.  **Agent**: Finished implementing the  page.
-9.  **Agent**: Finished fixing the Edit/Delete bug.
-10. **User**: Complete edit and delete fix (COMPLETED)
+1. **User**: Requested a first-time user onboarding demo experience. (IN PROGRESS)
+2. **User**: Requested UI messaging update from Overdue Follow-Ups to Leads at Risk. (COMPLETED)
+3. **User**: Provided new legal text for the Terms of Service and Privacy Policy. (COMPLETED)
+4. **User**: Confirmed they are testing on their production URL. (ADDRESSED)
+5. **User**: Asked for the agent's testing URL. (ADDRESSED)
+6. **User**: Stated their production environment is using a test Stripe key. (ADDRESSED)
+7. **User**: Reported a 500 error on the checkout endpoint. (INVESTIGATED - Caused by testing outdated production environment)
+8. **User**: Asked if the agent is using the test or live Stripe key. (ADDRESSED - Confirmed live key in preview env)
+9. **User**: Reported a Failed to start checkout error. (INVESTIGATED - Caused by testing outdated production environment)
+10. **User**: Provided the Stripe webhook signing secret. (COMPLETED)
 
 **Project Health Check:**
-- **Broken**: None.
-- **Mocked**: Product screenshots on the new landing page are placeholders and need to be replaced with actual app images.
+- **Broken**: The application on the user's **production environment** is broken as it has outdated code and incorrect Stripe configurations. The preview environment is functional.
+- **Mocked**: Product screenshots on the landing page are still placeholders.
 
 **3rd Party Integrations**
-- **OpenAI GPT-4/5.2**: For AI suggestions. Uses Emergent LLM Key.
-- **Google OAuth**: For user authentication. Uses User API Key.
-- **Gmail API**: Integrated on the backend, but frontend UI is pending and marked Coming Soon. Uses User API Key.
-- **Resend**: For sending daily summary emails. Uses User API Key.
-- **APScheduler**: Python library for running the daily email job.
+- **OpenAI GPT-4o**: For AI suggestions. Uses Emergent LLM Key.
+- **Google OAuth**: For user authentication. Requires User API Key.
+- **Stripe**: For subscriptions. Requires User API Key.
+- **Resend**: For sending emails. Requires User API Key.
+- **APScheduler**: Python library for background jobs.
 
 **Testing status**
-- **Testing agent used after significant changes**: YES (for the  page feature).
+- **Testing agent used after significant changes**: YES
 - **Troubleshoot agent used after agent stuck in loop**: NO
-- **Test files created**: None.
-- **Known regressions**: None.
+- **Test files created**: None
+- **Known regressions**: None on the preview environment.
 
 **Credentials to test flow:**
 - **Admin User**:  / 
-- **Regular User**: A new user can be created via the sign-up form.
-- Google OAuth is configured but redirects to the production URL, so use email/password for testing on the preview environment.
+- **Regular User**: Create a new user via the sign-up form on the pricing page. This will initiate the Stripe checkout flow.
 
 **What agent forgot to execute**
-- The agent has investigated the email/text generation task but has not yet started the implementation. The next step is to modify  to implement the new JSON structure and prompting rules.</analysis>
+- The agent did not complete the full integration of the onboarding feature. Key logic in , , and  to connect the frontend UI with the backend APIs and data cleanup is still missing.</analysis>

@@ -20,7 +20,8 @@ import {
   CheckCircle2,
   Circle,
   AlarmClock,
-  ChevronDown
+  ChevronDown,
+  Sparkles
 } from "lucide-react";
 import { format, formatDistanceToNow, parseISO, isValid } from "date-fns";
 import { toast } from "sonner";
@@ -29,6 +30,8 @@ import axios from "axios";
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 export const LeadCard = ({ lead, onEdit, onDelete, onAISuggest, onRefresh, urgency }) => {
+  // Check if this is a demo lead
+  const isDemoLead = lead.is_demo === true || (lead.lead_id && lead.lead_id.startsWith("demo_"));
   
   // Check if lead is at risk (overdue)
   const isAtRisk = () => {
@@ -127,9 +130,20 @@ export const LeadCard = ({ lead, onEdit, onDelete, onAISuggest, onRefresh, urgen
       {/* Header Row */}
       <div className="flex items-start justify-between mb-3">
         <div className="flex-1 min-w-0">
-          <h3 className="font-semibold text-[#1C1917] truncate" style={{ fontFamily: 'Manrope, sans-serif' }}>
-            {lead.first_name} {lead.last_name}
-          </h3>
+          <div className="flex items-center gap-2 mb-0.5">
+            <h3 className="font-semibold text-[#1C1917] truncate" style={{ fontFamily: 'Manrope, sans-serif' }}>
+              {lead.first_name} {lead.last_name}
+            </h3>
+            {isDemoLead && (
+              <Badge 
+                className="bg-purple-100 text-purple-700 text-xs font-medium flex-shrink-0"
+                data-testid={`demo-lead-badge-${lead.lead_id}`}
+              >
+                <Sparkles className="w-3 h-3 mr-1" />
+                Example Lead
+              </Badge>
+            )}
+          </div>
           <p className="text-sm text-[#A8A29E]">{getLastContactedText()}</p>
           {isAtRisk() && (
             <p className="text-xs text-orange-600 mt-0.5">

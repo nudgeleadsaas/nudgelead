@@ -548,7 +548,7 @@ async def create_portal_session(request: Request):
     
     try:
         # Get origin from request
-        origin = request.headers.get("origin", "https://sales-nudge.preview.emergentagent.com")
+        origin = request.headers.get("origin", "https://lead-first-time.preview.emergentagent.com")
         
         portal_session = stripe_client.billing_portal.Session.create(
             customer=user["stripe_customer_id"],

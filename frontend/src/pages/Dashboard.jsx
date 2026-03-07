@@ -8,6 +8,12 @@ import { LeadFormModal } from "@/components/LeadFormModal";
 import { FISCard } from "@/components/FISCard";
 import { MomentumCard } from "@/components/MomentumCard";
 import { MomentumSession } from "@/components/MomentumSession";
+import { 
+  OnboardingWelcome, 
+  OnboardingReminderBanner, 
+  DemoCompletionModal,
+  useOnboarding 
+} from "@/components/Onboarding";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -35,6 +41,20 @@ export const Dashboard = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [gmailConnected, setGmailConnected] = useState(false);
   const [isMomentumSessionOpen, setIsMomentumSessionOpen] = useState(false);
+  
+  // Onboarding state
+  const { 
+    status: onboardingStatus, 
+    loading: onboardingLoading,
+    createDemoLeads,
+    completeDemoSession,
+    skipOnboarding,
+    fetchStatus: fetchOnboardingStatus
+  } = useOnboarding();
+  const [showOnboarding, setShowOnboarding] = useState(false);
+  const [onboardingSetupLoading, setOnboardingSetupLoading] = useState(false);
+  const [showDemoCompletion, setShowDemoCompletion] = useState(false);
+  const [dismissedReminderBanner, setDismissedReminderBanner] = useState(false);
 
   // Check for Gmail connection status from URL params
   useEffect(() => {
@@ -127,6 +147,60 @@ export const Dashboard = () => {
       fetchDashboard();
     }
   }, [user]);
+
+  // Check if we should show onboarding
+  useEffect(() => {
+    if (!onboardingLoading && !isLoading && dashboardData) {
+      // Show onboarding if user needs it and has no leads
+      if (onboardingStatus.needs_onboarding && !onboardingStatus.has_demo_leads) {
+        setShowOnboarding(true);
+      }
+    }
+  }, [onboardingLoading, isLoading, dashboardData, onboardingStatus]);
+
+  // Handle starting the demo
+  const handleStartDemo = async () => {
+    setOnboardingSetupLoading(true);
+    try {
+      await createDemoLeads();
+      setShowOnboarding(false);
+      await fetchDashboard();
+      toast.success("Demo leads created! Start your Momentum Session.");
+      // Auto-open momentum session
+      setTimeout(() => setIsMomentumSessionOpen(true), 500);
+    } catch (error) {
+      toast.error("Failed to set up demo. Please try again.");
+    } finally {
+      setOnboardingSetupLoading(false);
+    }
+  };
+
+  // Handle skipping onboarding
+  const handleSkipOnboarding = async () => {
+    try {
+      await skipOnboarding();
+      setShowOnboarding(false);
+      setIsLeadModalOpen(true); // Open add lead modal
+      toast.success("Let's add your first lead!");
+    } catch (error) {
+      toast.error("Something went wrong.");
+    }
+  };
+
+  // Handle demo momentum session completion
+  const handleDemoSessionComplete = async () => {
+    if (onboardingStatus.has_demo_leads) {
+      await completeDemoSession();
+      setShowDemoCompletion(true);
+    }
+  };
+
+  // Handle closing demo completion modal
+  const handleCloseDemoCompletion = () => {
+    setShowDemoCompletion(false);
+    fetchDashboard();
+    fetchOnboardingStatus();
+  };
 
   const handleViewLead = (lead) => {
     navigate(`/leads/${lead.lead_id}`);
@@ -241,20 +315,52 @@ export const Dashboard = () => {
       {/* Main Content */}
       <main className="flex-1 p-6 lg:p-8 overflow-auto">
         <div className="max-w-6xl mx-auto">
-          {/* Header */}
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="mb-8"
-          >
-            <h1 className="text-3xl font-bold text-[#1C1917] mb-2" style={{ fontFamily: 'Manrope, sans-serif' }}>
-              Good {getTimeOfDay()}, {user.name?.split(' ')[0]}!
-            </h1>
-            <p className="text-[#57534E]">Here's what needs your attention today.</p>
-          </motion.div>
+          {/* Onboarding Welcome Screen */}
+          {showOnboarding && (
+            <div className="py-12">
+              <OnboardingWelcome 
+                onStartDemo={handleStartDemo}
+                onSkip={handleSkipOnboarding}
+                isLoading={onboardingSetupLoading}
+              />
+            </div>
+          )}
 
-          {/* Momentum Mode Card */}
-          <MomentumCard onStartSession={() => setIsMomentumSessionOpen(true)} />
+          {/* Onboarding Reminder Banner */}
+          {!showOnboarding && onboardingStatus.show_reminder_banner && !dismissedReminderBanner && (
+            <OnboardingReminderBanner 
+              onStartSession={() => setIsMomentumSessionOpen(true)}
+              onDismiss={() => setDismissedReminderBanner(true)}
+            />
+          )}
+
+          {/* Demo Completion Modal */}
+          <DemoCompletionModal 
+            isOpen={showDemoCompletion}
+            onAddLead={() => {
+              handleCloseDemoCompletion();
+              setIsLeadModalOpen(true);
+            }}
+            onClose={handleCloseDemoCompletion}
+          />
+
+          {/* Regular Dashboard Content */}
+          {!showOnboarding && (
+            <>
+              {/* Header */}
+              <motion.div
+                initial={{ opacity: 0, y: -10 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="mb-8"
+              >
+                <h1 className="text-3xl font-bold text-[#1C1917] mb-2" style={{ fontFamily: 'Manrope, sans-serif' }}>
+                  Good {getTimeOfDay()}, {user.name?.split(' ')[0]}!
+                </h1>
+                <p className="text-[#57534E]">Here's what needs your attention today.</p>
+              </motion.div>
+
+              {/* Momentum Mode Card */}
+              <MomentumCard onStartSession={() => setIsMomentumSessionOpen(true)} />
 
           {/* Top Row: FIS Card + Stats */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 mb-8">
@@ -459,6 +565,8 @@ export const Dashboard = () => {
               </Button>
             </motion.div>
           )}
+            </>
+          )}
         </div>
       </main>
 
@@ -517,6 +625,7 @@ export const Dashboard = () => {
         isOpen={isMomentumSessionOpen}
         onClose={() => setIsMomentumSessionOpen(false)}
         onComplete={() => fetchDashboard()}
+        onDemoComplete={handleDemoSessionComplete}
       />
     </div>
   );
