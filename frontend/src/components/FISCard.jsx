@@ -151,16 +151,25 @@ export const FISCard = () => {
           </span>
         </div>
 
-        {/* Overdue */}
+        {/* At Risk */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-sm text-[#57534E]">
             <AlertTriangle className={`w-4 h-4 ${breakdown.overdue_count > 0 ? 'text-amber-500' : 'text-stone-300'}`} />
-            <span>Overdue</span>
+            <span>At Risk</span>
           </div>
           <span className={`text-sm font-semibold ${breakdown.overdue_count > 0 ? 'text-amber-600' : 'text-[#1C1917]'}`}>
             {breakdown.overdue_count}
           </span>
         </div>
+        
+        {/* Contextual message for at-risk leads */}
+        {breakdown.overdue_count > 0 && (
+          <div className="mt-3 p-3 bg-amber-50 rounded-lg border border-amber-100">
+            <p className="text-xs text-amber-700">
+              Leads at risk lower your score. Following up quickly protects deals and improves performance.
+            </p>
+          </div>
+        )}
 
         {/* Completion Rate */}
         <div className="flex items-center justify-between">

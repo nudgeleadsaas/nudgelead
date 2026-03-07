@@ -938,7 +938,7 @@ def generate_coaching_suggestions(on_time_percent: float, overdue_count: int, co
     if overdue_count > 0:
         candidates.append({
             "type": "overdue",
-            "message": f"Clear {overdue_count} overdue follow-up{'s' if overdue_count > 1 else ''} to boost your score by up to {round(overdue_impact)} points.",
+            "message": f"You have {overdue_count} lead{'s' if overdue_count > 1 else ''} at risk of going cold. Following up quickly could save these deals and boost your score by up to {round(overdue_impact)} points.",
             "estimated_impact": overdue_impact
         })
     
@@ -4101,6 +4101,22 @@ def generate_email_html_with_app_links(user_name: str, leads: List[dict], drafts
         """
     
     # Use same HTML template structure as original but with app links
+    # Add intro text for at-risk leads
+    intro_html = ""
+    if overdue_count > 0:
+        intro_html = f"""
+                    <!-- At Risk Warning -->
+                    <tr>
+                        <td style="padding: 0 32px 16px 32px;">
+                            <div style="background-color: #FEF3C7; border-radius: 8px; padding: 16px; border-left: 4px solid #F59E0B;">
+                                <div style="color: #92400E; font-size: 14px; line-height: 1.5;">
+                                    These leads haven't heard from you recently and may go cold. A quick follow-up now could save the deal.
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+        """
+    
     html = f"""<!DOCTYPE html>
 <html>
 <head>
@@ -4128,13 +4144,16 @@ def generate_email_html_with_app_links(user_name: str, leads: List[dict], drafts
                                     <td style="padding: 24px;">
                                         <div style="color: #FFFFFF; font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px;">Today's Momentum Session</div>
                                         <div style="color: #FFFFFF; font-size: 28px; font-weight: 700; margin-bottom: 4px;">{total_followups} Follow-Up{plural}</div>
-                                        <div style="color: #94A3B8; font-size: 14px; margin-bottom: 16px;">~{estimated_minutes} minute{'s' if estimated_minutes != 1 else ''} to complete</div>
+                                        <div style="color: #94A3B8; font-size: 14px; margin-bottom: 4px;">~{estimated_minutes} minute{'s' if estimated_minutes != 1 else ''} to complete</div>
+                                        <div style="color: #94A3B8; font-size: 12px; margin-bottom: 16px;">Protect your leads before they go cold.</div>
                                         <a href="https://nudgelead.com/dashboard?momentum=start" style="display: inline-block; background-color: #FFFFFF; color: #0F4C3A; padding: 12px 24px; text-decoration: none; border-radius: 8px; font-size: 14px; font-weight: 600;">Start Session →</a>
                                     </td>
                                 </tr>
                             </table>
                         </td>
                     </tr>
+                    
+                    {intro_html}
                     
                     <!-- Due Today Header -->
                     <tr>
@@ -4312,7 +4331,12 @@ async def _send_daily_summary_to_user(user_id: str) -> dict:
     estimated_minutes = max(1, round(total_followups * 90 / 60)) if total_followups > 0 else 0
     
     # Generate Momentum Mode email content with app links (not mailto/sms)
-    email_subject = f"{total_followups} Follow-Ups Today ({estimated_minutes} Minutes)"
+    # Updated subject to emphasize leads at risk
+    at_risk_count = overdue_count
+    if at_risk_count > 0:
+        email_subject = f"⚠️ {at_risk_count} Leads At Risk Today ({estimated_minutes} minutes)"
+    else:
+        email_subject = f"{total_followups} Follow-Ups Today ({estimated_minutes} minutes)"
     html_content = generate_email_html_with_app_links(user_name, leads, stored_drafts, overdue_count, sent_this_week)
     text_content = generate_email_text_with_app_links(user_name, leads, stored_drafts, overdue_count, sent_this_week)
     

@@ -28,7 +28,16 @@ import axios from "axios";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
-export const LeadCard = ({ lead, onEdit, onDelete, onAISuggest, onRefresh }) => {
+export const LeadCard = ({ lead, onEdit, onDelete, onAISuggest, onRefresh, urgency }) => {
+  
+  // Check if lead is at risk (overdue)
+  const isAtRisk = () => {
+    if (!lead.follow_up_date) return false;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const followUp = new Date(lead.follow_up_date + "T00:00:00");
+    return followUp < today;
+  };
   
   const getFollowUpBadge = () => {
     if (!lead.follow_up_date) return null;
@@ -38,11 +47,11 @@ export const LeadCard = ({ lead, onEdit, onDelete, onAISuggest, onRefresh }) => 
     const followUp = new Date(lead.follow_up_date + "T00:00:00");
     
     if (followUp < today) {
-      const daysOverdue = Math.ceil((today - followUp) / (1000 * 60 * 60 * 24));
+      const daysAgo = Math.ceil((today - followUp) / (1000 * 60 * 60 * 24));
       return (
         <Badge className="bg-red-100 text-red-700 hover:bg-red-100 whitespace-nowrap">
           <Clock className="w-3 h-3 mr-1" />
-          {daysOverdue}d overdue
+          At Risk — {daysAgo}d ago
         </Badge>
       );
     } else if (followUp.getTime() === today.getTime()) {
@@ -122,6 +131,11 @@ export const LeadCard = ({ lead, onEdit, onDelete, onAISuggest, onRefresh }) => 
             {lead.first_name} {lead.last_name}
           </h3>
           <p className="text-sm text-[#A8A29E]">{getLastContactedText()}</p>
+          {isAtRisk() && (
+            <p className="text-xs text-orange-600 mt-0.5">
+              Leads often respond after multiple follow-ups. This lead may go cold without action.
+            </p>
+          )}
         </div>
         
         <DropdownMenu>

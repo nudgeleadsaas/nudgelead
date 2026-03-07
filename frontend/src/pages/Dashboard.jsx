@@ -267,7 +267,7 @@ export const Dashboard = () => {
             <div className="lg:col-span-8 grid grid-cols-2 lg:grid-cols-4 gap-4">
               <StatCard 
                 icon={AlertCircle} 
-                label="Overdue" 
+                label="At Risk" 
                 value={stats.overdue_count}
                 color="text-[#D97757]"
                 bgColor="bg-orange-50"
@@ -298,7 +298,7 @@ export const Dashboard = () => {
 
           {/* Bento Grid Layout */}
           <div className="bento-grid-dashboard">
-            {/* Overdue Section */}
+            {/* Leads at Risk Section */}
             {dashboardData?.overdue?.length > 0 && (
               <motion.div
                 initial={{ opacity: 0, y: 10 }}
@@ -312,9 +312,9 @@ export const Dashboard = () => {
                   </div>
                   <div>
                     <h2 className="font-bold text-lg text-[#1C1917]" style={{ fontFamily: 'Manrope, sans-serif' }}>
-                      Overdue Follow-ups
+                      Leads at Risk
                     </h2>
-                    <p className="text-sm text-[#A8A29E]">{dashboardData.overdue.length} leads need attention</p>
+                    <p className="text-sm text-[#A8A29E]">{dashboardData.overdue.length} leads are at risk of going cold</p>
                   </div>
                 </div>
                 <div className="space-y-3">
@@ -335,7 +335,7 @@ export const Dashboard = () => {
                       className="w-full text-[#0F4C3A]"
                       onClick={() => navigate("/leads")}
                     >
-                      View all {dashboardData.overdue.length} overdue leads
+                      View all {dashboardData.overdue.length} at-risk leads
                     </Button>
                   )}
                 </div>

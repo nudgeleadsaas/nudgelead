@@ -92,7 +92,7 @@ export const MomentumCard = ({ onStartSession }) => {
               {has_overdue && (
                 <span className="inline-flex items-center gap-1 text-xs font-medium text-red-700 bg-red-100 px-2 py-0.5 rounded-full">
                   <AlertCircle className="w-3 h-3" />
-                  Overdue
+                  At Risk
                 </span>
               )}
             </div>
@@ -106,6 +106,9 @@ export const MomentumCard = ({ onStartSession }) => {
                 ~{estimated_minutes} min{estimated_minutes !== 1 ? "s" : ""}
               </span>
             </div>
+            <p className="text-xs text-amber-700 mt-1">
+              Protect your leads before they go cold.
+            </p>
             {has_action_needed && !has_overdue && (
               <p className="text-xs text-amber-700 mt-1">
                 Active leads waiting for your response

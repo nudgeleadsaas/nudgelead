@@ -413,10 +413,11 @@ export const MomentumSession = ({ isOpen, onClose, onComplete }) => {
             >
               {/* Progress header */}
               <div className="text-center mb-8">
-                <div className="inline-flex items-center gap-2 text-amber-400 text-sm font-medium mb-4">
+                <div className="inline-flex items-center gap-2 text-amber-400 text-sm font-medium mb-2">
                   <Target className="w-4 h-4" />
-                  MOMENTUM SESSION
+                  TODAY'S MOMENTUM SESSION
                 </div>
+                <p className="text-stone-400 text-sm mb-4">Protect your leads before they go cold.</p>
                 <div className="flex items-center justify-center gap-4 text-stone-400">
                   <span className="text-white font-semibold">
                     {currentIndex + 1} of {leads.length}
@@ -445,7 +446,7 @@ export const MomentumSession = ({ isOpen, onClose, onComplete }) => {
                         <span>{currentLead.situation}</span>
                       )}
                       {currentLead.priority_label === "overdue" && (
-                        <span className="text-red-400 font-medium">• Overdue</span>
+                        <span className="text-red-400 font-medium">• At Risk</span>
                       )}
                     </div>
                   </div>
