@@ -372,6 +372,25 @@ All core features implemented
   - ✅ `POST /api/onboarding/skip` - Skip onboarding, remove demo leads
 - ✅ **Testing**: 100% pass rate (12/12 backend tests + frontend verification)
 
+### Real Estate Agent Landing Page (Mar 7, 2026)
+- ✅ **URL**: `/real-estate` - Dedicated landing page for real estate agents
+- ✅ **Target Audience**: Agents who buy paid leads (Zillow, Realtor.com, Facebook, Google ads)
+- ✅ **Emotional Drivers**: Lost commissions, wasted lead spend, leads slipping through cracks
+- ✅ **Hero Section**: "Stop Losing Commissions Because a Lead Slipped Through the Cracks"
+- ✅ **Problem Section**: Dark theme highlighting expensive leads and missed follow-ups
+- ✅ **Solution Section**: Benefits with generated product mockup
+- ✅ **How It Works**: 4-step visual process (Add lead → Auto-schedule → Get reminded → Close deals)
+- ✅ **Today's Follow-Ups Mockup**: Custom UI showing example leads with actions
+- ✅ **Mobile Notification Mockup**: Generated iPhone notification screenshot
+- ✅ **ROI Calculator**: $348/year cost vs $7,500+ commission = 20x return
+- ✅ **Value Proposition**: "You Probably Don't Need More Leads"
+- ✅ **Trust Section**: Lead source badges (Zillow, Realtor.com, Facebook, Google PPC, Open house, Referrals)
+- ✅ **Pricing Section**: 14-day free trial, then $29/month with feature list
+- ✅ **Final CTA**: "Don't Let Another Lead Go Cold" with terracotta accent button
+- ✅ **Design**: Modern SaaS style (Stripe/Linear inspired), clean layout, strong typography
+- ✅ **Mobile Responsive**: Fully responsive on all device sizes
+- ✅ **Generated Images**: Dashboard overview, follow-up list, mobile notification, add lead form
+
 ### P1 (High Priority) - Future
 - [ ] Gmail Integration Frontend: Connect to Gmail button + Send via Gmail
 - [ ] Detailed Analytics Dashboard: Template usage charts

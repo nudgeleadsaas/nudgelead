@@ -10,6 +10,7 @@ import { Settings } from "@/pages/Settings";
 import { Templates } from "@/pages/Templates";
 import { Admin } from "@/pages/Admin";
 import { FollowUp } from "@/pages/FollowUp";
+import { RealEstateLanding } from "@/pages/RealEstateLanding";
 import Privacy from "@/pages/Privacy";
 import Terms from "@/pages/Terms";
 import PricingPage from "@/pages/PricingPage";
@@ -31,6 +32,7 @@ function AppRouter() {
   return (
     <Routes>
       <Route path="/" element={<Landing />} />
+      <Route path="/real-estate" element={<RealEstateLanding />} />
       <Route path="/privacy" element={<Privacy />} />
       <Route path="/terms" element={<Terms />} />
       <Route path="/dashboard" element={
