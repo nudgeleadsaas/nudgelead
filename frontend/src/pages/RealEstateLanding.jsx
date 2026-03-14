@@ -100,11 +100,6 @@ export const RealEstateLanding = () => {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6 }}
             >
-              <Badge className="bg-red-100 text-red-700 mb-6 text-sm font-medium px-3 py-1">
-                <AlertTriangle className="w-3.5 h-3.5 mr-1.5" />
-                For Real Estate Agents
-              </Badge>
-              
               <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold text-[#1C1917] leading-tight mb-6" style={{ fontFamily: 'Manrope, sans-serif' }}>
                 Stop Losing Commissions Because a Lead{" "}
                 <span className="text-[#D97757]">Slipped Through the Cracks</span>
@@ -114,10 +109,10 @@ export const RealEstateLanding = () => {
                 Real estate agents spend thousands every year on paid leads.
                 But most deals are lost because follow-ups stop too soon.
                 <br /><br />
-                <strong className="text-[#1C1917]">NudgeLead reminds you exactly when to follow up</strong> so no opportunity gets forgotten.
+                <strong className="text-[#1C1917]">NudgeLead reminds you when to follow up and writes the message for you</strong>—so you can focus on closing deals, not drafting emails.
               </p>
               
-              <div className="flex flex-col sm:flex-row gap-4 mb-6">
+              <div className="flex flex-col sm:flex-row gap-4">
                 <Button
                   onClick={handleStartTrial}
                   size="lg"
@@ -128,10 +123,6 @@ export const RealEstateLanding = () => {
                   <ArrowRight className="w-5 h-5 ml-2" />
                 </Button>
               </div>
-              
-              <p className="text-sm text-[#A8A29E]">
-                No credit card required
-              </p>
             </motion.div>
             
             {/* Right - Dashboard mockup */}
@@ -298,15 +289,15 @@ export const RealEstateLanding = () => {
               <p className="text-lg text-[#57534E] mb-8 leading-relaxed">
                 NudgeLead is a lightweight follow-up system built specifically for real estate agents.
                 <br /><br />
-                It tracks your leads and reminds you when it's time to reach out again—so opportunities don't disappear.
+                It tracks your leads, reminds you when it's time to reach out, and <strong className="text-[#1C1917]">uses AI to write your follow-up messages</strong>—saving you hours every week.
               </p>
               
               <div className="space-y-4">
                 {[
-                  "Smart follow-up reminders",
-                  "Track all your leads in one place",
-                  "Prevent expensive paid leads from going cold",
-                  "Convert more conversations into commissions"
+                  "AI writes personalized follow-up messages for you",
+                  "Smart reminders so no lead slips through",
+                  "Track all your leads in one simple place",
+                  "Spend less time writing, more time closing"
                 ].map((benefit, index) => (
                   <motion.div
                     key={index}
@@ -356,22 +347,22 @@ export const RealEstateLanding = () => {
               },
               {
                 step: "2",
-                title: "Auto-schedule reminders",
-                description: "NudgeLead schedules follow-ups automatically",
-                icon: Calendar,
-                color: "bg-purple-100 text-purple-600"
-              },
-              {
-                step: "3",
                 title: "Get reminded",
-                description: "Receive simple reminders when it's time to reach out",
+                description: "NudgeLead tells you exactly when to follow up",
                 icon: Bell,
                 color: "bg-amber-100 text-amber-600"
               },
               {
+                step: "3",
+                title: "AI writes the message",
+                description: "One-click personalized emails and texts—no writing needed",
+                icon: Zap,
+                color: "bg-purple-100 text-purple-600"
+              },
+              {
                 step: "4",
                 title: "Close more deals",
-                description: "More follow-up = more conversations = more commissions",
+                description: "More follow-ups, less work, more commissions",
                 icon: TrendingUp,
                 color: "bg-emerald-100 text-emerald-600"
               }
@@ -741,7 +732,7 @@ export const RealEstateLanding = () => {
                   {[
                     "Unlimited leads",
                     "Unlimited reminders",
-                    "AI follow-up suggestions",
+                    "AI-written follow-up messages",
                     "Daily email summaries",
                     "Mobile notifications",
                     "Cancel anytime"
@@ -763,10 +754,6 @@ export const RealEstateLanding = () => {
                   Start Free Trial
                   <ArrowRight className="w-5 h-5 ml-2" />
                 </Button>
-                
-                <p className="text-center text-sm text-[#A8A29E] mt-4">
-                  No credit card required to start
-                </p>
               </div>
             </div>
           </motion.div>
@@ -788,7 +775,7 @@ export const RealEstateLanding = () => {
             <p className="text-xl text-stone-400 mb-10 max-w-2xl mx-auto">
               Every missed follow-up could be a lost commission.
               <br />
-              Let NudgeLead remind you before that opportunity disappears.
+              Let NudgeLead remind you and write your messages—so you can focus on what you do best.
             </p>
             
             <Button
@@ -800,10 +787,6 @@ export const RealEstateLanding = () => {
               Start Your Free 14-Day Trial
               <ArrowRight className="w-5 h-5 ml-2" />
             </Button>
-            
-            <p className="text-sm text-stone-500 mt-6">
-              No credit card required • Cancel anytime
-            </p>
           </motion.div>
         </div>
       </section>
