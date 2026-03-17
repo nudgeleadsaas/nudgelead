@@ -333,6 +333,45 @@ def create_jwt_token(user_id: str) -> str:
     }
     return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
 
+def _get_cookie_domain(request: Request):
+    """Return the cookie domain based on the request host.
+    Checks Host, X-Forwarded-Host, Origin, and Referer headers
+    to handle reverse-proxy environments."""
+    candidates = [
+        request.headers.get("host", ""),
+        request.headers.get("x-forwarded-host", ""),
+        request.headers.get("origin", ""),
+        request.headers.get("referer", ""),
+    ]
+    for header in candidates:
+        if "nudgelead.com" in header:
+            return ".nudgelead.com"
+        if "emergentagent.com" in header:
+            return ".preview.emergentagent.com"
+    return None
+
+def _set_auth_cookie(response: Response, request: Request, token: str):
+    """Set the session_token cookie with consistent settings."""
+    domain = _get_cookie_domain(request)
+    response.set_cookie(
+        key="session_token",
+        value=token,
+        httponly=True,
+        secure=True,
+        samesite="lax",
+        path="/",
+        max_age=7*24*60*60,
+        domain=domain,
+    )
+
+def _clear_auth_cookie(response: Response, request: Request):
+    """Delete the session_token cookie matching how it was set."""
+    domain = _get_cookie_domain(request)
+    response.delete_cookie(key="session_token", path="/", domain=domain)
+    # Also clear without domain in case of legacy cookies
+    response.delete_cookie(key="session_token", path="/")
+
+
 async def get_current_user(request: Request) -> dict:
     # Check cookie first
     session_token = request.cookies.get("session_token")
@@ -344,6 +383,7 @@ async def get_current_user(request: Request) -> dict:
             session_token = auth_header.split(" ")[1]
     
     if not session_token:
+        logger.debug(f"AUTH FAIL: No session_token cookie or Bearer header on {request.url.path}")
         raise HTTPException(status_code=401, detail="Not authenticated")
     
     # Check if it's a Google OAuth session
@@ -355,6 +395,7 @@ async def get_current_user(request: Request) -> dict:
         if expires_at.tzinfo is None:
             expires_at = expires_at.replace(tzinfo=timezone.utc)
         if expires_at < datetime.now(timezone.utc):
+            logger.warning(f"AUTH FAIL: Session expired for user_id={session.get('user_id')} on {request.url.path}")
             raise HTTPException(status_code=401, detail="Session expired")
         
         user = await db.users.find_one({"user_id": session["user_id"]}, {"_id": 0})
@@ -379,7 +420,7 @@ async def get_current_user(request: Request) -> dict:
 # ============ AUTH ROUTES ============
 
 @api_router.post("/auth/register", response_model=UserResponse)
-async def register(user: UserCreate, response: Response):
+async def register(user: UserCreate, request: Request, response: Response):
     # Check if email exists
     existing = await db.users.find_one({"email": user.email}, {"_id": 0})
     if existing:
@@ -408,20 +449,12 @@ async def register(user: UserCreate, response: Response):
     
     # Create session token (JWT)
     token = create_jwt_token(user_id)
-    response.set_cookie(
-        key="session_token",
-        value=token,
-        httponly=True,
-        secure=True,
-        samesite="none",
-        path="/",
-        max_age=7*24*60*60
-    )
+    _set_auth_cookie(response, request, token)
     
     return UserResponse(user_id=user_id, email=user.email, name=user.name, timezone=user_timezone, role="user")
 
 @api_router.post("/auth/login", response_model=UserResponse)
-async def login(user: UserLogin, response: Response):
+async def login(user: UserLogin, request: Request, response: Response):
     user_doc = await db.users.find_one({"email": user.email}, {"_id": 0})
     if not user_doc:
         raise HTTPException(status_code=401, detail="Invalid credentials")
@@ -454,15 +487,7 @@ async def login(user: UserLogin, response: Response):
     )
     
     token = create_jwt_token(user_doc["user_id"])
-    response.set_cookie(
-        key="session_token",
-        value=token,
-        httponly=True,
-        secure=True,
-        samesite="none",
-        path="/",
-        max_age=7*24*60*60
-    )
+    _set_auth_cookie(response, request, token)
     
     return UserResponse(
         user_id=user_doc["user_id"],
@@ -556,24 +581,8 @@ async def process_google_session(request: Request, response: Response):
             "created_at": datetime.now(timezone.utc).isoformat()
         })
     
-    # Get domain for cookie
-    host = request.headers.get("host", "")
-    domain = None
-    if "nudgelead.com" in host:
-        domain = ".nudgelead.com"
-    elif "emergentagent.com" in host:
-        domain = ".preview.emergentagent.com"
-    
-    response.set_cookie(
-        key="session_token",
-        value=session_token,
-        httponly=True,
-        secure=True,
-        samesite="lax",
-        path="/",
-        max_age=7*24*60*60,
-        domain=domain
-    )
+    # Set auth cookie consistently
+    _set_auth_cookie(response, request, session_token)
     
     # Re-fetch user to get the latest role (in case it was updated)
     user_doc = await db.users.find_one({"user_id": user_id}, {"_id": 0})
@@ -757,13 +766,8 @@ async def google_callback(request: Request, response: Response, code: str = None
             headers={"Location": redirect_url}
         )
         
-        # Get domain for cookie
-        domain = None
-        if "nudgelead.com" in host:
-            domain = ".nudgelead.com"
-        elif "emergentagent.com" in host:
-            domain = ".preview.emergentagent.com"
-        
+        # Set auth cookie on the redirect response
+        domain = _get_cookie_domain(request)
         redirect_response.set_cookie(
             key="session_token",
             value=session_token,
@@ -772,7 +776,7 @@ async def google_callback(request: Request, response: Response, code: str = None
             samesite="lax",
             path="/",
             max_age=7*24*60*60,
-            domain=domain
+            domain=domain,
         )
         
         logger.info(f"Google OAuth successful for user {email}, redirecting to {redirect_url}")
@@ -817,7 +821,7 @@ async def logout(request: Request, response: Response):
     if session_token:
         await db.user_sessions.delete_one({"session_token": session_token})
     
-    response.delete_cookie(key="session_token", path="/")
+    _clear_auth_cookie(response, request)
     return {"message": "Logged out"}
 
 # ============ HELPER FUNCTIONS ============
