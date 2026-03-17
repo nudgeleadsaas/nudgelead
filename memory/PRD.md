@@ -35,6 +35,13 @@ Build NudgeLead - an AI-powered follow-up assistant for real estate agents that 
 - ✅ `_get_cookie_domain()` checks Host, X-Forwarded-Host, Origin, Referer headers (handles proxy envs)
 - ✅ Logout clears cookies both with and without domain (handles legacy cookies)
 - ✅ Added debug logging to `get_current_user` for auth failure diagnosis
+
+### PWA Implementation (Mar 17, 2026)
+- ✅ manifest.json: name=NudgeLead, scope=/app/, start_url=/app/dashboard, display=standalone, theme=#1f7a63, bg=#ffffff
+- ✅ 192x192 and 512x512 PNG icons generated from logo (both `any` and `maskable` purpose)
+- ✅ Service worker (sw.js) scoped to /app/ with network-first strategy
+- ✅ SW registers via useEffect in AppRouter when pathname starts with /app
+- ✅ Apple PWA meta tags (apple-touch-icon, apple-mobile-web-app-capable)
 ### Authentication
 - ✅ Email/password registration and login with JWT
 - ✅ Direct Google OAuth (using NudgeLead's own credentials)
