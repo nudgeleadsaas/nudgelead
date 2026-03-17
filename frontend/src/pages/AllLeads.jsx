@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Sidebar } from "@/components/Sidebar";
 import { LeadCard } from "@/components/LeadCard";
@@ -27,6 +27,8 @@ const TAGS = ["All", "Hot", "Cold", "Long-term"];
 export const AllLeads = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const filterParam = searchParams.get("filter");
   const [user, setUser] = useState(location.state?.user || null);
   const [leads, setLeads] = useState([]);
   const [filteredLeads, setFilteredLeads] = useState([]);
@@ -81,6 +83,14 @@ export const AllLeads = () => {
   useEffect(() => {
     let filtered = [...leads];
     
+    // Deep-link filter: ?filter=needs_follow_up
+    if (filterParam === "needs_follow_up") {
+      const today = new Date().toISOString().slice(0, 10);
+      filtered = filtered.filter(
+        (lead) => lead.follow_up_date && lead.follow_up_date < today
+      );
+    }
+    
     // Search filter
     if (searchQuery) {
       const query = searchQuery.toLowerCase();
@@ -113,7 +123,7 @@ export const AllLeads = () => {
     });
     
     setFilteredLeads(filtered);
-  }, [leads, searchQuery, statusFilter, tagFilter]);
+  }, [leads, searchQuery, statusFilter, tagFilter, filterParam]);
 
   const handleViewLead = (lead) => {
     navigate(`/app/leads/${lead.lead_id}`);

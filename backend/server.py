@@ -5545,6 +5545,111 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# ============ FOLLOW-UP REMINDER JOB ============
+
+ONESIGNAL_APP_ID = os.environ.get("ONESIGNAL_APP_ID", "")
+ONESIGNAL_REST_API_KEY = os.environ.get("ONESIGNAL_REST_API_KEY", "")
+FRONTEND_URL = os.environ.get("FRONTEND_URL", "https://nudgelead.com")
+
+async def send_onesignal_push(external_user_id: str, title: str, message: str, url: str):
+    """Send a push notification to a specific user via OneSignal REST API."""
+    if not ONESIGNAL_APP_ID or not ONESIGNAL_REST_API_KEY:
+        logger.warning("ONESIGNAL keys not configured, skipping push")
+        return False
+    try:
+        async with httpx.AsyncClient(timeout=15) as client_http:
+            resp = await client_http.post(
+                "https://api.onesignal.com/notifications",
+                headers={
+                    "Authorization": f"Key {ONESIGNAL_REST_API_KEY}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "app_id": ONESIGNAL_APP_ID,
+                    "include_aliases": {"external_id": [external_user_id]},
+                    "target_channel": "push",
+                    "headings": {"en": title},
+                    "contents": {"en": message},
+                    "url": url,
+                },
+            )
+            if resp.status_code in (200, 201):
+                logger.info(f"PUSH sent to {external_user_id}: {title}")
+                return True
+            else:
+                logger.warning(f"PUSH failed ({resp.status_code}): {resp.text}")
+                return False
+    except Exception as e:
+        logger.error(f"PUSH error for {external_user_id}: {e}")
+        return False
+
+
+async def run_follow_up_reminder_job():
+    """Hourly job: find overdue leads and send push reminders (no dupes in 24h)."""
+    logger.info("=== Follow-Up Reminder Job: START ===")
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    twenty_four_hours_ago = datetime.now(timezone.utc) - timedelta(hours=24)
+
+    # Get all leads with follow_up_date in the past (overdue / at-risk), excluding demo leads
+    overdue_leads = await db.leads.find(
+        {
+            "follow_up_date": {"$lt": today, "$ne": None},
+            "is_demo_lead": {"$ne": True},
+        },
+        {"_id": 0, "lead_id": 1, "user_id": 1, "first_name": 1, "last_name": 1},
+    ).to_list(5000)
+
+    if not overdue_leads:
+        logger.info("=== Follow-Up Reminder Job: No overdue leads ===")
+        return
+
+    # Group leads by user
+    user_leads = {}
+    for lead in overdue_leads:
+        uid = lead["user_id"]
+        user_leads.setdefault(uid, []).append(lead)
+
+    sent_count = 0
+    for user_id, leads in user_leads.items():
+        # Check if we already notified this user in the last 24 hours
+        recent = await db.notification_log.find_one(
+            {
+                "user_id": user_id,
+                "type": "follow_up_reminder",
+                "sent_at": {"$gte": twenty_four_hours_ago.isoformat()},
+            },
+            {"_id": 0},
+        )
+        if recent:
+            continue
+
+        count = len(leads)
+        message = (
+            f"You have {count} lead{'s' if count > 1 else ''} that need{'s' if count == 1 else ''} a follow-up."
+        )
+        deep_link = f"{FRONTEND_URL}/app/leads?filter=needs_follow_up"
+
+        success = await send_onesignal_push(
+            external_user_id=user_id,
+            title="Follow-Up Reminder",
+            message=message,
+            url=deep_link,
+        )
+
+        if success:
+            await db.notification_log.insert_one(
+                {
+                    "user_id": user_id,
+                    "type": "follow_up_reminder",
+                    "lead_count": count,
+                    "sent_at": datetime.now(timezone.utc).isoformat(),
+                }
+            )
+            sent_count += 1
+
+    logger.info(f"=== Follow-Up Reminder Job: DONE — sent {sent_count} notifications ===")
+
+
 # ============ SCHEDULER SETUP ============
 
 @app.on_event("startup")
@@ -5559,6 +5664,16 @@ async def start_scheduler():
         replace_existing=True
     )
     
+    # Hourly follow-up reminder push notifications
+    from apscheduler.triggers.interval import IntervalTrigger
+    scheduler.add_job(
+        run_follow_up_reminder_job,
+        IntervalTrigger(hours=1),
+        id="follow_up_reminder",
+        name="Hourly Follow-Up Reminder Push",
+        replace_existing=True
+    )
+    
     # NOTE: Daily FIS recalculation job removed - now using lazy evaluation
     # FIS is recalculated on-demand when:
     # - GET /api/fis is called and data is stale (>24h or has changes)
@@ -5566,10 +5681,11 @@ async def start_scheduler():
     
     scheduler.start()
     
-    # Log scheduled job
     email_job = scheduler.get_job("daily_email_summary")
+    reminder_job = scheduler.get_job("follow_up_reminder")
     logger.info(f"=== SCHEDULER STARTED ===")
     logger.info(f"=== Daily email job: 7:00 AM America/Denver | Next: {email_job.next_run_time if email_job else 'N/A'} ===")
+    logger.info(f"=== Hourly reminder job: Every 1h | Next: {reminder_job.next_run_time if reminder_job else 'N/A'} ===")
     logger.info(f"=== FIS: Using lazy evaluation (no cron job) ===")
 
 @app.on_event("shutdown")
