@@ -16,7 +16,18 @@ Build NudgeLead - an AI-powered follow-up assistant for real estate agents that 
 5. Editable AI Output - Copy/edit suggestions, no automatic sending
 6. Daily Email Summaries - Send follow-up reminders via email
 
-## What's Been Implemented (Feb 14, 2026)
+## What's Been Implemented (Mar 17, 2026)
+
+### PWA Environment & Route Restructuring (STEP 1)
+- ✅ All SaaS app routes moved under `/app` prefix
+- ✅ Marketing routes unchanged at root: `/`, `/real-estate`, `/pricing`, `/privacy`, `/terms`
+- ✅ App routes: `/app/dashboard`, `/app/leads`, `/app/settings`, `/app/templates`, `/app/admin`, `/app/follow-up`
+- ✅ Legacy redirects: old paths (e.g., `/dashboard`) auto-redirect to new `/app/dashboard`
+- ✅ PWA manifest.json scoped to `/app/` with `start_url: /app/dashboard`
+- ✅ Service worker (`sw.js`) only handles `/app/` routes
+- ✅ Manifest conditionally injected only when user is on `/app` routes
+- ✅ Backend redirect URLs updated (Stripe, Gmail, email templates)
+- ✅ All sidebar navigation, auth callbacks, and internal links updated
 ### Authentication
 - ✅ Email/password registration and login with JWT
 - ✅ Direct Google OAuth (using NudgeLead's own credentials)
