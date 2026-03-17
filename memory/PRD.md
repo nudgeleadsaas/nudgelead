@@ -60,7 +60,8 @@ Build NudgeLead - an AI-powered follow-up assistant for real estate agents that 
 - ✅ OneSignal Web SDK v16 loaded conditionally (only on /app routes)
 - ✅ SDK script injected dynamically in index.html + ProtectedRoute (covers direct nav and SPA nav)
 - ✅ Initialized only after user authentication in ProtectedRoute
-- ✅ No auto-prompt on page load (`notifyButton: { enable: false }`)
+- ✅ Custom slidedown prompt: "Get notified exactly when it's time to follow up with your leads."
+- ✅ Buttons: "Allow" / "Not now" — auto-prompts 5s after first page view post-login
 - ✅ User linked to OneSignal via `OneSignal.login(user_id)` after auth
 ### Authentication
 - ✅ Email/password registration and login with JWT
