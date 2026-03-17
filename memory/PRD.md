@@ -28,6 +28,13 @@ Build NudgeLead - an AI-powered follow-up assistant for real estate agents that 
 - ✅ Manifest conditionally injected only when user is on `/app` routes
 - ✅ Backend redirect URLs updated (Stripe, Gmail, email templates)
 - ✅ All sidebar navigation, auth callbacks, and internal links updated
+
+### Auth Cookie Fixes (Mar 17, 2026)
+- ✅ Standardized `samesite` to `"lax"` across all auth endpoints (was `"none"` for login/register)
+- ✅ Created `_set_auth_cookie()` and `_clear_auth_cookie()` helpers for consistent cookie handling
+- ✅ `_get_cookie_domain()` checks Host, X-Forwarded-Host, Origin, Referer headers (handles proxy envs)
+- ✅ Logout clears cookies both with and without domain (handles legacy cookies)
+- ✅ Added debug logging to `get_current_user` for auth failure diagnosis
 ### Authentication
 - ✅ Email/password registration and login with JWT
 - ✅ Direct Google OAuth (using NudgeLead's own credentials)
