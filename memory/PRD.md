@@ -48,6 +48,13 @@ Build NudgeLead - an AI-powered follow-up assistant for real estate agents that 
 - ✅ Network-only for API, auth, and lead data — never cached
 - ✅ NEVER_CACHE blocklist: /api/, /auth/, /leads, /socket, hot-update
 - ✅ Only caches same-origin assets, ignores cross-origin requests
+
+### PWA Install Prompt (Mar 17, 2026)
+- ✅ Smart install banner: only on /app routes, 10s delay after page load
+- ✅ Android: captures `beforeinstallprompt`, triggers native install dialog
+- ✅ iOS: detects Safari, shows "Add to Home Screen" instructions
+- ✅ "Not now" dismisses for 30 days (localStorage)
+- ✅ Doesn't show if app already installed (standalone mode check)
 ### Authentication
 - ✅ Email/password registration and login with JWT
 - ✅ Direct Google OAuth (using NudgeLead's own credentials)
