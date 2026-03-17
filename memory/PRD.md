@@ -71,6 +71,13 @@ Build NudgeLead - an AI-powered follow-up assistant for real estate agents that 
 - ✅ 24-hour dedup via `notification_log` MongoDB collection
 - ✅ Frontend: `?filter=needs_follow_up` param filters AllLeads to overdue-only view
 - ✅ Excludes demo leads from notifications
+
+### Daily Nudge System (Mar 17, 2026)
+- ✅ Morning nudge at 9 AM user-local: "You have {X} leads to follow up with today."
+- ✅ Evening nudge at 6 PM user-local: "You still have {X} leads waiting for follow-up."
+- ✅ Runs every 15 min, checks each user's timezone (stored in `users.timezone`)
+- ✅ Skips if overdue count = 0; dedup per user per day per nudge type via `notification_log`
+- ✅ Deep-links to `/app/leads?filter=needs_follow_up`
 ### Authentication
 - ✅ Email/password registration and login with JWT
 - ✅ Direct Google OAuth (using NudgeLead's own credentials)

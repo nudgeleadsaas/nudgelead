@@ -5650,6 +5650,94 @@ async def run_follow_up_reminder_job():
     logger.info(f"=== Follow-Up Reminder Job: DONE — sent {sent_count} notifications ===")
 
 
+async def run_daily_nudge_job():
+    """Runs every 15 min. Sends morning (9 AM) and evening (6 PM) nudges in each user's local timezone."""
+    now_utc = datetime.now(timezone.utc)
+    today_str = now_utc.strftime("%Y-%m-%d")
+
+    # Fetch all users with a timezone
+    users = await db.users.find(
+        {"timezone": {"$exists": True, "$ne": None}},
+        {"_id": 0, "user_id": 1, "timezone": 1},
+    ).to_list(10000)
+
+    if not users:
+        return
+
+    sent = 0
+    for user in users:
+        user_id = user["user_id"]
+        tz_name = user.get("timezone", "America/Denver")
+        try:
+            tz = pytz.timezone(tz_name)
+        except Exception:
+            tz = pytz.timezone("America/Denver")
+
+        local_now = now_utc.astimezone(tz)
+        local_hour = local_now.hour
+        local_minute = local_now.minute
+
+        # Determine which nudge window we're in (15-min window)
+        nudge_type = None
+        title = ""
+        if local_hour == 9 and local_minute < 15:
+            nudge_type = "daily_morning_nudge"
+            title = "Daily Nudge"
+        elif local_hour == 18 and local_minute < 15:
+            nudge_type = "daily_evening_nudge"
+            title = "Reminder"
+        else:
+            continue
+
+        # Check if already sent this nudge type today for this user
+        already_sent = await db.notification_log.find_one(
+            {"user_id": user_id, "type": nudge_type, "date": today_str},
+            {"_id": 0},
+        )
+        if already_sent:
+            continue
+
+        # Count overdue leads for this user
+        overdue_count = await db.leads.count_documents(
+            {
+                "user_id": user_id,
+                "follow_up_date": {"$lte": today_str, "$ne": None},
+                "is_demo_lead": {"$ne": True},
+            }
+        )
+        if overdue_count == 0:
+            continue
+
+        if nudge_type == "daily_morning_nudge":
+            message = f"You have {overdue_count} lead{'s' if overdue_count > 1 else ''} to follow up with today."
+        else:
+            message = f"You still have {overdue_count} lead{'s' if overdue_count > 1 else ''} waiting for follow-up."
+
+        deep_link = f"{FRONTEND_URL}/app/leads?filter=needs_follow_up"
+
+        success = await send_onesignal_push(
+            external_user_id=user_id,
+            title=title,
+            message=message,
+            url=deep_link,
+        )
+
+        if success:
+            await db.notification_log.insert_one(
+                {
+                    "user_id": user_id,
+                    "type": nudge_type,
+                    "date": today_str,
+                    "lead_count": overdue_count,
+                    "sent_at": now_utc.isoformat(),
+                }
+            )
+            sent += 1
+
+    if sent:
+        logger.info(f"=== Daily Nudge Job: sent {sent} notifications ===")
+
+
 # ============ SCHEDULER SETUP ============
 
 @app.on_event("startup")
@@ -5674,6 +5762,15 @@ async def start_scheduler():
         replace_existing=True
     )
     
+    # Daily nudge job – runs every 15 min, sends 9 AM / 6 PM nudges per user timezone
+    scheduler.add_job(
+        run_daily_nudge_job,
+        IntervalTrigger(minutes=15),
+        id="daily_nudge",
+        name="Daily Nudge (Morning & Evening)",
+        replace_existing=True
+    )
+    
     # NOTE: Daily FIS recalculation job removed - now using lazy evaluation
     # FIS is recalculated on-demand when:
     # - GET /api/fis is called and data is stale (>24h or has changes)
@@ -5683,9 +5780,11 @@ async def start_scheduler():
     
     email_job = scheduler.get_job("daily_email_summary")
     reminder_job = scheduler.get_job("follow_up_reminder")
+    nudge_job = scheduler.get_job("daily_nudge")
     logger.info(f"=== SCHEDULER STARTED ===")
     logger.info(f"=== Daily email job: 7:00 AM America/Denver | Next: {email_job.next_run_time if email_job else 'N/A'} ===")
     logger.info(f"=== Hourly reminder job: Every 1h | Next: {reminder_job.next_run_time if reminder_job else 'N/A'} ===")
+    logger.info(f"=== Daily nudge job: Every 15m | Next: {nudge_job.next_run_time if nudge_job else 'N/A'} ===")
     logger.info(f"=== FIS: Using lazy evaluation (no cron job) ===")
 
 @app.on_event("shutdown")
