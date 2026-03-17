@@ -31,55 +31,78 @@ function AppRouter() {
   
   return (
     <Routes>
+      {/* Marketing / public routes */}
       <Route path="/" element={<Landing />} />
       <Route path="/real-estate" element={<RealEstateLanding />} />
       <Route path="/privacy" element={<Privacy />} />
       <Route path="/terms" element={<Terms />} />
-      <Route path="/dashboard" element={
+      <Route path="/pricing" element={<PricingPage />} />
+
+      {/* App routes – all SaaS functionality lives under /app */}
+      <Route path="/app/dashboard" element={
         <ProtectedRoute>
           <Dashboard />
         </ProtectedRoute>
       } />
-      <Route path="/leads" element={
+      <Route path="/app/leads" element={
         <ProtectedRoute>
           <AllLeads />
         </ProtectedRoute>
       } />
-      <Route path="/leads/:leadId" element={
+      <Route path="/app/leads/:leadId" element={
         <ProtectedRoute>
           <LeadDetail />
         </ProtectedRoute>
       } />
-      <Route path="/settings" element={
+      <Route path="/app/settings" element={
         <ProtectedRoute>
           <Settings />
         </ProtectedRoute>
       } />
-      <Route path="/templates" element={
+      <Route path="/app/templates" element={
         <ProtectedRoute>
           <Templates />
         </ProtectedRoute>
       } />
-      <Route path="/admin" element={
+      <Route path="/app/admin" element={
         <ProtectedRoute>
           <Admin />
         </ProtectedRoute>
       } />
-      <Route path="/follow-up" element={
+      <Route path="/app/follow-up" element={
         <ProtectedRoute>
           <FollowUp />
         </ProtectedRoute>
       } />
-      <Route path="/pricing" element={<PricingPage />} />
-      <Route path="/subscription/success" element={
+      <Route path="/app/subscription/success" element={
         <ProtectedRoute>
           <SubscriptionSuccess />
         </ProtectedRoute>
       } />
-      <Route path="/subscription/cancel" element={<SubscriptionCancel />} />
+      <Route path="/app/subscription/cancel" element={<SubscriptionCancel />} />
+
+      {/* Legacy redirects – send old paths to new /app paths */}
+      <Route path="/dashboard" element={<Navigate to="/app/dashboard" replace />} />
+      <Route path="/leads" element={<Navigate to="/app/leads" replace />} />
+      <Route path="/leads/:leadId" element={<Navigate to="/app/leads/:leadId" replace />} />
+      <Route path="/settings" element={<Navigate to="/app/settings" replace />} />
+      <Route path="/templates" element={<Navigate to="/app/templates" replace />} />
+      <Route path="/admin" element={<Navigate to="/app/admin" replace />} />
+      <Route path="/follow-up" element={<Navigate to="/app/follow-up" replace />} />
+      <Route path="/subscription/success" element={<Navigate to="/app/subscription/success" replace />} />
+      <Route path="/subscription/cancel" element={<Navigate to="/app/subscription/cancel" replace />} />
+
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
+}
+
+// Register PWA service worker only for /app routes
+if ('serviceWorker' in navigator && window.location.pathname.startsWith('/app')) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js', { scope: '/app/' })
+      .catch(() => {});
+  });
 }
 
 function App() {

@@ -36,10 +36,10 @@ export const Settings = () => {
     if (gmailStatus === "connected") {
       toast.success("Gmail connected successfully!");
       // Clear the URL param
-      navigate("/settings", { replace: true });
+      navigate("/app/settings", { replace: true });
     } else if (gmailStatus === "error") {
       toast.error("Failed to connect Gmail. Please try again.");
-      navigate("/settings", { replace: true });
+      navigate("/app/settings", { replace: true });
     }
   }, [searchParams, navigate]);
 
@@ -115,7 +115,7 @@ export const Settings = () => {
         ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} 
         lg:translate-x-0 transition-transform duration-200
       `}>
-        <Sidebar user={user} onAddLead={() => navigate("/leads")} />
+        <Sidebar user={user} onAddLead={() => navigate("/app/leads")} />
       </div>
 
       {/* Overlay for mobile */}

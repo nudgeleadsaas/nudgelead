@@ -64,16 +64,16 @@ export const Dashboard = () => {
     if (gmailStatus === "connected") {
       toast.success("Gmail connected successfully!");
       setGmailConnected(true);
-      navigate("/dashboard", { replace: true });
+      navigate("/app/dashboard", { replace: true });
     } else if (gmailStatus === "error") {
       toast.error("Failed to connect Gmail. Please try again.");
-      navigate("/dashboard", { replace: true });
+      navigate("/app/dashboard", { replace: true });
     }
     
     // Auto-start momentum session if triggered from email
     if (momentumStart === "start") {
       setIsMomentumSessionOpen(true);
-      navigate("/dashboard", { replace: true });
+      navigate("/app/dashboard", { replace: true });
     }
   }, [searchParams, navigate]);
 
@@ -92,16 +92,16 @@ export const Dashboard = () => {
           );
           toast.success(response.data.message);
           // Clear URL params
-          navigate("/dashboard", { replace: true });
+          navigate("/app/dashboard", { replace: true });
           // Refresh dashboard
           fetchDashboard();
         } catch (error) {
           toast.error("Failed to mark lead as contacted");
-          navigate("/dashboard", { replace: true });
+          navigate("/app/dashboard", { replace: true });
         }
       } else if (leadId && !action) {
         // Just open the lead view
-        navigate(`/leads/${leadId}`, { replace: true });
+        navigate(`/app/leads/${leadId}`, { replace: true });
       }
     };
     
@@ -203,7 +203,7 @@ export const Dashboard = () => {
   };
 
   const handleViewLead = (lead) => {
-    navigate(`/leads/${lead.lead_id}`);
+    navigate(`/app/leads/${lead.lead_id}`);
   };
 
   const handleAISuggest = (lead) => {
@@ -439,7 +439,7 @@ export const Dashboard = () => {
                     <Button
                       variant="ghost"
                       className="w-full text-[#0F4C3A]"
-                      onClick={() => navigate("/leads")}
+                      onClick={() => navigate("/app/leads")}
                     >
                       View all {dashboardData.overdue.length} at-risk leads
                     </Button>
@@ -490,7 +490,7 @@ export const Dashboard = () => {
                   <Button
                     variant="link"
                     className="text-[#0F4C3A] mt-2"
-                    onClick={() => navigate("/leads")}
+                    onClick={() => navigate("/app/leads")}
                   >
                     Schedule some follow-ups
                   </Button>

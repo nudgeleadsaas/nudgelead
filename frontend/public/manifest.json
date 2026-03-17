@@ -1,0 +1,19 @@
+{
+  "short_name": "NudgeLead",
+  "name": "NudgeLead - AI Follow-Up Assistant",
+  "description": "AI-powered follow-up assistant for real estate agents",
+  "start_url": "/app/dashboard",
+  "scope": "/app/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#0F4C3A",
+  "background_color": "#FAFAF9",
+  "icons": [
+    {
+      "src": "/logo.svg.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

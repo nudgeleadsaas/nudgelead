@@ -12,6 +12,15 @@
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="theme-color" content="#0F4C3A" />
+        <!-- PWA manifest – injected only for /app routes -->
+        <script>
+          if (window.location.pathname.startsWith('/app')) {
+            var link = document.createElement('link');
+            link.rel = 'manifest';
+            link.href = '/manifest.json';
+            document.head.appendChild(link);
+          }
+        </script>
         <meta name="description" content="NudgeLead - AI-powered follow-up assistant for real estate agents. Never miss a lead again. Try free for 14 days." />
         
         <!-- Open Graph / Social Media -->

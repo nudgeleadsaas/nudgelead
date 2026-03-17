@@ -116,7 +116,7 @@ export const AllLeads = () => {
   }, [leads, searchQuery, statusFilter, tagFilter]);
 
   const handleViewLead = (lead) => {
-    navigate(`/leads/${lead.lead_id}`);
+    navigate(`/app/leads/${lead.lead_id}`);
   };
 
   const handleAISuggest = (lead) => {

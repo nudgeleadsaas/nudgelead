@@ -117,7 +117,7 @@ export const Landing = () => {
           withCredentials: true 
         });
         if (response.data?.user_id) {
-          navigate("/dashboard", { replace: true });
+          navigate("/app/dashboard", { replace: true });
         }
       } catch (error) {
         // Not authenticated, stay on landing
@@ -159,7 +159,7 @@ export const Landing = () => {
       }, { withCredentials: true });
       
       toast.success("Welcome back!");
-      navigate("/dashboard", { state: { user: response.data } });
+      navigate("/app/dashboard", { state: { user: response.data } });
     } catch (error) {
       toast.error(error.response?.data?.detail || "Login failed");
     } finally {
@@ -181,7 +181,7 @@ export const Landing = () => {
       }, { withCredentials: true });
       
       toast.success("Account created! Welcome to NudgeLead");
-      navigate("/dashboard", { state: { user: response.data } });
+      navigate("/app/dashboard", { state: { user: response.data } });
     } catch (error) {
       toast.error(error.response?.data?.detail || "Registration failed");
     } finally {
@@ -328,7 +328,7 @@ export const Landing = () => {
                 </div>
                 <div className="flex-1 text-center">
                   <div className="inline-block bg-white rounded-md px-4 py-1 text-xs text-[#57534E]">
-                    app.nudgelead.com/dashboard
+                    app.nudgelead.com/app/dashboard
                   </div>
                 </div>
               </div>

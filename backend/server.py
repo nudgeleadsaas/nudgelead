@@ -3843,13 +3843,13 @@ async def gmail_callback(code: str, state: str):
         # Redirect to frontend settings page
         frontend_url = os.environ.get("FRONTEND_URL", "http://localhost:3000")
         from fastapi.responses import RedirectResponse
-        return RedirectResponse(url=f"{frontend_url}/dashboard?gmail=connected")
+        return RedirectResponse(url=f"{frontend_url}/app/dashboard?gmail=connected")
         
     except Exception as e:
         logger.error(f"Gmail callback error: {e}")
         frontend_url = os.environ.get("FRONTEND_URL", "http://localhost:3000")
         from fastapi.responses import RedirectResponse
-        return RedirectResponse(url=f"{frontend_url}/dashboard?gmail=error")
+        return RedirectResponse(url=f"{frontend_url}/app/dashboard?gmail=error")
 
 @api_router.delete("/gmail/disconnect")
 async def disconnect_gmail(user: dict = Depends(get_current_user)):
@@ -4083,7 +4083,7 @@ def generate_email_html(user_name: str, leads: List[dict], suggested_messages: L
         if not action_buttons:
             action_buttons = f"""
                                                 <td>
-                                                    <a href="https://nudgelead.com/dashboard?lead={lead_id}" style="display: inline-block; background-color: #0F4C3A; color: #FFFFFF; padding: 10px 16px; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 600;">View in Dashboard</a>
+                                                    <a href="https://nudgelead.com/app/dashboard?lead={lead_id}" style="display: inline-block; background-color: #0F4C3A; color: #FFFFFF; padding: 10px 16px; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 600;">View in Dashboard</a>
                                                 </td>
             """
         
@@ -4161,7 +4161,7 @@ def generate_email_html(user_name: str, leads: List[dict], suggested_messages: L
                     <!-- Start Session CTA -->
                     <tr>
                         <td style="padding: 0 32px 32px 32px;">
-                            <a href="https://nudgelead.com/dashboard?momentum=start" style="display: block; background-color: #0F4C3A; color: #FFFFFF; padding: 16px 24px; text-decoration: none; border-radius: 8px; font-size: 16px; font-weight: 600; text-align: center;">Start Session →</a>
+                            <a href="https://nudgelead.com/app/dashboard?momentum=start" style="display: block; background-color: #0F4C3A; color: #FFFFFF; padding: 16px 24px; text-decoration: none; border-radius: 8px; font-size: 16px; font-weight: 600; text-align: center;">Start Session →</a>
                         </td>
                     </tr>
                     
@@ -4332,7 +4332,7 @@ def generate_email_html_with_app_links(user_name: str, leads: List[dict], drafts
                                         <div style="color: #FFFFFF; font-size: 28px; font-weight: 700; margin-bottom: 4px;">{total_followups} Follow-Up{plural}</div>
                                         <div style="color: #94A3B8; font-size: 14px; margin-bottom: 4px;">~{estimated_minutes} minute{'s' if estimated_minutes != 1 else ''} to complete</div>
                                         <div style="color: #94A3B8; font-size: 12px; margin-bottom: 16px;">Protect your leads before they go cold.</div>
-                                        <a href="https://nudgelead.com/dashboard?momentum=start" style="display: inline-block; background-color: #FFFFFF; color: #0F4C3A; padding: 12px 24px; text-decoration: none; border-radius: 8px; font-size: 14px; font-weight: 600;">Start Session →</a>
+                                        <a href="https://nudgelead.com/app/dashboard?momentum=start" style="display: inline-block; background-color: #FFFFFF; color: #0F4C3A; padding: 12px 24px; text-decoration: none; border-radius: 8px; font-size: 14px; font-weight: 600;">Start Session →</a>
                                     </td>
                                 </tr>
                             </table>
@@ -4395,7 +4395,7 @@ Open in Text: https://nudgelead.com/follow-up?leadId={lead_id}&type=text
 
 {total_followups} Follow-Up{plural} • ~{estimated_minutes} minute{'s' if estimated_minutes != 1 else ''}
 
-Start Session: https://nudgelead.com/dashboard?momentum=start
+Start Session: https://nudgelead.com/app/dashboard?momentum=start
 
 ---
 
@@ -4426,7 +4426,7 @@ def generate_email_text(user_name: str, leads: List[dict], suggested_messages: L
 
 {total_followups} Follow-Up{plural} • ~{estimated_minutes} minute{'s' if estimated_minutes != 1 else ''}
 
-Start Session: https://nudgelead.com/dashboard?momentum=start
+Start Session: https://nudgelead.com/app/dashboard?momentum=start
 
 ---
 

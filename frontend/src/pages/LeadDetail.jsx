@@ -78,7 +78,7 @@ export const LeadDetail = () => {
       setLead(response.data);
     } catch (error) {
       toast.error("Failed to load lead");
-      navigate("/leads");
+      navigate("/app/leads");
     } finally {
       setIsLoading(false);
     }
@@ -107,7 +107,7 @@ export const LeadDetail = () => {
     try {
       await axios.delete(`${API}/leads/${leadId}`, { withCredentials: true });
       toast.success("Lead deleted");
-      navigate("/leads");
+      navigate("/app/leads");
     } catch (error) {
       toast.error("Failed to delete lead");
     }

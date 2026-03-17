@@ -32,25 +32,25 @@ export const Sidebar = ({ user, onAddLead }) => {
 
   const navItems = [
     { 
-      path: "/dashboard", 
+      path: "/app/dashboard", 
       label: "Today's Nudges", 
       icon: Bell,
       description: "Follow-ups due today"
     },
     { 
-      path: "/leads", 
+      path: "/app/leads", 
       label: "All Leads", 
       icon: Users,
       description: "Manage your contacts"
     },
     { 
-      path: "/templates", 
+      path: "/app/templates", 
       label: "Templates", 
       icon: FileText,
       description: "Email & SMS templates"
     },
     { 
-      path: "/settings", 
+      path: "/app/settings", 
       label: "Settings", 
       icon: Settings,
       description: "Profile & email setup"
@@ -59,7 +59,7 @@ export const Sidebar = ({ user, onAddLead }) => {
 
   // Admin nav item - only shown to admins
   const adminNavItem = {
-    path: "/admin",
+    path: "/app/admin",
     label: "Admin",
     icon: Shield,
     description: "System management"

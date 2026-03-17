@@ -194,8 +194,8 @@ async def signup_and_checkout(
     
     # Build success and cancel URLs
     origin = signup_request.origin_url.rstrip("/")
-    success_url = f"{origin}/subscription/success?session_id={{CHECKOUT_SESSION_ID}}"
-    cancel_url = f"{origin}/subscription/cancel"
+    success_url = f"{origin}/app/subscription/success?session_id={{CHECKOUT_SESSION_ID}}"
+    cancel_url = f"{origin}/app/subscription/cancel"
     
     try:
         logger.info(f"Creating checkout session with price: {STRIPE_PRICE_ID}")
@@ -286,8 +286,8 @@ async def create_checkout_session(
     
     # Build URLs
     origin = checkout_request.origin_url.rstrip("/")
-    success_url = f"{origin}/subscription/success?session_id={{CHECKOUT_SESSION_ID}}"
-    cancel_url = f"{origin}/subscription/cancel"
+    success_url = f"{origin}/app/subscription/success?session_id={{CHECKOUT_SESSION_ID}}"
+    cancel_url = f"{origin}/app/subscription/cancel"
     
     try:
         # Create Stripe Checkout Session in SUBSCRIPTION mode
@@ -548,11 +548,11 @@ async def create_portal_session(request: Request):
     
     try:
         # Get origin from request
-        origin = request.headers.get("origin", "https://lead-first-time.preview.emergentagent.com")
+        origin = request.headers.get("origin", "https://ai-followup-demo.preview.emergentagent.com")
         
         portal_session = stripe_client.billing_portal.Session.create(
             customer=user["stripe_customer_id"],
-            return_url=f"{origin}/settings"
+            return_url=f"{origin}/app/settings"
         )
         
         return {"url": portal_session.url}

@@ -40,7 +40,7 @@ export const AuthCallback = () => {
         
         // Clear the hash from URL and navigate to dashboard with user data
         toast.success(`Welcome, ${user.name}!`);
-        navigate("/dashboard", { 
+        navigate("/app/dashboard", { 
           replace: true, 
           state: { user } 
         });

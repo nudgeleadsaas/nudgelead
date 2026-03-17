@@ -108,7 +108,7 @@ const PricingPage = () => {
         // If user data returned (from signup flow), auto-login
         if (response.data.user) {
           // Store session and redirect to dashboard
-          navigate("/dashboard", { replace: true });
+          navigate("/app/dashboard", { replace: true });
         } else {
           fetchSubscriptionStatus();
           navigate("/pricing", { replace: true });
@@ -335,7 +335,7 @@ const PricingPage = () => {
 
               <div className="flex flex-col gap-3">
                 <Button
-                  onClick={() => navigate("/dashboard")}
+                  onClick={() => navigate("/app/dashboard")}
                   className="w-full bg-[#0F4C3A] hover:bg-[#0a3328]"
                   data-testid="go-to-dashboard-btn"
                 >

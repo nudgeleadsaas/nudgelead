@@ -55,7 +55,7 @@ export const FollowUp = () => {
     if (leadId) {
       fetchDraft();
     } else {
-      navigate("/dashboard");
+      navigate("/app/dashboard");
     }
   }, [leadId]);
 
@@ -107,7 +107,7 @@ export const FollowUp = () => {
         navigate("/");
       } else {
         toast.error("Failed to load follow-up");
-        navigate("/dashboard");
+        navigate("/app/dashboard");
       }
     } finally {
       setIsLoading(false);
@@ -232,7 +232,7 @@ export const FollowUp = () => {
       
       // After animation, redirect to dashboard
       setTimeout(() => {
-        navigate("/dashboard");
+        navigate("/app/dashboard");
       }, 2500);
     } catch (error) {
       toast.error("Failed to mark as sent");
@@ -314,7 +314,7 @@ export const FollowUp = () => {
       <div className="min-h-screen bg-[#FAFAF9] flex items-center justify-center">
         <div className="text-center">
           <p className="text-[#57534E] mb-4">Follow-up not found</p>
-          <Button onClick={() => navigate("/dashboard")}>
+          <Button onClick={() => navigate("/app/dashboard")}>
             Back to Dashboard
           </Button>
         </div>

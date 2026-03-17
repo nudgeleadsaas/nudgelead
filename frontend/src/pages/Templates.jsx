@@ -236,7 +236,7 @@ export const Templates = () => {
         ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} 
         lg:translate-x-0 transition-transform duration-200
       `}>
-        <Sidebar user={user} onAddLead={() => navigate("/leads")} />
+        <Sidebar user={user} onAddLead={() => navigate("/app/leads")} />
       </div>
 
       {/* Overlay for mobile */}

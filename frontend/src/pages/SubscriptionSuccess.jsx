@@ -47,7 +47,7 @@ const SubscriptionSuccess = () => {
         if (response.data.user) {
           // Small delay to show success state, then redirect
           setTimeout(() => {
-            navigate("/dashboard", { replace: true });
+            navigate("/app/dashboard", { replace: true });
           }, 2000);
         }
         return;
@@ -112,7 +112,7 @@ const SubscriptionSuccess = () => {
             </Button>
             <Button
               variant="ghost"
-              onClick={() => navigate("/dashboard")}
+              onClick={() => navigate("/app/dashboard")}
             >
               Go to Dashboard
             </Button>

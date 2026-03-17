@@ -200,7 +200,7 @@ export const DemoCompletionModal = ({ isOpen, onAddLead, onClose }) => {
 
   const handleAddLead = () => {
     onAddLead?.();
-    navigate("/leads?action=add");
+    navigate("/app/leads?action=add");
   };
 
   if (!isOpen) return null;
