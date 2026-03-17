@@ -25,6 +25,13 @@ function AppRouter() {
   const location = useLocation();
   
   // Check URL fragment for session_id synchronously during render (prevents race conditions)
+  // Register service worker when user reaches /app routes
+  useEffect(() => {
+    if (location.pathname.startsWith('/app')) {
+      registerSW();
+    }
+  }, [location.pathname]);
+
   if (location.hash?.includes('session_id=')) {
     return <AuthCallback />;
   }
@@ -97,12 +104,11 @@ function AppRouter() {
   );
 }
 
-// Register PWA service worker only for /app routes
-if ('serviceWorker' in navigator && window.location.pathname.startsWith('/app')) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js', { scope: '/app/' })
-      .catch(() => {});
-  });
+// Register PWA service worker for /app routes
+function registerSW() {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js', { scope: '/app/' }).catch(() => {});
+  }
 }
 
 function App() {

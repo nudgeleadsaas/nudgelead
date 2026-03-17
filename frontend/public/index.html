@@ -11,16 +11,12 @@
         </script>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="theme-color" content="#0F4C3A" />
-        <!-- PWA manifest – injected only for /app routes -->
-        <script>
-          if (window.location.pathname.startsWith('/app')) {
-            var link = document.createElement('link');
-            link.rel = 'manifest';
-            link.href = '/manifest.json';
-            document.head.appendChild(link);
-          }
-        </script>
+        <meta name="theme-color" content="#1f7a63" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+        <meta name="apple-mobile-web-app-title" content="NudgeLead" />
+        <link rel="apple-touch-icon" href="/icon-192x192.png" />
+        <link rel="manifest" href="/manifest.json" />
         <meta name="description" content="NudgeLead - AI-powered follow-up assistant for real estate agents. Never miss a lead again. Try free for 14 days." />
         
         <!-- Open Graph / Social Media -->
