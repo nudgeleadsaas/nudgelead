@@ -42,6 +42,12 @@ Build NudgeLead - an AI-powered follow-up assistant for real estate agents that 
 - ✅ Service worker (sw.js) scoped to /app/ with network-first strategy
 - ✅ SW registers via useEffect in AppRouter when pathname starts with /app
 - ✅ Apple PWA meta tags (apple-touch-icon, apple-mobile-web-app-capable)
+
+### Service Worker v2 (Mar 17, 2026)
+- ✅ Cache-first for static assets (JS, CSS, PNG, JPG, SVG, ICO, fonts) with background refresh
+- ✅ Network-only for API, auth, and lead data — never cached
+- ✅ NEVER_CACHE blocklist: /api/, /auth/, /leads, /socket, hot-update
+- ✅ Only caches same-origin assets, ignores cross-origin requests
 ### Authentication
 - ✅ Email/password registration and login with JWT
 - ✅ Direct Google OAuth (using NudgeLead's own credentials)
