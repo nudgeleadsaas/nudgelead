@@ -233,7 +233,11 @@ export const AllLeads = () => {
                 Add Lead
               </Button>
             </div>
-            <p className="text-[#57534E]">{leads.length} total leads in your pipeline</p>
+            <p className="text-[#57534E]">
+              {filterParam === "needs_follow_up"
+                ? `${filteredLeads.length} leads need follow-up`
+                : `${leads.length} total leads in your pipeline`}
+            </p>
           </motion.div>
 
           {/* Filters */}

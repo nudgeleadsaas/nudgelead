@@ -63,6 +63,14 @@ Build NudgeLead - an AI-powered follow-up assistant for real estate agents that 
 - ✅ Custom slidedown prompt: "Get notified exactly when it's time to follow up with your leads."
 - ✅ Buttons: "Allow" / "Not now" — auto-prompts 5s after first page view post-login
 - ✅ User linked to OneSignal via `OneSignal.login(user_id)` after auth
+
+### Follow-Up Reminder System (Mar 17, 2026)
+- ✅ Hourly background job (`run_follow_up_reminder_job`) finds overdue leads per user
+- ✅ Sends OneSignal push: "Follow-Up Reminder" / "You have N leads that need a follow-up."
+- ✅ Deep-links to `/app/leads?filter=needs_follow_up`
+- ✅ 24-hour dedup via `notification_log` MongoDB collection
+- ✅ Frontend: `?filter=needs_follow_up` param filters AllLeads to overdue-only view
+- ✅ Excludes demo leads from notifications
 ### Authentication
 - ✅ Email/password registration and login with JWT
 - ✅ Direct Google OAuth (using NudgeLead's own credentials)
