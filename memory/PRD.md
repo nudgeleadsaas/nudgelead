@@ -56,13 +56,12 @@ Build NudgeLead - an AI-powered follow-up assistant for real estate agents that 
 - ✅ "Not now" dismisses for 30 days (localStorage)
 - ✅ Doesn't show if app already installed (standalone mode check)
 
-### OneSignal Push Notifications (Mar 17, 2026)
-- ✅ OneSignal Web SDK v16 loaded conditionally (only on /app routes)
-- ✅ SDK script injected dynamically in index.html + ProtectedRoute (covers direct nav and SPA nav)
-- ✅ Initialized only after user authentication in ProtectedRoute
-- ✅ Custom slidedown prompt: "Get notified exactly when it's time to follow up with your leads."
-- ✅ Buttons: "Allow" / "Not now" — auto-prompts 5s after first page view post-login
-- ✅ User linked to OneSignal via `OneSignal.login(user_id)` after auth
+### Custom Notification Prompt (Mar 17, 2026)
+- ✅ Replaced OneSignal default slidedown with custom NudgeLead prompt
+- ✅ "Never miss a follow-up" / "Get reminders when it's time to reach out to your leads."
+- ✅ "Enable Notifications" triggers OneSignal permission prompt; "Not Now" dismisses for 7 days
+- ✅ Only shows on /app routes, after login, 7s delay, permission === "default"
+- ✅ Hidden if already granted/denied; stored in localStorage (`nudgelead_notif_dismiss`)
 
 ### Follow-Up Reminder System (Mar 17, 2026)
 - ✅ Hourly background job (`run_follow_up_reminder_job`) finds overdue leads per user

@@ -21,22 +21,8 @@ function initOneSignal(user) {
     await OneSignal.init({
       appId: ONESIGNAL_APP_ID,
       notifyButton: { enable: false },
-      promptOptions: {
-        slidedown: {
-          prompts: [
-            {
-              type: "push",
-              autoPrompt: true,
-              text: {
-                actionMessage: "Get notified exactly when it's time to follow up with your leads.",
-                acceptButton: "Allow",
-                cancelButton: "Not now",
-              },
-              delay: { pageViews: 1, timeDelay: 5 },
-            },
-          ],
-        },
-      },
+      autoResubscribe: false,
+      allowLocalhostAsSecureOrigin: true,
     });
     if (user?.user_id) {
       await OneSignal.login(user.user_id);

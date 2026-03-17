@@ -19,6 +19,7 @@ import SubscriptionCancel from "@/pages/SubscriptionCancel";
 import { AuthCallback } from "@/components/AuthCallback";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { PwaInstallPrompt } from "@/components/PwaInstallPrompt";
+import { NotificationPrompt } from "@/components/NotificationPrompt";
 
 // REMINDER: DO NOT HARDCODE THE URL, OR ADD ANY FALLBACKS OR REDIRECT URLS, THIS BREAKS THE AUTH
 
@@ -103,8 +104,9 @@ function AppRouter() {
 
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
-    {/* PWA install prompt – only visible on /app routes */}
+    {/* Prompts – only visible on /app routes */}
     {location.pathname.startsWith('/app') && <PwaInstallPrompt />}
+    {location.pathname.startsWith('/app') && <NotificationPrompt />}
     </>
   );
 }
