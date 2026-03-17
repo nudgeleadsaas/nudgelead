@@ -17,6 +17,16 @@
         <meta name="apple-mobile-web-app-title" content="NudgeLead" />
         <link rel="apple-touch-icon" href="/icon-192x192.png" />
         <link rel="manifest" href="/manifest.json" />
+        <!-- OneSignal SDK – loaded only for /app routes -->
+        <script>
+          if (window.location.pathname.startsWith('/app')) {
+            window.OneSignalDeferred = window.OneSignalDeferred || [];
+            var s = document.createElement('script');
+            s.src = 'https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js';
+            s.defer = true;
+            document.head.appendChild(s);
+          }
+        </script>
         <meta name="description" content="NudgeLead - AI-powered follow-up assistant for real estate agents. Never miss a lead again. Try free for 14 days." />
         
         <!-- Open Graph / Social Media -->

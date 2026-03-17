@@ -55,6 +55,13 @@ Build NudgeLead - an AI-powered follow-up assistant for real estate agents that 
 - ✅ iOS: detects Safari, shows "Add to Home Screen" instructions
 - ✅ "Not now" dismisses for 30 days (localStorage)
 - ✅ Doesn't show if app already installed (standalone mode check)
+
+### OneSignal Push Notifications (Mar 17, 2026)
+- ✅ OneSignal Web SDK v16 loaded conditionally (only on /app routes)
+- ✅ SDK script injected dynamically in index.html + ProtectedRoute (covers direct nav and SPA nav)
+- ✅ Initialized only after user authentication in ProtectedRoute
+- ✅ No auto-prompt on page load (`notifyButton: { enable: false }`)
+- ✅ User linked to OneSignal via `OneSignal.login(user_id)` after auth
 ### Authentication
 - ✅ Email/password registration and login with JWT
 - ✅ Direct Google OAuth (using NudgeLead's own credentials)

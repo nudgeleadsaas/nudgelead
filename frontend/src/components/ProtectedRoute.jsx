@@ -1,8 +1,32 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import axios from "axios";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+const ONESIGNAL_APP_ID = "e1ca0094-2ea2-48b6-a3c4-962ef15385a8";
+
+function initOneSignal(user) {
+  if (typeof window === "undefined") return;
+  // Ensure SDK script is loaded (covers SPA navigation from / to /app)
+  if (!document.querySelector('script[src*="OneSignalSDK"]')) {
+    window.OneSignalDeferred = window.OneSignalDeferred || [];
+    const s = document.createElement("script");
+    s.src = "https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js";
+    s.defer = true;
+    document.head.appendChild(s);
+  }
+  window.OneSignalDeferred = window.OneSignalDeferred || [];
+  window.__oneSignalInited = true;
+  window.OneSignalDeferred.push(async function (OneSignal) {
+    await OneSignal.init({
+      appId: ONESIGNAL_APP_ID,
+      notifyButton: { enable: false },
+    });
+    if (user?.user_id) {
+      await OneSignal.login(user.user_id);
+    }
+  });
+}
 
 export const ProtectedRoute = ({ children }) => {
   const navigate = useNavigate();
@@ -38,6 +62,13 @@ export const ProtectedRoute = ({ children }) => {
 
     checkAuth();
   }, [location.state, navigate]);
+
+  // Initialize OneSignal once after authentication
+  useEffect(() => {
+    if (isAuthenticated && user && !window.__oneSignalInited) {
+      initOneSignal(user);
+    }
+  }, [isAuthenticated, user]);
 
   // Loading state
   if (isAuthenticated === null) {
