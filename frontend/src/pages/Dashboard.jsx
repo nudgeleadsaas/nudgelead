@@ -14,6 +14,7 @@ import {
   DemoCompletionModal,
   useOnboarding 
 } from "@/components/Onboarding";
+import { SmsOptIn } from "@/components/SmsOptIn";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -52,6 +53,7 @@ export const Dashboard = () => {
     fetchStatus: fetchOnboardingStatus
   } = useOnboarding();
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const [showSmsOptIn, setShowSmsOptIn] = useState(false);
   const [onboardingSetupLoading, setOnboardingSetupLoading] = useState(false);
   const [showDemoCompletion, setShowDemoCompletion] = useState(false);
   const [dismissedReminderBanner, setDismissedReminderBanner] = useState(false);
@@ -148,10 +150,16 @@ export const Dashboard = () => {
     }
   }, [user]);
 
-  // Check if we should show onboarding
+  // Check if we should show SMS opt-in or onboarding
   useEffect(() => {
     if (!onboardingLoading && !isLoading && dashboardData) {
-      // Show onboarding if user needs it and has no leads
+      // Step 1: SMS opt-in (first-time users who haven't opted in)
+      if (onboardingStatus.needs_onboarding && !onboardingStatus.sms_opt_in && !onboardingStatus.has_demo_leads) {
+        setShowSmsOptIn(true);
+        setShowOnboarding(false);
+        return;
+      }
+      // Step 2: Onboarding demo (after SMS or for users who already opted in)
       if (onboardingStatus.needs_onboarding && !onboardingStatus.has_demo_leads) {
         setShowOnboarding(true);
       }
@@ -174,6 +182,14 @@ export const Dashboard = () => {
       setOnboardingSetupLoading(false);
     }
   };
+
+  // Handle SMS opt-in completion → proceed to onboarding demo
+  const handleSmsComplete = () => {
+    setShowSmsOptIn(false);
+    setShowOnboarding(true);
+    fetchOnboardingStatus();
+  };
+
 
   // Handle skipping onboarding
   const handleSkipOnboarding = async () => {
@@ -315,8 +331,15 @@ export const Dashboard = () => {
       {/* Main Content */}
       <main className="flex-1 p-6 lg:p-8 overflow-auto">
         <div className="max-w-6xl mx-auto">
+          {/* SMS Opt-In Screen (first-time users) */}
+          {showSmsOptIn && (
+            <div className="py-12">
+              <SmsOptIn onComplete={handleSmsComplete} />
+            </div>
+          )}
+
           {/* Onboarding Welcome Screen */}
-          {showOnboarding && (
+          {showOnboarding && !showSmsOptIn && (
             <div className="py-12">
               <OnboardingWelcome 
                 onStartDemo={handleStartDemo}

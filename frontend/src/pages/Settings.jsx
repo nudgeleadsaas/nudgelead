@@ -29,6 +29,8 @@ export const Settings = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [signature, setSignature] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [phoneNumber, setPhoneNumber] = useState("");
+  const [isSavingPhone, setIsSavingPhone] = useState(false);
 
   // Check for Gmail connection status from URL params
   useEffect(() => {
@@ -64,6 +66,7 @@ export const Settings = () => {
       const response = await axios.get(`${API}/profile`, { withCredentials: true });
       setProfile(response.data);
       setSignature(response.data.signature || "");
+      setPhoneNumber(response.data.phone_number || "");
     } catch (error) {
       toast.error("Failed to load profile");
     } finally {
@@ -76,6 +79,26 @@ export const Settings = () => {
       fetchProfile();
     }
   }, [user]);
+
+  const formatPhone = (value) => {
+    const digits = value.replace(/\D/g, "").slice(0, 10);
+    if (digits.length <= 3) return digits;
+    if (digits.length <= 6) return `(${digits.slice(0, 3)}) ${digits.slice(3)}`;
+    return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
+  };
+
+  const handleSavePhone = async () => {
+    const digits = phoneNumber.replace(/\D/g, "");
+    if (digits.length < 10) { toast.error("Enter a valid phone number"); return; }
+    setIsSavingPhone(true);
+    try {
+      await axios.post(`${API}/auth/sms-opt-in`, {
+        phone_number: phoneNumber, sms_opt_in: true
+      }, { withCredentials: true });
+      toast.success("Phone number updated!");
+    } catch { toast.error("Failed to save phone number"); }
+    finally { setIsSavingPhone(false); }
+  };
 
   const handleSaveSignature = async () => {
     setIsSaving(true);
@@ -163,6 +186,45 @@ export const Settings = () => {
                 <p className="text-[#1C1917] font-medium">{profile?.email}</p>
               </div>
             </div>
+          </motion.div>
+
+          {/* Phone & SMS Section */}
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.05 }}
+            className="bg-white rounded-2xl p-6 border border-stone-100 shadow-soft mb-6"
+          >
+            <h2 className="font-semibold text-lg text-[#1C1917] mb-2" style={{ fontFamily: 'Manrope, sans-serif' }}>
+              Phone & SMS Reminders
+            </h2>
+            <p className="text-sm text-[#57534E] mb-4">
+              Receive text reminders when it's time to follow up with your leads.
+            </p>
+            <div className="flex items-end gap-3">
+              <div className="flex-1">
+                <Label className="text-[#A8A29E] text-sm mb-1">Phone Number</Label>
+                <input
+                  data-testid="settings-phone-input"
+                  type="tel"
+                  placeholder="(555) 123-4567"
+                  value={phoneNumber}
+                  onChange={(e) => setPhoneNumber(formatPhone(e.target.value))}
+                  className="w-full h-10 px-3 rounded-xl border border-stone-200 focus:border-[#1f7a63] focus:ring-2 focus:ring-[#1f7a63]/20 outline-none text-sm bg-stone-50"
+                />
+              </div>
+              <Button
+                onClick={handleSavePhone}
+                disabled={isSavingPhone || phoneNumber.replace(/\D/g, "").length < 10}
+                className="h-10 px-5 rounded-xl bg-[#0F4C3A] hover:bg-[#0d3f30] disabled:opacity-40"
+                data-testid="save-phone-btn"
+              >
+                {isSavingPhone ? "Saving..." : "Save"}
+              </Button>
+            </div>
+            {profile?.sms_opt_in && (
+              <p className="text-xs text-[#57534E] mt-3">SMS reminders are enabled. Reply STOP to any message to opt out.</p>
+            )}
           </motion.div>
 
           {/* Email Signature Section */}

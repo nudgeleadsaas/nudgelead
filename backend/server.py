@@ -1298,8 +1298,32 @@ async def get_onboarding_status(user: dict = Depends(get_current_user)):
         "onboarding_started": onboarding_started,
         "onboarding_completed": onboarding_completed,
         "demo_session_completed": demo_session_completed,
-        "show_reminder_banner": onboarding_started and not demo_session_completed and not onboarding_completed
+        "show_reminder_banner": onboarding_started and not demo_session_completed and not onboarding_completed,
+        "sms_opt_in": user.get("sms_opt_in", False),
     }
+
+class SmsOptInRequest(BaseModel):
+    phone_number: str
+    sms_opt_in: bool
+
+@api_router.post("/auth/sms-opt-in")
+async def sms_opt_in(body: SmsOptInRequest, user: dict = Depends(get_current_user)):
+    """Save SMS opt-in preference and phone number."""
+    import re
+    digits = re.sub(r"\D", "", body.phone_number)
+    if len(digits) < 10:
+        raise HTTPException(status_code=400, detail="Invalid phone number")
+    if not body.sms_opt_in:
+        raise HTTPException(status_code=400, detail="Consent is required")
+    await db.users.update_one(
+        {"user_id": user["user_id"]},
+        {"$set": {
+            "phone_number": body.phone_number,
+            "sms_opt_in": True,
+            "sms_opt_in_timestamp": datetime.now(timezone.utc).isoformat(),
+        }},
+    )
+    return {"message": "SMS opt-in saved"}
 
 @api_router.post("/onboarding/create-demo-leads")
 async def create_demo_leads(user: dict = Depends(get_current_user)):
@@ -3754,7 +3778,9 @@ async def get_profile(user: dict = Depends(get_current_user)):
         "name": user["name"],
         "picture": user.get("picture"),
         "signature": user.get("signature", ""),
-        "gmail_connected": bool(user.get("gmail_tokens"))
+        "gmail_connected": bool(user.get("gmail_tokens")),
+        "phone_number": user.get("phone_number", ""),
+        "sms_opt_in": user.get("sms_opt_in", False),
     }
 
 @api_router.put("/profile/signature")
