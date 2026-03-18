@@ -56,6 +56,13 @@ Build NudgeLead - an AI-powered follow-up assistant for real estate agents that 
 - ✅ "Not now" dismisses for 30 days (localStorage)
 - ✅ Doesn't show if app already installed (standalone mode check)
 
+### Daily Email Redesign (Mar 18, 2026)
+- ✅ Subject lines: personal + urgent (e.g., "Jimmy Jones is about to go cold (3 min fix)")
+- ✅ Headline: "{X} Follow-Ups That Could Save Deals" with urgency subtext
+- ✅ Lead cards: name, context, "Suggested Message" block with AI draft, "Why now" reason
+- ✅ Urgency block: "These leads are going cold" with consequence language
+- ✅ CTA: "Start {N}-Minute Session →"; removed broken logo
+
 ### Custom Notification Prompt (Mar 17, 2026)
 - ✅ Replaced OneSignal default slidedown with custom NudgeLead prompt
 - ✅ "Never miss a follow-up" / "Get reminders when it's time to reach out to your leads."

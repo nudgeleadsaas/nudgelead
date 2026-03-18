@@ -4206,107 +4206,96 @@ def generate_email_html(user_name: str, leads: List[dict], suggested_messages: L
     return html
 
 def generate_email_html_with_app_links(user_name: str, leads: List[dict], drafts: List[dict], overdue_count: int = 0, sent_this_week: int = 0) -> str:
-    """Generate HTML email content with links to NudgeLead follow-up page (not mailto/sms)"""
+    """Generate HTML email — action-driven, personal, urgency-focused."""
     due_count = len(leads)
     total_followups = due_count + overdue_count
     estimated_minutes = max(1, round(total_followups * 90 / 60)) if total_followups > 0 else 0
-    plural = "s" if due_count != 1 else ""
     first_name = user_name.split()[0] if user_name else "there"
-    
-    # Generate lead cards HTML
+
+    # Headline copy
+    if total_followups == 1:
+        headline = "1 Follow-Up That Could Save a Deal"
+    else:
+        headline = f"{total_followups} Follow-Ups That Could Save Deals"
+
+    subtext = "These take less than 3 minutes each — but waiting could cost you the deal."
+    cta_label = f"Start {estimated_minutes}-Minute Session" if estimated_minutes <= 5 else "Start Session"
+
+    # Build lead cards
     leads_html = ""
     for i, lead in enumerate(leads):
         lead_name = f"{lead.get('first_name', '')} {lead.get('last_name', '')}".strip() or "Unknown Lead"
-        situation = lead.get('situation', 'Unknown')
+        situation = lead.get('situation', '')
         lead_source = lead.get('lead_source', '')
-        email = lead.get('email', '')
-        phone = lead.get('phone', '')
         lead_id = lead.get("lead_id", "")
-        
-        # Get draft info
+
         draft = drafts[i] if i < len(drafts) else {}
         reason = draft.get("ai_reason", "Follow up on their interest.")
-        
-        # Build context string
+
+        # Build a short suggested message from the AI email draft
+        ai_email = draft.get("ai_message_email", "")
+        # Take the first meaningful sentence of the AI draft as the suggested message
+        suggested_msg = ""
+        if ai_email:
+            lines = [l.strip() for l in ai_email.split("\n") if l.strip() and not l.strip().startswith("Subject")]
+            # Skip greeting line, take the first content line
+            for line in lines:
+                if len(line) > 30 and not line.lower().startswith(("hi ", "hey ", "hello ", "dear ")):
+                    suggested_msg = line[:180]
+                    break
+            if not suggested_msg and len(lines) > 1:
+                suggested_msg = lines[1][:180] if len(lines[1]) > 20 else lines[0][:180]
+
         context_parts = []
         if situation and situation != 'Unknown':
             context_parts.append(situation)
         if lead_source:
             context_parts.append(f"via {lead_source}")
-        lead_context = " | ".join(context_parts) if context_parts else "No additional context"
-        
-        # Build action buttons - ALWAYS link to NudgeLead app
-        action_buttons = ""
-        if email:
-            # Link to follow-up page with email type
-            app_link = f"https://nudgelead.com/follow-up?leadId={lead_id}&type=email"
-            action_buttons += f"""
-                                                <td style="padding-right: 8px;">
-                                                    <a href="{app_link}" style="display: inline-block; background-color: #0F4C3A; color: #FFFFFF; padding: 10px 16px; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 600;">Open in Email</a>
-                                                </td>
-            """
-        if phone:
-            # Link to follow-up page with text type
-            app_link = f"https://nudgelead.com/follow-up?leadId={lead_id}&type=text"
-            action_buttons += f"""
-                                                <td>
-                                                    <a href="{app_link}" style="display: inline-block; background-color: #0F4C3A; color: #FFFFFF; padding: 10px 16px; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 600;">Open in Text</a>
-                                                </td>
-            """
-        
-        if not action_buttons:
-            action_buttons = f"""
-                                                <td>
-                                                    <a href="https://nudgelead.com/follow-up?leadId={lead_id}&type=email" style="display: inline-block; background-color: #0F4C3A; color: #FFFFFF; padding: 10px 16px; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 600;">View & Send</a>
-                                                </td>
-            """
-        
+        lead_context = " · ".join(context_parts) if context_parts else ""
+
+        # Action link
+        app_link = f"https://nudgelead.com/app/follow-up?leadId={lead_id}&type=email"
+
         leads_html += f"""
-                        <!-- Lead Card -->
                         <tr>
                             <td style="padding: 0 32px 16px 32px;">
-                                <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #FFFFFF; border-radius: 8px; border: 1px solid #E5E7EB; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                                <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #FFFFFF; border-radius: 10px; border: 1px solid #E5E7EB;">
                                     <tr>
                                         <td style="padding: 20px;">
-                                            <!-- Lead Name -->
-                                            <div style="font-weight: 600; color: #111827; font-size: 17px; margin-bottom: 4px;">{lead_name}</div>
-                                            <div style="color: #6B7280; font-size: 13px; margin-bottom: 16px;">{lead_context}</div>
-                                            
-                                            <!-- Quick Context -->
-                                            <div style="background-color: #F9FAFB; border-radius: 6px; padding: 12px; margin-bottom: 16px;">
-                                                <div style="color: #374151; font-size: 13px; line-height: 1.5; font-style: italic;">"{reason}"</div>
+                                            <div style="font-weight: 700; color: #111827; font-size: 17px; margin-bottom: 2px;">{lead_name}</div>
+                                            {"<div style='color: #6B7280; font-size: 13px; margin-bottom: 14px;'>" + lead_context + "</div>" if lead_context else "<div style='margin-bottom: 14px;'></div>"}
+
+                                            <div style="background-color: #F0FDF4; border-left: 3px solid #1f7a63; border-radius: 0 6px 6px 0; padding: 12px 14px; margin-bottom: 16px;">
+                                                <div style="color: #6B7280; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; margin-bottom: 4px;">Suggested message</div>
+                                                <div style="color: #374151; font-size: 14px; line-height: 1.5; font-style: italic;">"{suggested_msg or reason}"</div>
                                             </div>
-                                            
-                                            <!-- Action Buttons -->
-                                            <table cellpadding="0" cellspacing="0">
-                                                <tr>
-                                                    {action_buttons}
-                                                </tr>
-                                            </table>
+
+                                            <div style="background-color: #FFF7ED; border-radius: 6px; padding: 10px 12px; margin-bottom: 16px;">
+                                                <div style="color: #9A3412; font-size: 13px; line-height: 1.4;">{reason}</div>
+                                            </div>
+
+                                            <a href="{app_link}" style="display: inline-block; background-color: #1f7a63; color: #FFFFFF; padding: 10px 20px; text-decoration: none; border-radius: 8px; font-size: 14px; font-weight: 600;">Send Follow-Up</a>
                                         </td>
                                     </tr>
                                 </table>
                             </td>
                         </tr>
         """
-    
-    # Use same HTML template structure as original but with app links
-    # Add intro text for at-risk leads
-    intro_html = ""
+
+    # Urgency block
+    urgency_html = ""
     if overdue_count > 0:
-        intro_html = f"""
-                    <!-- At Risk Warning -->
+        urgency_html = f"""
                     <tr>
-                        <td style="padding: 0 32px 16px 32px;">
-                            <div style="background-color: #FEF3C7; border-radius: 8px; padding: 16px; border-left: 4px solid #F59E0B;">
-                                <div style="color: #92400E; font-size: 14px; line-height: 1.5;">
-                                    These leads haven't heard from you recently and may go cold. A quick follow-up now could save the deal.
-                                </div>
+                        <td style="padding: 0 32px 20px 32px;">
+                            <div style="background-color: #FEF2F2; border-radius: 10px; padding: 18px; border-left: 4px solid #EF4444;">
+                                <div style="color: #991B1B; font-size: 15px; font-weight: 600; margin-bottom: 4px;">These leads are going cold</div>
+                                <div style="color: #7F1D1D; font-size: 14px; line-height: 1.5;">If you don't follow up today, {overdue_count} lead{"s" if overdue_count != 1 else ""} will likely move on. A 3-minute message now could save the deal.</div>
                             </div>
                         </td>
                     </tr>
         """
-    
+
     html = f"""<!DOCTYPE html>
 <html>
 <head>
@@ -4314,53 +4303,51 @@ def generate_email_html_with_app_links(user_name: str, leads: List[dict], drafts
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Your Follow-Ups Today</title>
 </head>
-<body style="margin: 0; padding: 0; background-color: #FAFAF9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;">
-    <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #FAFAF9; padding: 32px 0;">
+<body style="margin: 0; padding: 0; background-color: #F5F5F4; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;">
+    <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #F5F5F4; padding: 32px 0;">
         <tr>
             <td align="center">
-                <table width="100%" cellpadding="0" cellspacing="0" style="max-width: 600px; background-color: #FAFAF9;">
-                    <!-- Header -->
+                <table width="100%" cellpadding="0" cellspacing="0" style="max-width: 600px;">
+
+                    <!-- Greeting -->
                     <tr>
-                        <td style="padding: 0 32px 24px 32px;">
-                            <img src="https://i.ibb.co/zWLGD0cM/Logo.png" alt="NudgeLead" style="height: 40px; width: auto;" />
+                        <td style="padding: 0 32px 6px 32px;">
+                            <div style="color: #6B7280; font-size: 14px;">Hey {first_name},</div>
                         </td>
                     </tr>
-                    
-                    <!-- Momentum Card -->
+
+                    <!-- Hero Card -->
                     <tr>
                         <td style="padding: 0 32px 24px 32px;">
-                            <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #0F4C3A; border-radius: 12px;">
+                            <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #0F4C3A; border-radius: 14px;">
                                 <tr>
-                                    <td style="padding: 24px;">
-                                        <div style="color: #FFFFFF; font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px;">Today's Momentum Session</div>
-                                        <div style="color: #FFFFFF; font-size: 28px; font-weight: 700; margin-bottom: 4px;">{total_followups} Follow-Up{plural}</div>
-                                        <div style="color: #94A3B8; font-size: 14px; margin-bottom: 4px;">~{estimated_minutes} minute{'s' if estimated_minutes != 1 else ''} to complete</div>
-                                        <div style="color: #94A3B8; font-size: 12px; margin-bottom: 16px;">Protect your leads before they go cold.</div>
-                                        <a href="https://nudgelead.com/app/dashboard?momentum=start" style="display: inline-block; background-color: #FFFFFF; color: #0F4C3A; padding: 12px 24px; text-decoration: none; border-radius: 8px; font-size: 14px; font-weight: 600;">Start Session →</a>
+                                    <td style="padding: 28px;">
+                                        <div style="color: #FFFFFF; font-size: 26px; font-weight: 700; line-height: 1.2; margin-bottom: 8px;">{headline}</div>
+                                        <div style="color: #94A3B8; font-size: 14px; line-height: 1.5; margin-bottom: 20px;">{subtext}</div>
+                                        <a href="https://nudgelead.com/app/dashboard?momentum=start" style="display: inline-block; background-color: #FFFFFF; color: #0F4C3A; padding: 14px 28px; text-decoration: none; border-radius: 10px; font-size: 15px; font-weight: 700;">{cta_label} &rarr;</a>
                                     </td>
                                 </tr>
                             </table>
                         </td>
                     </tr>
-                    
-                    {intro_html}
-                    
-                    <!-- Due Today Header -->
+
+                    {urgency_html}
+
+                    <!-- Section Header -->
                     <tr>
-                        <td style="padding: 0 32px 16px 32px;">
-                            <div style="font-size: 14px; font-weight: 600; color: #6B7280; text-transform: uppercase; letter-spacing: 0.05em;">Due Today ({due_count})</div>
+                        <td style="padding: 0 32px 14px 32px;">
+                            <div style="font-size: 13px; font-weight: 700; color: #6B7280; text-transform: uppercase; letter-spacing: 0.08em;">Your leads today ({due_count})</div>
                         </td>
                     </tr>
-                    
-                    <!-- Lead Cards -->
+
                     {leads_html}
-                    
+
                     <!-- Footer -->
                     <tr>
-                        <td style="padding: 24px 32px;">
-                            <div style="text-align: center; color: #9CA3AF; font-size: 12px;">
-                                <p style="margin: 0 0 8px 0;">Stay consistent. Build momentum.</p>
-                                <p style="margin: 0;">You're receiving this because you have follow-ups scheduled.</p>
+                        <td style="padding: 28px 32px;">
+                            <div style="text-align: center; color: #9CA3AF; font-size: 12px; line-height: 1.6;">
+                                <p style="margin: 0 0 6px 0;">NudgeLead — your AI follow-up assistant</p>
+                                <p style="margin: 0;">You're receiving this because you have follow-ups due.</p>
                             </div>
                         </td>
                     </tr>
@@ -4373,42 +4360,61 @@ def generate_email_html_with_app_links(user_name: str, leads: List[dict], drafts
     return html
 
 def generate_email_text_with_app_links(user_name: str, leads: List[dict], drafts: List[dict], overdue_count: int = 0, sent_this_week: int = 0) -> str:
-    """Generate plain text email content with links to NudgeLead follow-up page"""
+    """Generate plain text email — action-driven, personal, urgency-focused."""
     due_count = len(leads)
     total_followups = due_count + overdue_count
     estimated_minutes = max(1, round(total_followups * 90 / 60)) if total_followups > 0 else 0
-    plural = "s" if total_followups != 1 else ""
     first_name = user_name.split()[0] if user_name else "there"
-    
+
+    if total_followups == 1:
+        headline = "1 Follow-Up That Could Save a Deal"
+    else:
+        headline = f"{total_followups} Follow-Ups That Could Save Deals"
+
     leads_text = ""
     for i, lead in enumerate(leads):
         lead_name = f"{lead.get('first_name', '')} {lead.get('last_name', '')}".strip()
         lead_id = lead.get("lead_id", "")
         draft = drafts[i] if i < len(drafts) else {}
         reason = draft.get("ai_reason", "Follow up on their interest.")
-        
+        ai_email = draft.get("ai_message_email", "")
+
+        suggested_msg = ""
+        if ai_email:
+            lines = [l.strip() for l in ai_email.split("\n") if l.strip() and not l.strip().startswith("Subject")]
+            for line in lines:
+                if len(line) > 30 and not line.lower().startswith(("hi ", "hey ", "hello ", "dear ")):
+                    suggested_msg = line[:180]
+                    break
+            if not suggested_msg and len(lines) > 1:
+                suggested_msg = lines[1][:180] if len(lines[1]) > 20 else lines[0][:180]
+
         leads_text += f"""---
 {lead_name}
-Suggested: "{reason}"
-Open in Email: https://nudgelead.com/follow-up?leadId={lead_id}&type=email
-Open in Text: https://nudgelead.com/follow-up?leadId={lead_id}&type=text
+Why now: {reason}
+Suggested message: "{suggested_msg or reason}"
+Send Follow-Up: https://nudgelead.com/app/follow-up?leadId={lead_id}&type=email
 
 """
-    
-    text = f"""TODAY'S MOMENTUM SESSION
 
-{total_followups} Follow-Up{plural} • ~{estimated_minutes} minute{'s' if estimated_minutes != 1 else ''}
+    urgency = ""
+    if overdue_count > 0:
+        urgency = f"WARNING: {overdue_count} lead{'s are' if overdue_count != 1 else ' is'} going cold. Follow up today or risk losing the deal.\n\n"
+
+    text = f"""Hey {first_name},
+
+{headline}
+These take less than 3 minutes each — but waiting could cost you the deal.
 
 Start Session: https://nudgelead.com/app/dashboard?momentum=start
 
----
+{urgency}---
+YOUR LEADS TODAY ({due_count})
 
 {leads_text}---
 
-Stay consistent. Build momentum.
-— NudgeLead
-
-You're receiving this because you have follow-ups scheduled.
+NudgeLead — your AI follow-up assistant
+You're receiving this because you have follow-ups due.
 """
     return text
 
@@ -4520,13 +4526,21 @@ async def _send_daily_summary_to_user(user_id: str) -> dict:
     total_followups = len(leads) + overdue_count
     estimated_minutes = max(1, round(total_followups * 90 / 60)) if total_followups > 0 else 0
     
-    # Generate Momentum Mode email content with app links (not mailto/sms)
-    # Updated subject to emphasize leads at risk
-    at_risk_count = overdue_count
-    if at_risk_count > 0:
-        email_subject = f"⚠️ {at_risk_count} Leads At Risk Today ({estimated_minutes} minutes)"
+    # Generate Momentum Mode email content with app links
+    # Build a personal, urgent subject line
+    first_lead_name = f"{leads[0].get('first_name', '')} {leads[0].get('last_name', '')}".strip() if leads else ""
+    lead_word = "Lead" if total_followups == 1 else "Leads"
+
+    if total_followups == 1 and first_lead_name:
+        email_subject = f"{first_lead_name} is about to go cold (3 min fix)"
+    elif at_risk_count > 0 and first_lead_name:
+        others = total_followups - 1
+        if others > 0:
+            email_subject = f"{first_lead_name} + {others} more waiting on you"
+        else:
+            email_subject = f"{first_lead_name} is slipping away — {estimated_minutes} min to save it"
     else:
-        email_subject = f"{total_followups} Follow-Ups Today ({estimated_minutes} minutes)"
+        email_subject = f"{total_followups} {lead_word} Need You Today ({estimated_minutes} min)"
     html_content = generate_email_html_with_app_links(user_name, leads, stored_drafts, overdue_count, sent_this_week)
     text_content = generate_email_text_with_app_links(user_name, leads, stored_drafts, overdue_count, sent_this_week)
     
