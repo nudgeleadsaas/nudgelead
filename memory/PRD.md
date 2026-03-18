@@ -63,6 +63,12 @@ Build NudgeLead - an AI-powered follow-up assistant for real estate agents that 
 - ✅ Urgency block: "These leads are going cold" with consequence language
 - ✅ CTA: "Start {N}-Minute Session →"; removed broken logo
 
+### SMS Opt-In Onboarding (Mar 18, 2026)
+- ✅ SMS opt-in screen shown during onboarding for first-time users
+- ✅ Saves phone_number, sms_opt_in, sms_opt_in_timestamp to user profile
+- ✅ Skipped if sms_opt_in already true; phone update available in Settings
+- ✅ Replaced push notification prompt with SMS opt-in flow
+
 ### Custom Notification Prompt (Mar 17, 2026)
 - ✅ Replaced OneSignal default slidedown with custom NudgeLead prompt
 - ✅ "Never miss a follow-up" / "Get reminders when it's time to reach out to your leads."
