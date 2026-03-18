@@ -14,7 +14,7 @@ import requests
 import os
 import time
 
-BASE_URL = os.environ.get('REACT_APP_BACKEND_URL', 'https://ai-followup-demo.preview.emergentagent.com')
+BASE_URL = os.environ.get('REACT_APP_BACKEND_URL', 'https://followup-assistant.preview.emergentagent.com')
 
 class TestSmsOptIn:
     """SMS Opt-in endpoint tests"""

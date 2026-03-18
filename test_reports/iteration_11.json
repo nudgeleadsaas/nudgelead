@@ -34,7 +34,7 @@
     "Login with testai2@test.com / test123 returns 200",
     "Login sets auth cookie",
     "Login flow redirects to /app/dashboard",
-    "After login, service worker registers with scope /app/ (verified: https://ai-followup-demo.preview.emergentagent.com/app/)",
+    "After login, service worker registers with scope /app/ (verified: https://followup-assistant.preview.emergentagent.com/app/)",
     "App dashboard (/app/dashboard) has manifest link present"
   ],
   

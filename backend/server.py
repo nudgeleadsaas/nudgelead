@@ -644,9 +644,12 @@ async def google_callback(request: Request, response: Response, code: str = None
             headers={"Location": "/?error=no_code"}
         )
     
-    # Build redirect URI from the actual request URL
-    # Use hardcoded production URL to ensure consistency
-    redirect_uri = "https://nudgelead.com/api/auth/google/callback"
+    # Build redirect URI dynamically from the actual request
+    # Use X-Forwarded-Host (set by ingress/proxy) > Host header > request URL
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host") or str(request.url).split("/api/")[0].replace("https://", "").replace("http://", "")
+    scheme = request.headers.get("x-forwarded-proto", "https")
+    redirect_uri = f"{scheme}://{host}/api/auth/google/callback"
+    logger.info(f"Google callback - derived redirect_uri: {redirect_uri} (host={host}, scheme={scheme})")
     
     logger.info(f"Using redirect_uri: {redirect_uri}")
     
@@ -5590,6 +5593,9 @@ app.add_middleware(
 ONESIGNAL_APP_ID = os.environ.get("ONESIGNAL_APP_ID", "")
 ONESIGNAL_REST_API_KEY = os.environ.get("ONESIGNAL_REST_API_KEY", "")
 FRONTEND_URL = os.environ.get("FRONTEND_URL", "https://nudgelead.com")
+TWILIO_SID = os.environ.get("TWILIO_ACCOUNT_SID", "")
+TWILIO_TOKEN = os.environ.get("TWILIO_AUTH_TOKEN", "")
+TWILIO_FROM = os.environ.get("TWILIO_FROM_NUMBER", "")
 
 async def send_onesignal_push(external_user_id: str, title: str, message: str, url: str):
     """Send a push notification to a specific user via OneSignal REST API."""
@@ -5622,6 +5628,82 @@ async def send_onesignal_push(external_user_id: str, title: str, message: str, u
     except Exception as e:
         logger.error(f"PUSH error for {external_user_id}: {e}")
         return False
+
+
+async def send_twilio_sms(to_number: str, body: str, retry: bool = True) -> bool:
+    """Send an SMS via Twilio REST API. Retries once on failure."""
+    if not TWILIO_SID or not TWILIO_TOKEN or not TWILIO_FROM:
+        logger.warning("TWILIO keys not configured, skipping SMS")
+        return False
+    url = f"https://api.twilio.com/2010-04-01/Accounts/{TWILIO_SID}/Messages.json"
+    try:
+        async with httpx.AsyncClient(timeout=15) as client_http:
+            resp = await client_http.post(
+                url,
+                auth=(TWILIO_SID, TWILIO_TOKEN),
+                data={"From": TWILIO_FROM, "To": to_number, "Body": body},
+            )
+            if resp.status_code in (200, 201):
+                logger.info(f"SMS sent to {to_number[:6]}***: {body[:50]}")
+                return True
+            else:
+                logger.warning(f"SMS failed ({resp.status_code}): {resp.text[:200]}")
+                if retry:
+                    return await send_twilio_sms(to_number, body, retry=False)
+                return False
+    except Exception as e:
+        logger.error(f"SMS error to {to_number[:6]}***: {e}")
+        if retry:
+            return await send_twilio_sms(to_number, body, retry=False)
+        return False
+
+
+async def _sms_count_today(user_id: str) -> int:
+    """Count SMS messages sent to a user today."""
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    return await db.notification_log.count_documents(
+        {"user_id": user_id, "channel": "sms", "date": today}
+    )
+
+
+async def send_sms_reminder_if_eligible(user_id: str, at_risk_count: int):
+    """Send SMS reminder if user opted in, has a phone, and is under daily limit (2)."""
+    if at_risk_count <= 0:
+        return
+    user = await db.users.find_one(
+        {"user_id": user_id},
+        {"_id": 0, "sms_opt_in": 1, "phone_number": 1, "name": 1},
+    )
+    if not user or not user.get("sms_opt_in") or not user.get("phone_number"):
+        return
+
+    sms_today = await _sms_count_today(user_id)
+    if sms_today >= 2:
+        return
+
+    first_name = (user.get("name") or "").split()[0]
+    if first_name:
+        body = f"{first_name}, you have {at_risk_count} lead{'s' if at_risk_count != 1 else ''} at risk. Takes 3 minutes to follow up. Open NudgeLead now."
+    else:
+        body = f"You have {at_risk_count} lead{'s' if at_risk_count != 1 else ''} at risk. It takes 3 minutes to follow up. Open NudgeLead now."
+
+    # Normalize phone number
+    phone = user["phone_number"]
+    digits = "".join(c for c in phone if c.isdigit())
+    if not digits.startswith("1"):
+        digits = "1" + digits
+    to_number = f"+{digits}"
+
+    success = await send_twilio_sms(to_number, body)
+    if success:
+        await db.notification_log.insert_one({
+            "user_id": user_id,
+            "type": "sms_at_risk_reminder",
+            "channel": "sms",
+            "date": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+            "lead_count": at_risk_count,
+            "sent_at": datetime.now(timezone.utc).isoformat(),
+        })
 
 
 async def run_follow_up_reminder_job():
@@ -5686,6 +5768,9 @@ async def run_follow_up_reminder_job():
                 }
             )
             sent_count += 1
+
+        # Also send SMS if eligible
+        await send_sms_reminder_if_eligible(user_id, count)
 
     logger.info(f"=== Follow-Up Reminder Job: DONE — sent {sent_count} notifications ===")
 
@@ -5773,6 +5858,9 @@ async def run_daily_nudge_job():
                 }
             )
             sent += 1
+
+        # Also send SMS if eligible
+        await send_sms_reminder_if_eligible(user_id, overdue_count)
 
     if sent:
         logger.info(f"=== Daily Nudge Job: sent {sent} notifications ===")
