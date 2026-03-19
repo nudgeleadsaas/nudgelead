@@ -5,11 +5,8 @@ import { Sidebar } from "@/components/Sidebar";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
 import { 
   Settings as SettingsIcon, 
-  Mail, 
   X, 
   Menu, 
   Save
@@ -281,46 +278,6 @@ export const Settings = () => {
                   />
                 </div>
               )}
-            </div>
-          </motion.div>
-
-          {/* Gmail Integration Section */}
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2 }}
-            className="bg-white rounded-2xl p-6 border border-stone-100 shadow-soft"
-          >
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h2 className="font-semibold text-lg text-[#1C1917]" style={{ fontFamily: 'Manrope, sans-serif' }}>
-                  Gmail Integration
-                </h2>
-                <p className="text-sm text-[#57534E]">
-                  Send emails directly from NudgeLead using your Gmail account
-                </p>
-              </div>
-              <Badge className="bg-amber-100 text-amber-700 font-medium">
-                Coming Soon
-              </Badge>
-            </div>
-
-            <Separator className="my-4" />
-
-            <div className="space-y-4">
-              <div className="flex items-start gap-3 p-4 bg-gradient-to-r from-amber-50 to-orange-50 rounded-xl border border-amber-100">
-                <Mail className="w-5 h-5 text-amber-600 mt-0.5" />
-                <div>
-                  <p className="font-medium text-amber-800">Gmail Integration Coming Soon</p>
-                  <p className="text-sm text-amber-700 mt-1">
-                    Send emails directly from NudgeLead using your Gmail account. 
-                    No more copy-paste — just click and send.
-                  </p>
-                  <p className="text-xs text-amber-600 mt-2">
-                    In the meantime, you can copy messages and paste them into your email app.
-                  </p>
-                </div>
-              </div>
             </div>
           </motion.div>
         </div>
