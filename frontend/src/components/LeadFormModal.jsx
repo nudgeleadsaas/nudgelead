@@ -117,29 +117,31 @@ export const LeadFormModal = ({ isOpen, onClose, lead, onSuccess }) => {
           situation: formData.situation,
           notes: formData.notes,
           last_contacted: formData.last_contacted ? format(formData.last_contacted, "yyyy-MM-dd") : null,
+          lead_temperature: formData.lead_temperature || null,
+          timeline: formData.timeline || null,
+          last_interaction: formData.last_interaction || null,
         },
         { withCredentials: true }
       );
       setRecommendation(response.data);
-      if (response.data.fallback) {
-        toast.info("Using smart timing based on lead situation");
-      }
     } catch {
-      const fallbackDays =
-        formData.situation === "Actively looking" ? 2
-        : formData.situation === "Looking soon (30-90 days)" ? 5
-        : formData.situation === "Just browsing" ? 14
-        : formData.situation === "Past client / referral" ? 14
-        : 5;
-      const fallbackDate = addDays(new Date(), fallbackDays);
+      // Client-side fallback using same temperature-first logic
+      const temp = (formData.lead_temperature || "").toLowerCase();
+      let days = 5, reason = "Standard follow-up timing.";
+      if (temp === "hot") { days = 0; reason = "Hot lead — follow up immediately."; }
+      else if (temp === "warm") { days = 2; reason = "Warm lead — check in within a couple days."; }
+      else if (temp === "cold") { days = 7; reason = "Cold lead — periodic check-in in about a week."; }
+      else if (formData.situation === "Actively looking") { days = 2; reason = "Active buyer — follow up quickly."; }
+      else if (formData.situation === "Just browsing") { days = 10; reason = "Casual browser — gentle check-in."; }
+      const fallbackDate = addDays(new Date(), days);
       setRecommendation({
         success: false,
         fallback: true,
-        days_until_follow_up: fallbackDays,
+        days_until_follow_up: days,
         recommended_date: format(fallbackDate, "yyyy-MM-dd"),
-        reason: "Suggested based on typical timing for this lead type.",
+        reason,
+        urgency: days === 0 ? "Immediate" : days <= 2 ? "Soon" : "Standard",
       });
-      toast.info("Using smart timing based on lead situation");
     } finally {
       setIsRecommending(false);
     }
@@ -367,12 +369,21 @@ export const LeadFormModal = ({ isOpen, onClose, lead, onSuccess }) => {
                 <div className="flex items-start gap-2">
                   <Lightbulb className="w-4 h-4 text-amber-500 mt-0.5" />
                   <div className="flex-1">
-                    {recommendation.fallback && <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-800 mb-1">Smart timing</span>}
-                    {recommendation.success && <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800 mb-1">AI-powered</span>}
+                    <div className="flex items-center gap-2 mb-1">
+                      {recommendation.urgency && (
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wide ${
+                          recommendation.urgency === "Immediate" ? "bg-red-100 text-red-700" :
+                          recommendation.urgency === "Soon" ? "bg-amber-100 text-amber-700" :
+                          "bg-emerald-100 text-emerald-700"
+                        }`}>{recommendation.urgency}</span>
+                      )}
+                    </div>
                     <p className="text-sm text-[#57534E]">{recommendation.reason}</p>
                     <p className="text-sm font-medium text-[#1C1917] mt-1">
-                      Suggested: {format(new Date(recommendation.recommended_date), "MMMM d, yyyy")}
-                      <span className="text-[#A8A29E] font-normal"> ({recommendation.days_until_follow_up} days)</span>
+                      {recommendation.days_until_follow_up === 0 ? "Today" : format(new Date(recommendation.recommended_date), "MMMM d, yyyy")}
+                      {recommendation.days_until_follow_up > 0 && (
+                        <span className="text-[#A8A29E] font-normal"> ({recommendation.days_until_follow_up} day{recommendation.days_until_follow_up !== 1 ? "s" : ""})</span>
+                      )}
                     </p>
                   </div>
                 </div>

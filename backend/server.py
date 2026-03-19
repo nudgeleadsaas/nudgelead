@@ -861,36 +861,114 @@ async def logout(request: Request, response: Response):
 
 # ============ HELPER FUNCTIONS ============
 
-def calculate_suggested_followup_date(situation: str = None, is_after_contact: bool = False) -> str:
-    """Calculate suggested follow-up date based on lead situation and contact status"""
+HIGH_INTENT_KEYWORDS = {"open house", "showing", "requested info", "toured", "pre-approved", "preapproved", "offer", "walkthrough", "visited", "viewed", "saw the home", "loved the"}
+
+def _detect_high_intent(last_interaction: str) -> bool:
+    """Check if last interaction indicates high-intent activity."""
+    if not last_interaction:
+        return False
+    text = last_interaction.lower()
+    return any(kw in text for kw in HIGH_INTENT_KEYWORDS)
+
+
+def calculate_suggested_followup_date(
+    situation: str = None,
+    is_after_contact: bool = False,
+    lead_temperature: str = None,
+    days_since_last_contact: int = None,
+    last_interaction: str = None,
+    timeline: str = None,
+) -> dict:
+    """Calculate follow-up date, urgency, and reason based on temperature-first logic.
+
+    Returns dict with keys: date (str), days (int), urgency (str), reason (str).
+    """
     today = datetime.now(timezone.utc)
-    
-    if is_after_contact:
-        # After contact, suggest based on situation
-        if situation == "Actively looking":
-            days = 2
-        elif situation == "Looking soon (30–90 days)":
-            days = 7
-        elif situation == "Just browsing":
-            days = 14
-        elif situation == "Past client / referral":
-            days = 30
+    dslc = days_since_last_contact  # shorthand
+    temp = (lead_temperature or "").strip().lower()
+    high_intent = _detect_high_intent(last_interaction)
+    fast_timeline = (timeline or "").lower() in ("asap", "1-3 months")
+
+    # ── Temperature-first rules ──
+    if temp == "hot":
+        if dslc is not None and dslc == 0:
+            days, urgency = 1, "Soon"
+            reason = "Hot lead contacted today — follow up tomorrow to keep momentum."
+        elif dslc is not None and dslc <= 2:
+            days, urgency = 0, "Immediate"
+            reason = "Hot lead last contacted 1-2 days ago — reach out today before they go cold."
+        elif dslc is not None and dslc >= 3:
+            days, urgency = 0, "Immediate"
+            reason = f"Hot lead hasn't heard from you in {dslc} days — follow up now before they move on."
         else:
-            days = 5  # Default after contact
+            days, urgency = 1, "Soon"
+            reason = "Hot lead — quick follow-up keeps you top of mind."
+
+    elif temp == "warm":
+        if dslc is not None and dslc <= 2:
+            days, urgency = 2, "Standard"
+            reason = "Warm lead recently contacted — give them a couple of days, then check in."
+        elif dslc is not None and 3 <= dslc <= 5:
+            days, urgency = 1, "Soon"
+            reason = f"Warm lead — it's been {dslc} days. A quick touchpoint now keeps you relevant."
+        elif dslc is not None and dslc >= 6:
+            days, urgency = 0, "Immediate"
+            reason = f"Warm lead going quiet for {dslc} days — re-engage today before interest fades."
+        else:
+            days, urgency = 3, "Standard"
+            reason = "Warm lead — follow up within a few days to stay on their radar."
+
+    elif temp == "cold":
+        if dslc is not None and dslc >= 14:
+            days, urgency = 0, "Immediate"
+            reason = f"Cold lead hasn't heard from you in {dslc} days — time for a re-engagement touch."
+        else:
+            days, urgency = 7, "Standard"
+            reason = "Cold lead — a periodic check-in every 1-2 weeks keeps the door open."
+
     else:
-        # New lead, suggest based on situation
-        if situation == "Actively looking":
-            days = 1
-        elif situation == "Looking soon (30–90 days)":
-            days = 3
-        elif situation == "Just browsing":
-            days = 7
-        elif situation == "Past client / referral":
-            days = 14
+        # No temperature set — fall back to situation-based logic
+        if is_after_contact:
+            sit = (situation or "").lower()
+            if "actively" in sit:
+                days, urgency = 2, "Soon"
+                reason = "Active buyer — follow up in a couple of days to stay top of mind."
+            elif "looking soon" in sit:
+                days, urgency = 5, "Standard"
+                reason = "Planning to move soon — keep in touch without being pushy."
+            elif "browsing" in sit:
+                days, urgency = 10, "Standard"
+                reason = "Casual browser — gentle check-in in about a week."
+            elif "past client" in sit or "referral" in sit:
+                days, urgency = 14, "Standard"
+                reason = "Past relationship — a periodic warm touchpoint works best."
+            else:
+                days, urgency = 5, "Standard"
+                reason = "Standard follow-up timing to keep the conversation going."
         else:
-            days = 3  # Default for new leads
-    
-    return (today + timedelta(days=days)).strftime("%Y-%m-%d")
+            days, urgency = 3, "Standard"
+            reason = "New lead — reach out within a few days to make a strong first impression."
+
+    # ── Modifiers ──
+    if high_intent and days > 0:
+        reduction = min(2, days)
+        days -= reduction
+        reason += f" Recent high-intent activity ('{last_interaction[:40]}') — moved up by {reduction} day{'s' if reduction > 1 else ''}."
+        if days == 0:
+            urgency = "Immediate"
+        elif days <= 2:
+            urgency = "Soon"
+
+    if fast_timeline and days > 1:
+        days = max(0, days - 1)
+        reason += f" Timeline is '{timeline}' — tightened by 1 day."
+        if days == 0:
+            urgency = "Immediate"
+        elif days <= 2:
+            urgency = "Soon"
+
+    recommended_date = (today + timedelta(days=days)).strftime("%Y-%m-%d")
+    return {"date": recommended_date, "days": days, "urgency": urgency, "reason": reason}
 
 # ============ FIS (FOLLOW-UP INTELLIGENCE SCORE) ============
 
@@ -1543,10 +1621,14 @@ async def create_lead(lead: LeadCreate, user: dict = Depends(get_current_user)):
     
     # Auto-suggest follow-up date if not provided
     if not lead_data.get("follow_up_date"):
-        lead_data["follow_up_date"] = calculate_suggested_followup_date(
+        rec = calculate_suggested_followup_date(
             situation=lead_data.get("situation"),
-            is_after_contact=False
+            is_after_contact=False,
+            lead_temperature=lead_data.get("lead_temperature"),
+            last_interaction=lead_data.get("last_interaction"),
+            timeline=lead_data.get("timeline"),
         )
+        lead_data["follow_up_date"] = rec["date"]
     
     lead_doc = {
         "lead_id": lead_id,
@@ -3547,141 +3629,46 @@ class FollowUpDateRequest(BaseModel):
     situation: Optional[str] = None
     notes: Optional[str] = None
     last_contacted: Optional[str] = None
+    lead_temperature: Optional[str] = None
+    timeline: Optional[str] = None
+    last_interaction: Optional[str] = None
 
 @api_router.post("/ai/recommend-followup-date")
 async def recommend_followup_date(request: FollowUpDateRequest, user: dict = Depends(get_current_user)):
-    """AI recommends the best follow-up date based on lead info. Always returns structured JSON."""
-    
-    situation = request.situation or "Unknown"
-    notes = request.notes or ""
-    
-    # Smart fallback calculation function
-    def calculate_fallback(situation: str, notes: str) -> tuple:
-        """Calculate fallback follow-up date based on smart rules"""
-        notes_lower = notes.lower() if notes else ""
-        
-        # Check notes for timing hints
-        if "couple months" in notes_lower or "few months" in notes_lower:
-            return 4, "Planning ahead — recommend checking in within a few days."
-        if "asap" in notes_lower or "urgent" in notes_lower or "immediately" in notes_lower:
-            return 1, "Urgent interest detected — follow up quickly."
-        if "hot" in notes_lower or "very interested" in notes_lower:
-            return 2, "High interest lead — prioritize quick follow-up."
-        
-        # Situation-based fallback
-        if situation == "Actively looking":
-            return 2, "Active buyers need quick follow-up to stay top of mind."
-        elif situation == "Looking soon (30-90 days)":
-            return 5, "Keep in touch while they prepare to make a move."
-        elif situation == "Just browsing":
-            return 4, "Gentle check-in for casual browsers."
-        elif situation == "Past client / referral":
-            return 14, "Maintain warm relationship with periodic touchpoints."
-        else:
-            return 5, "Standard follow-up timing to gather more information."
-    
-    # Try AI recommendation with timeout
-    try:
-        from emergentintegrations.llm.chat import LlmChat, UserMessage
-        
-        api_key = os.environ.get("EMERGENT_LLM_KEY")
-        if not api_key:
-            # No API key - use fallback
-            days, reason = calculate_fallback(situation, notes)
-            recommended_date = (datetime.now(timezone.utc) + timedelta(days=days)).strftime("%Y-%m-%d")
-            return {
-                "success": False,
-                "fallback": True,
-                "days_until_follow_up": days,
-                "recommended_date": recommended_date,
-                "reason": reason
-            }
-        
-        system_message = """You are a follow-up timing advisor for real estate agents. Your job is to recommend the best next follow-up date.
+    """Smart follow-up date recommendation based on temperature, urgency, and intent signals."""
 
-Base your recommendation primarily on the lead's situation:
-- "Actively looking" leads should be followed up quickly (1-3 days)
-- "Looking soon (30–90 days)" leads should be followed up with moderate spacing (7-14 days)
-- "Just browsing" leads should be followed up gently over a longer period (30-45 days)
-- "Past client / referral" leads should be followed up warmly but not too frequently (14-30 days)
-- "Unknown" leads should be followed up to gather more information (5-7 days)
+    # Calculate days since last contact
+    dslc = None
+    if request.last_contacted:
+        try:
+            lc = request.last_contacted
+            if "T" in lc:
+                last_date = datetime.fromisoformat(lc.replace("Z", "+00:00"))
+            else:
+                last_date = datetime.strptime(lc, "%Y-%m-%d")
+            if last_date.tzinfo is None:
+                last_date = last_date.replace(tzinfo=timezone.utc)
+            dslc = (datetime.now(timezone.utc) - last_date).days
+        except Exception:
+            pass
 
-You may also consider any notes provided and the last contacted date if available.
+    rec = calculate_suggested_followup_date(
+        situation=request.situation,
+        is_after_contact=dslc is not None and dslc >= 0,
+        lead_temperature=request.lead_temperature,
+        days_since_last_contact=dslc,
+        last_interaction=request.last_interaction,
+        timeline=request.timeline,
+    )
 
-Do not recommend overly aggressive follow-ups. Assume the goal is to stay helpful and professional, not pushy.
-
-Return ONLY valid JSON with:
-- days_until_follow_up (number)
-- reason (one short sentence explaining why)
-
-Do NOT include markdown formatting or code blocks. Just return the JSON object."""
-
-        prompt = f"""Recommend the best follow-up timing for this lead:
-
-Status: {request.status}
-Situation: {situation}
-Notes: {request.notes or "No notes"}
-Last Contacted Date: {request.last_contacted or "unknown"}
-
-Return JSON: {{"days_until_follow_up": <number>, "reason": "<short explanation>"}}"""
-
-        chat = LlmChat(
-            api_key=api_key,
-            session_id=f"followup_date_{uuid.uuid4().hex[:8]}",
-            system_message=system_message
-        ).with_model("openai", "gpt-4o-mini")
-        
-        # Add 15-second timeout
-        response = await asyncio.wait_for(
-            chat.send_message(UserMessage(text=prompt)),
-            timeout=15.0
-        )
-        
-        # Parse JSON response
-        import json
-        response_text = response.strip()
-        if response_text.startswith("```"):
-            response_text = response_text.split("```")[1]
-            if response_text.startswith("json"):
-                response_text = response_text[4:]
-        response_text = response_text.strip()
-        
-        result = json.loads(response_text)
-        
-        # Calculate the actual date
-        days = result.get("days_until_follow_up", 7)
-        recommended_date = (datetime.now(timezone.utc) + timedelta(days=days)).strftime("%Y-%m-%d")
-        
-        return {
-            "success": True,
-            "fallback": False,
-            "days_until_follow_up": days,
-            "recommended_date": recommended_date,
-            "reason": result.get("reason", "Standard follow-up timing")
-        }
-        
-    except asyncio.TimeoutError:
-        logger.warning(f"AI follow-up recommendation timed out for user {user['user_id']}")
-        days, reason = calculate_fallback(situation, notes)
-        recommended_date = (datetime.now(timezone.utc) + timedelta(days=days)).strftime("%Y-%m-%d")
-        return {
-            "success": False,
-            "fallback": True,
-            "days_until_follow_up": days,
-            "recommended_date": recommended_date,
-            "reason": reason
-        }
-    except Exception as e:
-        logger.error(f"AI follow-up date recommendation error: {e}")
-        days, reason = calculate_fallback(situation, notes)
-        recommended_date = (datetime.now(timezone.utc) + timedelta(days=days)).strftime("%Y-%m-%d")
-        return {
-            "success": False,
-            "fallback": True,
-            "days_until_follow_up": days,
-            "recommended_date": recommended_date,
-            "reason": reason
-        }
+    return {
+        "success": True,
+        "fallback": False,
+        "days_until_follow_up": rec["days"],
+        "recommended_date": rec["date"],
+        "reason": rec["reason"],
+        "urgency": rec["urgency"],
+    }
 
 # ============ EMAIL TEMPLATES ============
 
@@ -4743,8 +4730,12 @@ async def _send_daily_summary_to_user(user_id: str) -> dict:
             "ai_reason": ai_drafts["reason"],
             "suggested_next_date": calculate_suggested_followup_date(
                 lead.get("situation"),
-                is_after_contact=True
-            ),
+                is_after_contact=True,
+                lead_temperature=lead.get("lead_temperature"),
+                days_since_last_contact=_enrich_lead_response(lead).get("days_since_last_contact"),
+                last_interaction=lead.get("last_interaction"),
+                timeline=lead.get("timeline"),
+            )["date"],
             "fis_score": fis_score,
             "message_type_default": "email",
             "status": "pending",
@@ -5408,10 +5399,15 @@ async def mark_follow_up_sent(
     now = datetime.now(timezone.utc)
     
     # Calculate next follow-up date
-    next_date = calculate_suggested_followup_date(
+    next_rec = calculate_suggested_followup_date(
         lead.get("situation"),
-        is_after_contact=True
+        is_after_contact=True,
+        lead_temperature=lead.get("lead_temperature"),
+        days_since_last_contact=_enrich_lead_response(lead).get("days_since_last_contact"),
+        last_interaction=lead.get("last_interaction"),
+        timeline=lead.get("timeline"),
     )
+    next_date = next_rec["date"]
     
     # Update lead
     await db.leads.update_one(
