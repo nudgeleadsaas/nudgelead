@@ -222,6 +222,20 @@ export const LeadCard = ({ lead, onEdit, onDelete, onAISuggest, onRefresh, urgen
             {lead.situation}
           </Badge>
         )}
+        
+        {/* Lead type badge */}
+        {lead.lead_type && (
+          <Badge variant="outline" className="border-[#0F4C3A] text-[#0F4C3A] whitespace-nowrap">
+            {lead.lead_type}
+          </Badge>
+        )}
+        
+        {/* Temperature badge */}
+        {lead.lead_temperature && (
+          <Badge className={`whitespace-nowrap ${lead.lead_temperature === 'Hot' ? 'bg-red-100 text-red-700 hover:bg-red-100' : lead.lead_temperature === 'Warm' ? 'bg-amber-100 text-amber-700 hover:bg-amber-100' : 'bg-blue-100 text-blue-700 hover:bg-blue-100'}`}>
+            {lead.lead_temperature}
+          </Badge>
+        )}
       </div>
 
       {/* Follow-up Date */}

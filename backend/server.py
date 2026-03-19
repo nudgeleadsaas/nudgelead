@@ -124,6 +124,13 @@ class LeadBase(BaseModel):
     situation: Optional[str] = None  # Actively looking, Looking soon, Just browsing, Past client / referral, Unknown
     lead_source: Optional[str] = None  # Zillow, Realtor.com, Referral, Open house, Website, Other
     follow_up_count: int = 0  # Number of times lead has been contacted
+    # Structured lead fields for smarter AI follow-ups
+    lead_type: Optional[str] = None  # Buyer, Seller, Investor
+    price_range: Optional[str] = None  # e.g. "$300k-$500k"
+    timeline: Optional[str] = None  # ASAP, 1-3 months, 3-6 months, 6+ months, Just browsing
+    motivation: Optional[str] = None  # Short text about what's driving them
+    last_interaction: Optional[str] = None  # Short note about last interaction
+    lead_temperature: Optional[str] = None  # Hot, Warm, Cold
     # Pre-generated draft fields
     next_email_draft: Optional[str] = None
     next_text_draft: Optional[str] = None
@@ -147,12 +154,37 @@ class LeadUpdate(BaseModel):
     last_contacted: Optional[str] = None
     situation: Optional[str] = None
     lead_source: Optional[str] = None
+    lead_type: Optional[str] = None
+    price_range: Optional[str] = None
+    timeline: Optional[str] = None
+    motivation: Optional[str] = None
+    last_interaction: Optional[str] = None
+    lead_temperature: Optional[str] = None
 
 class LeadResponse(LeadBase):
     lead_id: str
     user_id: str
     created_at: str
     is_demo: bool = False  # Flag for demo/onboarding leads
+    days_since_last_contact: Optional[int] = None  # Auto-calculated
+
+def _enrich_lead_response(lead_dict: dict) -> dict:
+    """Add computed fields (days_since_last_contact) to a lead dict before building LeadResponse."""
+    d = {k: v for k, v in lead_dict.items() if k != "_id"}
+    lc = d.get("last_contacted")
+    if lc:
+        try:
+            if "T" in lc:
+                last_date = datetime.fromisoformat(lc.replace("Z", "+00:00"))
+            else:
+                last_date = datetime.strptime(lc, "%Y-%m-%d")
+            if last_date.tzinfo is None:
+                last_date = last_date.replace(tzinfo=timezone.utc)
+            d["days_since_last_contact"] = (datetime.now(timezone.utc) - last_date).days
+        except Exception:
+            pass
+    return d
+
 
 class AIFollowUpRequest(BaseModel):
     lead_id: str
@@ -1351,6 +1383,12 @@ async def create_demo_leads(user: dict = Depends(get_current_user)):
             "contact_status": "contacted",
             "situation": "Actively looking",
             "lead_source": "Zillow",
+            "lead_type": "Buyer",
+            "price_range": "$400k-$550k",
+            "timeline": "1-3 months",
+            "motivation": "Growing family, needs more space",
+            "last_interaction": "Toured 3 homes last weekend, liked the one on Elm St",
+            "lead_temperature": "Hot",
             "last_contacted": (now - timedelta(days=6)).strftime("%Y-%m-%d"),
             "follow_up_date": (now - timedelta(days=2)).strftime("%Y-%m-%d"),  # At risk
             "follow_up_count": 2,
@@ -1366,6 +1404,12 @@ async def create_demo_leads(user: dict = Depends(get_current_user)):
             "contact_status": "contacted",
             "situation": "Looking soon",
             "lead_source": "Open house",
+            "lead_type": "Buyer",
+            "price_range": "$400k-$500k",
+            "timeline": "3-6 months",
+            "motivation": "Relocating for work",
+            "last_interaction": "Met at open house, exchanged contact info",
+            "lead_temperature": "Warm",
             "last_contacted": (now - timedelta(days=4)).strftime("%Y-%m-%d"),
             "follow_up_date": now.strftime("%Y-%m-%d"),  # Due today
             "follow_up_count": 1,
@@ -1381,6 +1425,12 @@ async def create_demo_leads(user: dict = Depends(get_current_user)):
             "contact_status": "contacted",
             "situation": "Just browsing",
             "lead_source": "Referral",
+            "lead_type": "Seller",
+            "price_range": "$600k-$750k",
+            "timeline": "3-6 months",
+            "motivation": "Downsizing after kids moved out",
+            "last_interaction": "Phone call, asked about market conditions",
+            "lead_temperature": "Warm",
             "last_contacted": (now - timedelta(days=12)).strftime("%Y-%m-%d"),
             "follow_up_date": (now - timedelta(days=5)).strftime("%Y-%m-%d"),  # At risk
             "follow_up_count": 1,
@@ -1521,7 +1571,7 @@ async def create_lead(lead: LeadCreate, user: dict = Depends(get_current_user)):
         }
         await db.follow_ups.insert_one(followup_doc)
     
-    return LeadResponse(**{k: v for k, v in lead_doc.items() if k != "_id"})
+    return LeadResponse(**_enrich_lead_response(lead_doc))
 
 @api_router.get("/leads", response_model=List[LeadResponse])
 async def get_leads(
@@ -1558,7 +1608,7 @@ async def get_leads(
             )
             lead["contact_status"] = new_status
     
-    return [LeadResponse(**lead) for lead in leads]
+    return [LeadResponse(**_enrich_lead_response(lead)) for lead in leads]
 
 @api_router.get("/leads/dashboard")
 async def get_dashboard_leads(user: dict = Depends(get_current_user)):
@@ -1627,7 +1677,7 @@ async def get_lead(lead_id: str, user: dict = Depends(get_current_user)):
     )
     if not lead:
         raise HTTPException(status_code=404, detail="Lead not found")
-    return LeadResponse(**lead)
+    return LeadResponse(**_enrich_lead_response(lead))
 
 @api_router.put("/leads/{lead_id}", response_model=LeadResponse)
 async def update_lead(lead_id: str, lead_update: LeadUpdate, user: dict = Depends(get_current_user)):
@@ -1678,7 +1728,7 @@ async def update_lead(lead_id: str, lead_update: LeadUpdate, user: dict = Depend
             await db.follow_ups.insert_one(followup_doc)
     
     updated = await db.leads.find_one({"lead_id": lead_id}, {"_id": 0})
-    return LeadResponse(**updated)
+    return LeadResponse(**_enrich_lead_response(updated))
 
 @api_router.delete("/leads/{lead_id}")
 async def delete_lead(lead_id: str, user: dict = Depends(get_current_user)):
@@ -1772,7 +1822,7 @@ async def mark_lead_contacted(lead_id: str, user: dict = Depends(get_current_use
     asyncio.create_task(update_user_fis(user["user_id"], force=True))
     
     return {
-        "lead": LeadResponse(**updated),
+        "lead": LeadResponse(**_enrich_lead_response(updated)),
         "next_followup_date": next_followup,
         "follow_up_count": new_count,
         "followup_id": new_followup_doc["followup_id"],
@@ -1910,6 +1960,12 @@ async def generate_followup_drafts(lead: dict, user: dict, reason: str = None) -
     last_sent = lead.get("last_sent_message", "")
     contact_status = lead.get("contact_status", "new")
     user_name = user.get("name", "").split()[0] if user.get("name") else "there"
+    lead_type = lead.get("lead_type", "Unknown")
+    price_range = lead.get("price_range", "Not specified")
+    timeline = lead.get("timeline", "Not specified")
+    motivation = lead.get("motivation", "")
+    last_interaction = lead.get("last_interaction", "")
+    lead_temperature = lead.get("lead_temperature", "Unknown")
     
     # Calculate days since last contact
     days_since = "unknown"
@@ -1939,9 +1995,15 @@ async def generate_followup_drafts(lead: dict, user: dict, reason: str = None) -
             reason = "Maintain consistent follow-up cadence"
     
     # Build lead context for AI
-    lead_context = f"""Lead Status:
+    lead_context = f"""Lead Profile:
 - Name: {lead_name} (First name: {first_name})
+- Lead Type: {lead_type}
+- Price Range: {price_range}
+- Timeline: {timeline}
+- Temperature: {lead_temperature}
 - Situation: {situation}
+- Motivation: {motivation if motivation else 'Not specified'}
+- Last Interaction: {last_interaction if last_interaction else 'None recorded'}
 - Notes: {notes}
 - Follow-up count: {follow_up_count}
 - Days since last contact: {days_since}
@@ -3279,11 +3341,17 @@ Do NOT include any markdown formatting or code blocks in your response. Just ret
 
 Agent Name: {agent_name}
 Lead Name: {lead_name}
+Lead Type: {lead.get('lead_type', 'Unknown')}
 Status: {status}
+Price Range: {lead.get('price_range', 'Not specified')}
+Timeline: {lead.get('timeline', 'Not specified')}
+Temperature: {lead.get('lead_temperature', 'Unknown')}
+Motivation: {lead.get('motivation', 'Not specified')}
+Last Interaction: {lead.get('last_interaction', 'None recorded')}
 Days Since Last Contact: {days_since if days_since else 'Never contacted'}
 Notes: {notes}
 
-Create a personalized, human-sounding follow-up message. Sign it with "{agent_name}" (not placeholders).
+Create a personalized, human-sounding follow-up message that leverages the lead's type, price range, timeline, and motivation to be highly relevant. Sign it with "{agent_name}" (not placeholders).
 Return ONLY valid JSON in this format:
 {{"reason": "Brief explanation of why to follow up now", "message": "The actual follow-up message signed with {agent_name}"}}"""
 

@@ -262,6 +262,25 @@ export const LeadDetail = () => {
                     ))}
                   </div>
                 )}
+
+                {/* Lead Profile Details */}
+                <div className="flex flex-wrap items-center gap-2 mt-3">
+                  {lead.lead_type && (
+                    <Badge variant="outline" className="border-[#0F4C3A] text-[#0F4C3A]" data-testid="lead-type-badge">{lead.lead_type}</Badge>
+                  )}
+                  {lead.lead_temperature && (
+                    <Badge className={`font-medium ${lead.lead_temperature === 'Hot' ? 'bg-red-100 text-red-700' : lead.lead_temperature === 'Warm' ? 'bg-amber-100 text-amber-700' : 'bg-blue-100 text-blue-700'}`} data-testid="lead-temp-badge">{lead.lead_temperature}</Badge>
+                  )}
+                  {lead.price_range && (
+                    <Badge variant="secondary" className="bg-stone-100 text-stone-600" data-testid="lead-price-badge">{lead.price_range}</Badge>
+                  )}
+                  {lead.timeline && (
+                    <Badge variant="secondary" className="bg-emerald-50 text-emerald-700" data-testid="lead-timeline-badge">{lead.timeline}</Badge>
+                  )}
+                  {lead.days_since_last_contact != null && (
+                    <Badge variant="secondary" className="bg-stone-100 text-stone-500" data-testid="lead-days-badge">{lead.days_since_last_contact}d since contact</Badge>
+                  )}
+                </div>
               </div>
 
               {/* Actions */}
@@ -384,21 +403,42 @@ export const LeadDetail = () => {
               </div>
             </motion.div>
 
-            {/* Notes */}
+            {/* Notes & Lead Details */}
             <motion.div
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.2 }}
-              className="bg-white rounded-2xl p-6 border border-stone-100 shadow-soft"
+              className="bg-white rounded-2xl p-6 border border-stone-100 shadow-soft space-y-5"
             >
-              <h2 className="font-semibold text-[#1C1917] mb-4" style={{ fontFamily: 'Manrope, sans-serif' }}>
-                Notes
-              </h2>
-              {lead.notes ? (
-                <p className="text-[#57534E] whitespace-pre-wrap">{lead.notes}</p>
-              ) : (
-                <p className="text-[#A8A29E] italic">No notes added yet</p>
+              {/* Motivation & Last Interaction */}
+              {(lead.motivation || lead.last_interaction) && (
+                <div className="space-y-3">
+                  {lead.motivation && (
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-wider text-[#A8A29E] mb-1">Motivation</p>
+                      <p className="text-[#1C1917] text-sm">{lead.motivation}</p>
+                    </div>
+                  )}
+                  {lead.last_interaction && (
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-wider text-[#A8A29E] mb-1">Last Interaction</p>
+                      <p className="text-[#1C1917] text-sm">{lead.last_interaction}</p>
+                    </div>
+                  )}
+                  <div className="h-px bg-stone-100" />
+                </div>
               )}
+
+              <div>
+                <h2 className="font-semibold text-[#1C1917] mb-3" style={{ fontFamily: 'Manrope, sans-serif' }}>
+                  Notes
+                </h2>
+                {lead.notes ? (
+                  <p className="text-[#57534E] whitespace-pre-wrap">{lead.notes}</p>
+                ) : (
+                  <p className="text-[#A8A29E] italic">No notes added yet</p>
+                )}
+              </div>
             </motion.div>
           </div>
 
