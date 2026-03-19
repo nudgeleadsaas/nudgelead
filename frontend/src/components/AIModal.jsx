@@ -101,7 +101,14 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
       setEditedSubject(response.data.email_subject || "");
       setFormat("email");
     } catch {
-      await generateSuggestion();
+      try {
+        await generateSuggestion();
+      } catch {
+        // Both calls failed — show empty editor so user isn't stuck
+        setDrafts({ email_subject: "", email_draft: "", text_draft: "", phone_script: "", reason: "", freshly_generated: false });
+        setEditedMessage("");
+        setEditedSubject("");
+      }
     } finally {
       setIsLoading(false);
     }
@@ -109,7 +116,6 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
 
   const generateSuggestion = async () => {
     if (!lead) return;
-    setIsLoading(true);
     try {
       const response = await axios.post(`${API}/ai/suggest`, {
         lead_id: lead.lead_id, tone: format,
@@ -124,9 +130,7 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
       setEditedMessage(response.data.message || "");
       setEditedSubject(response.data.email_subject || "");
     } catch {
-      toast.error("Couldn't generate suggestion");
-    } finally {
-      setIsLoading(false);
+      toast.error("AI service is temporarily unavailable. You can type your message manually.");
     }
   };
 
@@ -162,8 +166,13 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
         lead_id: lead.lead_id,
       }, { withCredentials: true });
       setFollowUpOptions(response.data.options);
-    } catch {
-      toast.error("Couldn't generate follow-up options");
+    } catch (err) {
+      const detail = err.response?.data?.detail || "";
+      if (detail.toLowerCase().includes("budget")) {
+        toast.error("AI budget limit reached. Go to Profile > Universal Key > Add Balance to continue.");
+      } else {
+        toast.error("Couldn't generate options. Try again in a moment.");
+      }
     } finally {
       setIsGeneratingOptions(false);
     }

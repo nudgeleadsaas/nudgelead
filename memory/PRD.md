@@ -10,11 +10,12 @@ Build NudgeLead - an AI-powered follow-up assistant for real estate agents that 
 
 ## Core Requirements (Static)
 1. User Accounts - Email/password + Google OAuth
-2. Lead Management - CRUD with fields: name, email, phone, notes, status, follow-up date, last contacted, tags
+2. Lead Management - CRUD with fields: name, email, phone, notes, status, follow-up date, last contacted, lead_type, price_range, timeline, motivation, last_interaction, lead_temperature
 3. Follow-Up Dashboard - Leads sorted by urgency (overdue, today, upcoming)
 4. AI Follow-Up Suggestions - Generate personalized messages using lead context
-5. Editable AI Output - Copy/edit suggestions, no automatic sending
-6. Daily Email Summaries - Send follow-up reminders via email
+5. AI 3-Option Text Generator - Generate 3 text messages (Opportunity, Insight, Soft CTA) using structured lead data
+6. Editable AI Output - Copy/edit suggestions, no automatic sending
+7. Daily Email Summaries - Send follow-up reminders via email
 
 ## What's Been Implemented (Mar 17, 2026)
 
@@ -111,6 +112,8 @@ Build NudgeLead - an AI-powered follow-up assistant for real estate agents that 
 ### Lead Management
 - ✅ Create, read, update, delete leads
 - ✅ Lead fields: first/last name, email, phone, notes, status, follow-up date, last contacted, situation, lead source
+- ✅ Extended lead fields (Mar 19, 2026): lead_type (Buyer/Seller/Investor), price_range, timeline (ASAP/1-3mo/3-6mo/6+mo/Just browsing), motivation, last_interaction, lead_temperature (Hot/Warm/Cold)
+- ✅ Auto-computed days_since_last_contact in API responses
 - ✅ Status options: New, Nurturing, Active, Closed
 - ✅ Situation: Actively looking, Looking soon (30–90 days), Just browsing, Past client / referral, Unknown
 - ✅ Lead Source (optional): Zillow, Realtor.com, Referral, Open house, Website, Other
@@ -502,6 +505,7 @@ All core features implemented
 - `PUT /api/leads/:id` - Update lead
 - `DELETE /api/leads/:id` - Delete lead
 - `POST /api/ai/suggest` - Generate AI follow-up
+- `POST /api/ai/generate-followups` - Generate 3 AI text message options (Opportunity, Insight, Soft CTA)
 - `GET /api/ai/history/:leadId` - Get suggestion history
 - `GET /api/onboarding/status` - Check user's onboarding state
 - `POST /api/onboarding/create-demo-leads` - Create demo leads for onboarding
