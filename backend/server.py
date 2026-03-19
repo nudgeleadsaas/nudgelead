@@ -2133,8 +2133,8 @@ Create messages that feel natural and professional — like a top performer, not
 def generate_fallback_drafts(lead: dict, user_name: str, reason: str) -> dict:
     """Generate confident, sales-driven fallback drafts when AI is unavailable"""
     first_name = lead.get("first_name", "there")
-    situation = lead.get("situation", "")
-    notes = lead.get("notes", "")
+    situation = lead.get("situation") or ""
+    notes = lead.get("notes") or ""
     
     # Determine context for messages
     if "actively" in situation.lower():

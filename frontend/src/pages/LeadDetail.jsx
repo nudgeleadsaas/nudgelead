@@ -1,11 +1,12 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useParams, useLocation } from "react-router-dom";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { Sidebar } from "@/components/Sidebar";
 import { AIModal } from "@/components/AIModal";
 import { LeadFormModal } from "@/components/LeadFormModal";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Textarea } from "@/components/ui/textarea";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
@@ -30,7 +31,15 @@ import {
   Trash2,
   Menu,
   X,
-  History
+  History,
+  Copy,
+  Check,
+  Loader2,
+  Zap,
+  TrendingUp,
+  HandHeart,
+  MessageSquare,
+  Pencil
 } from "lucide-react";
 import { format, parseISO, differenceInDays } from "date-fns";
 import { toast } from "sonner";
@@ -51,6 +60,13 @@ export const LeadDetail = () => {
   const [showHistory, setShowHistory] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [gmailConnected, setGmailConnected] = useState(false);
+
+  // Follow-up generator state
+  const [followUpOptions, setFollowUpOptions] = useState(null);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [editingIdx, setEditingIdx] = useState(null);
+  const [editText, setEditText] = useState("");
+  const [copiedIdx, setCopiedIdx] = useState(null);
 
   // Fetch user if not in state
   useEffect(() => {
@@ -135,6 +151,61 @@ export const LeadDetail = () => {
     } catch (error) {
       toast.error("Failed to reschedule");
     }
+  };
+
+  // ── Follow-up generator ──
+  const ANGLE_META = [
+    { key: "Opportunity", icon: Zap, color: "text-emerald-600", bg: "bg-emerald-50", border: "border-emerald-200", ring: "ring-emerald-300" },
+    { key: "Insight", icon: TrendingUp, color: "text-blue-600", bg: "bg-blue-50", border: "border-blue-200", ring: "ring-blue-300" },
+    { key: "Soft CTA", icon: HandHeart, color: "text-amber-600", bg: "bg-amber-50", border: "border-amber-200", ring: "ring-amber-300" },
+  ];
+
+  const handleGenerateFollowUps = async () => {
+    setIsGenerating(true);
+    setFollowUpOptions(null);
+    setEditingIdx(null);
+    setCopiedIdx(null);
+    try {
+      const response = await axios.post(`${API}/ai/generate-followups`, {
+        lead_id: leadId,
+      }, { withCredentials: true });
+      setFollowUpOptions(response.data.options);
+    } catch (err) {
+      const detail = err.response?.data?.detail || "";
+      if (detail.toLowerCase().includes("budget")) {
+        toast.error("AI budget limit reached. Add balance in Profile > Universal Key.");
+      } else {
+        toast.error("Couldn't generate messages. Please try again.");
+      }
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  const handleCopyOption = async (idx) => {
+    const msg = editingIdx === idx ? editText : followUpOptions[idx].message;
+    try {
+      await navigator.clipboard.writeText(msg);
+      setCopiedIdx(idx);
+      toast.success("Copied to clipboard!");
+      setTimeout(() => setCopiedIdx(null), 2000);
+    } catch {
+      toast.error("Failed to copy");
+    }
+  };
+
+  const startEditing = (idx) => {
+    setEditText(followUpOptions[idx].message);
+    setEditingIdx(idx);
+  };
+
+  const stopEditing = () => {
+    if (editingIdx !== null && followUpOptions) {
+      const updated = [...followUpOptions];
+      updated[editingIdx] = { ...updated[editingIdx], message: editText };
+      setFollowUpOptions(updated);
+    }
+    setEditingIdx(null);
   };
 
   const getStatusColor = (status) => {
@@ -441,6 +512,153 @@ export const LeadDetail = () => {
               </div>
             </motion.div>
           </div>
+
+          {/* ── Generate Follow-Up Section ── */}
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.25 }}
+            className="mt-6 bg-white rounded-2xl border border-stone-100 shadow-soft overflow-hidden"
+            data-testid="generate-followup-section"
+          >
+            <div className="flex items-center justify-between px-6 py-4 border-b border-stone-100">
+              <div className="flex items-center gap-2">
+                <MessageSquare className="w-5 h-5 text-[#0F4C3A]" />
+                <h2 className="font-semibold text-[#1C1917]" style={{ fontFamily: "Manrope, sans-serif" }}>
+                  Follow-Up Messages
+                </h2>
+              </div>
+              <Button
+                onClick={handleGenerateFollowUps}
+                disabled={isGenerating}
+                className="h-10 px-5 rounded-xl bg-[#0F4C3A] hover:bg-[#0d3f30] text-white font-semibold"
+                data-testid="generate-followup-btn"
+              >
+                {isGenerating ? (
+                  <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Generating...</>
+                ) : (
+                  <><Sparkles className="w-4 h-4 mr-2" /> Generate Follow-Up</>
+                )}
+              </Button>
+            </div>
+
+            <div className="p-6">
+              {/* Empty state */}
+              {!followUpOptions && !isGenerating && (
+                <div className="text-center py-8">
+                  <Sparkles className="w-8 h-8 text-stone-300 mx-auto mb-3" />
+                  <p className="text-stone-500 text-sm">
+                    Click "Generate Follow-Up" to create 3 personalized text messages
+                  </p>
+                  <p className="text-stone-400 text-xs mt-1">
+                    Each one uses a different angle to help you re-engage {lead.first_name}
+                  </p>
+                </div>
+              )}
+
+              {/* Loading state */}
+              {isGenerating && (
+                <div className="flex items-center justify-center py-10">
+                  <div className="text-center">
+                    <Loader2 className="w-7 h-7 animate-spin text-[#0F4C3A] mx-auto mb-3" />
+                    <p className="text-stone-500 text-sm">Crafting messages for {lead.first_name}...</p>
+                  </div>
+                </div>
+              )}
+
+              {/* Options */}
+              <AnimatePresence mode="wait">
+                {followUpOptions && !isGenerating && (
+                  <motion.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    className="space-y-3"
+                  >
+                    {followUpOptions.map((opt, idx) => {
+                      const meta = ANGLE_META[idx] || ANGLE_META[2];
+                      const Icon = meta.icon;
+                      const isCopied = copiedIdx === idx;
+                      const isEditing = editingIdx === idx;
+
+                      return (
+                        <motion.div
+                          key={idx}
+                          initial={{ opacity: 0, y: 8 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ delay: idx * 0.1 }}
+                          className={`rounded-xl border p-4 transition-all ${meta.border} ${meta.bg}`}
+                          data-testid={`followup-option-${idx}`}
+                        >
+                          {/* Header row */}
+                          <div className="flex items-center justify-between mb-2">
+                            <div className="flex items-center gap-2">
+                              <Icon className={`w-4 h-4 ${meta.color}`} />
+                              <span className={`text-xs font-bold uppercase tracking-wider ${meta.color}`}>
+                                Option {idx + 1} — {meta.key}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1">
+                              {!isEditing && (
+                                <button
+                                  onClick={() => startEditing(idx)}
+                                  className="p-1.5 rounded-lg text-stone-400 hover:text-stone-600 hover:bg-white/60 transition-colors"
+                                  title="Edit"
+                                  data-testid={`edit-option-${idx}-btn`}
+                                >
+                                  <Pencil className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                              {isEditing && (
+                                <button
+                                  onClick={stopEditing}
+                                  className="px-2 py-1 rounded-lg text-xs font-medium text-[#0F4C3A] bg-white/80 hover:bg-white transition-colors"
+                                  data-testid={`done-edit-${idx}-btn`}
+                                >
+                                  Done
+                                </button>
+                              )}
+                              <button
+                                onClick={() => handleCopyOption(idx)}
+                                className={`p-1.5 rounded-lg transition-colors ${isCopied ? "text-green-600 bg-green-100" : "text-stone-400 hover:text-stone-600 hover:bg-white/60"}`}
+                                title="Copy"
+                                data-testid={`copy-option-${idx}-btn`}
+                              >
+                                {isCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Message body */}
+                          {isEditing ? (
+                            <Textarea
+                              value={editText}
+                              onChange={(e) => setEditText(e.target.value)}
+                              className="min-h-[80px] bg-white border-stone-200 rounded-lg text-sm resize-none focus:ring-1 focus:ring-[#0F4C3A]/30"
+                              autoFocus
+                              data-testid={`edit-option-${idx}-textarea`}
+                            />
+                          ) : (
+                            <p
+                              className="text-sm text-stone-700 leading-relaxed cursor-pointer hover:bg-white/40 rounded-lg p-2 -m-2 transition-colors"
+                              onClick={() => handleCopyOption(idx)}
+                              title="Click to copy"
+                            >
+                              {opt.message}
+                            </p>
+                          )}
+                        </motion.div>
+                      );
+                    })}
+
+                    {/* Regenerate hint */}
+                    <p className="text-center text-xs text-stone-400 pt-2">
+                      Tap any message to copy it. Click the pencil to edit before copying.
+                    </p>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          </motion.div>
 
           {/* AI Suggestion History */}
           {suggestions.length > 0 && (
