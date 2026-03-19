@@ -3405,6 +3405,143 @@ async def get_suggestion_history(lead_id: str, user: dict = Depends(get_current_
     ).sort("created_at", -1).to_list(20)
     return suggestions
 
+
+class GenerateFollowUpsRequest(BaseModel):
+    lead_id: str
+
+
+@api_router.post("/ai/generate-followups")
+async def generate_followups(request: GenerateFollowUpsRequest, user: dict = Depends(get_current_user)):
+    """Generate 3 AI-powered follow-up text messages using different angles:
+    1. Opportunity (new homes / options)
+    2. Insight (market trends / timing)
+    3. Soft CTA (offer help / next step)
+    """
+    lead = await db.leads.find_one(
+        {"lead_id": request.lead_id, "user_id": user["user_id"]},
+        {"_id": 0}
+    )
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+
+    from emergentintegrations.llm.chat import LlmChat, UserMessage
+    import json as _json
+
+    api_key = os.environ.get("EMERGENT_LLM_KEY")
+    if not api_key:
+        raise HTTPException(status_code=500, detail="AI service not configured")
+
+    # Build lead context from structured fields
+    lead_name = f"{lead.get('first_name', '')} {lead.get('last_name', '')}".strip()
+    first_name = lead.get("first_name", "there")
+    lead_type = lead.get("lead_type", "Unknown")
+    price_range = lead.get("price_range", "Not specified")
+    timeline = lead.get("timeline", "Not specified")
+    motivation = lead.get("motivation", "")
+    last_interaction = lead.get("last_interaction", "")
+    lead_temperature = lead.get("lead_temperature", "Unknown")
+    notes = lead.get("notes", "")
+    situation = lead.get("situation", "Unknown")
+    last_contacted = lead.get("last_contacted")
+    agent_name = user.get("name", "Agent").split()[0] if user.get("name") else "Agent"
+
+    # Compute days since last contact
+    days_since = "unknown"
+    if last_contacted:
+        try:
+            if "T" in last_contacted:
+                last_date = datetime.fromisoformat(last_contacted.replace("Z", "+00:00"))
+            else:
+                last_date = datetime.strptime(last_contacted, "%Y-%m-%d")
+            if last_date.tzinfo is None:
+                last_date = last_date.replace(tzinfo=timezone.utc)
+            days_since = (datetime.now(timezone.utc) - last_date).days
+        except Exception:
+            pass
+
+    system_message = f"""You are an elite real estate agent who converts leads into conversations and appointments.
+
+Your name is {agent_name}.
+
+Write short, natural follow-up TEXT MESSAGES (SMS).
+
+RULES:
+- Never say "just checking in" or anything generic
+- Each message must include a reason for reaching out
+- Each message must provide value (insight, opportunity, or helpful suggestion)
+- Do not make up fake property addresses or false specifics
+- You may reference general market activity (e.g., "a few homes popped up this week")
+- Keep messages to 1-3 sentences
+- Make the tone human and conversational
+- End with a low-friction call to action
+- Sign with {agent_name} only if it feels natural, otherwise skip
+
+You will generate 3 message options using different ANGLES:
+1. Opportunity — reference new homes, options, or availability relevant to their situation
+2. Insight — share a market trend, timing advantage, or helpful data point
+3. Soft CTA — offer help, suggest a next step, or open the door to a conversation
+
+Return ONLY valid JSON in this exact format:
+{{"option_1": "message text", "option_2": "message text", "option_3": "message text"}}
+
+Do NOT include any markdown, code fences, or explanation. Just the JSON object."""
+
+    prompt = f"""Generate 3 follow-up text messages for this lead:
+
+Lead Name: {lead_name} (use first name: {first_name})
+Lead Type: {lead_type}
+Price Range: {price_range}
+Timeline: {timeline}
+Motivation: {motivation if motivation else 'Not specified'}
+Last Interaction: {last_interaction if last_interaction else 'None recorded'}
+Days Since Last Contact: {days_since}
+Lead Temperature: {lead_temperature}
+Situation: {situation}
+Notes: {notes if notes else 'None'}
+
+Generate 3 SHORT text messages — one for each angle (Opportunity, Insight, Soft CTA).
+Return ONLY the JSON object."""
+
+    chat = LlmChat(
+        api_key=api_key,
+        session_id=f"gen3_{lead['lead_id']}_{uuid.uuid4().hex[:8]}",
+        system_message=system_message
+    ).with_model("openai", "gpt-5.2")
+
+    try:
+        response = await chat.send_message(UserMessage(text=prompt))
+        response_text = response.strip()
+        if response_text.startswith("```"):
+            response_text = response_text.split("```")[1]
+            if response_text.startswith("json"):
+                response_text = response_text[4:]
+        response_text = response_text.strip()
+
+        result = _json.loads(response_text)
+
+        options = [
+            {"angle": "Opportunity", "message": result.get("option_1", "")},
+            {"angle": "Insight", "message": result.get("option_2", "")},
+            {"angle": "Soft CTA", "message": result.get("option_3", "")},
+        ]
+
+        # Store in suggestion history
+        await db.ai_suggestions.insert_one({
+            "suggestion_id": f"sug_{uuid.uuid4().hex[:12]}",
+            "lead_id": request.lead_id,
+            "user_id": user["user_id"],
+            "tone": "text",
+            "type": "generate-followups",
+            "options": options,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        })
+
+        return {"options": options, "lead_name": lead_name}
+
+    except Exception as e:
+        logger.error(f"Generate follow-ups error: {e}")
+        raise HTTPException(status_code=500, detail="Failed to generate follow-up messages")
+
 class FollowUpDateRequest(BaseModel):
     status: str = "New"
     situation: Optional[str] = None

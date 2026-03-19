@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -18,20 +17,24 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { 
   Sparkles, Copy, Check, RefreshCw, Mail, MessageSquare, 
-  Lightbulb, Calendar, Send, FileText, Phone, ExternalLink, 
-  Undo2, Loader2 
+  Lightbulb, Calendar, Phone, ExternalLink, 
+  Undo2, Loader2, Zap, TrendingUp, HandHeart
 } from "lucide-react";
 import { toast } from "sonner";
 import axios from "axios";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
+const ANGLE_META = {
+  Opportunity: { icon: Zap, color: "text-emerald-600", bg: "bg-emerald-50 border-emerald-200", label: "Opportunity" },
+  Insight:     { icon: TrendingUp, color: "text-blue-600", bg: "bg-blue-50 border-blue-200", label: "Insight" },
+  "Soft CTA":  { icon: HandHeart, color: "text-amber-600", bg: "bg-amber-50 border-amber-200", label: "Soft CTA" },
+};
+
 export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = false, onLeadUpdated }) => {
-  const [activeTab, setActiveTab] = useState("ai");
-  const [format, setFormat] = useState("email"); // email, text, phone
+  const [format, setFormat] = useState("email");
   const [isLoading, setIsLoading] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
@@ -39,12 +42,7 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
   
   // Pre-generated drafts
   const [drafts, setDrafts] = useState({
-    email_subject: "",
-    email_draft: "",
-    text_draft: "",
-    phone_script: "",
-    reason: "",
-    freshly_generated: false
+    email_subject: "", email_draft: "", text_draft: "", phone_script: "", reason: "", freshly_generated: false
   });
   const [editedMessage, setEditedMessage] = useState("");
   const [editedSubject, setEditedSubject] = useState("");
@@ -55,35 +53,38 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
   const [showSendForm, setShowSendForm] = useState(false);
   const [emailSubject, setEmailSubject] = useState("");
   const [bccSelf, setBccSelf] = useState(true);
-  const [templates, setTemplates] = useState([]);
-  const [selectedTemplate, setSelectedTemplate] = useState(null);
-  
-  // Debounce ref for preventing rapid clicks
+
+  // 3-option follow-ups
+  const [followUpOptions, setFollowUpOptions] = useState(null);
+  const [isGeneratingOptions, setIsGeneratingOptions] = useState(false);
+  const [selectedOption, setSelectedOption] = useState(null);
+
   const lastActionTime = useRef(0);
   const DEBOUNCE_MS = 2000;
   const previousFormat = useRef("email");
 
-  // Fetch pre-generated drafts when modal opens
   useEffect(() => {
     if (isOpen && lead) {
       fetchDrafts();
+      setFollowUpOptions(null);
+      setSelectedOption(null);
     }
   }, [isOpen, lead?.lead_id]);
 
-  // Update edited message when format changes
   useEffect(() => {
     if (format === "email") {
       setEditedMessage(drafts.email_draft || "");
       setEditedSubject(drafts.email_subject || "");
     } else if (format === "text") {
-      setEditedMessage(drafts.text_draft || "");
+      // If user selected an option from the 3-option generator, keep it
+      if (!selectedOption) {
+        setEditedMessage(drafts.text_draft || "");
+      }
       setEditedSubject("");
     } else if (format === "phone") {
       setEditedMessage(drafts.phone_script || "");
       setEditedSubject("");
     }
-    
-    // Track format switch
     if (previousFormat.current !== format && drafts.email_draft) {
       trackFormatSwitch(previousFormat.current, format);
     }
@@ -92,23 +93,14 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
 
   const fetchDrafts = async () => {
     if (!lead) return;
-    
     setIsLoading(true);
     try {
-      const response = await axios.get(`${API}/leads/${lead.lead_id}/drafts`, {
-        withCredentials: true,
-      });
-      
+      const response = await axios.get(`${API}/leads/${lead.lead_id}/drafts`, { withCredentials: true });
       setDrafts(response.data);
-      
-      // Set initial message based on default format (email)
       setEditedMessage(response.data.email_draft || "");
       setEditedSubject(response.data.email_subject || "");
       setFormat("email");
-      
-    } catch (error) {
-      console.error("Error fetching drafts:", error);
-      // Generate on-demand if pre-generated drafts not available
+    } catch {
       await generateSuggestion();
     } finally {
       setIsLoading(false);
@@ -117,29 +109,21 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
 
   const generateSuggestion = async () => {
     if (!lead) return;
-    
     setIsLoading(true);
     try {
       const response = await axios.post(`${API}/ai/suggest`, {
-        lead_id: lead.lead_id,
-        tone: format,
-        context: `Follow-up for ${lead.first_name} ${lead.last_name}`,
+        lead_id: lead.lead_id, tone: format,
       }, { withCredentials: true });
-      
-      // Map to drafts format
       setDrafts({
         email_subject: response.data.email_subject || "",
         email_draft: response.data.message || "",
-        text_draft: "",
-        phone_script: "",
+        text_draft: "", phone_script: "",
         reason: response.data.reason || "",
         freshly_generated: true
       });
       setEditedMessage(response.data.message || "");
       setEditedSubject(response.data.email_subject || "");
-      
-    } catch (error) {
-      console.error("Error generating suggestion:", error);
+    } catch {
       toast.error("Couldn't generate suggestion");
     } finally {
       setIsLoading(false);
@@ -148,19 +132,10 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
 
   const refreshDrafts = async () => {
     if (!lead) return;
-    
     setIsRefreshing(true);
     try {
-      const response = await axios.post(`${API}/leads/${lead.lead_id}/drafts/refresh`, {}, {
-        withCredentials: true,
-      });
-      
-      setDrafts({
-        ...response.data,
-        freshly_generated: true
-      });
-      
-      // Update message for current format
+      const response = await axios.post(`${API}/leads/${lead.lead_id}/drafts/refresh`, {}, { withCredentials: true });
+      setDrafts({ ...response.data, freshly_generated: true });
       if (format === "email") {
         setEditedMessage(response.data.email_draft || "");
         setEditedSubject(response.data.email_subject || "");
@@ -169,112 +144,86 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
       } else if (format === "phone") {
         setEditedMessage(response.data.phone_script || "");
       }
-      
       toast.success("Drafts refreshed!");
-    } catch (error) {
-      console.error("Error refreshing drafts:", error);
+    } catch {
       toast.error("Couldn't refresh drafts");
     } finally {
       setIsRefreshing(false);
     }
   };
 
-  const trackFormatSwitch = async (fromFormat, toFormat) => {
+  // ── Generate 3 follow-up options ──
+  const generateFollowUpOptions = async () => {
     if (!lead) return;
+    setIsGeneratingOptions(true);
+    setSelectedOption(null);
     try {
-      await axios.post(
-        `${API}/leads/${lead.lead_id}/drafts/track-format-switch?from_format=${fromFormat}&to_format=${toFormat}`,
-        {},
-        { withCredentials: true }
-      );
-    } catch (error) {
-      // Silent fail for analytics
+      const response = await axios.post(`${API}/ai/generate-followups`, {
+        lead_id: lead.lead_id,
+      }, { withCredentials: true });
+      setFollowUpOptions(response.data.options);
+    } catch {
+      toast.error("Couldn't generate follow-up options");
+    } finally {
+      setIsGeneratingOptions(false);
     }
   };
 
-  // Auto-confirm follow-up handler
+  const selectOption = (idx) => {
+    if (!followUpOptions) return;
+    const opt = followUpOptions[idx];
+    setSelectedOption(idx);
+    setEditedMessage(opt.message);
+  };
+
+  const trackFormatSwitch = async (fromFormat, toFormat) => {
+    if (!lead) return;
+    try {
+      await axios.post(`${API}/leads/${lead.lead_id}/drafts/track-format-switch?from_format=${fromFormat}&to_format=${toFormat}`, {}, { withCredentials: true });
+    } catch { /* silent */ }
+  };
+
   const autoConfirmFollowUp = useCallback(async (messageType, actionCallback) => {
     if (!lead) return;
-    
-    // Debounce check
     const now = Date.now();
     if (now - lastActionTime.current < DEBOUNCE_MS) {
       toast.info("Please wait before sending another message");
       return;
     }
     lastActionTime.current = now;
-    
     setIsConfirming(true);
-    
     try {
-      // First, execute the action (open email/text app or copy)
-      if (actionCallback) {
-        actionCallback();
-      }
-      
-      // Then auto-confirm the follow-up
-      const response = await axios.post(
-        `${API}/leads/${lead.lead_id}/auto-confirm-followup`,
-        {
-          message_type: messageType,
-          message_preview: editedMessage?.substring(0, 500) || null
-        },
-        { withCredentials: true }
-      );
-      
+      if (actionCallback) actionCallback();
+      const response = await axios.post(`${API}/leads/${lead.lead_id}/auto-confirm-followup`, {
+        message_type: messageType,
+        message_preview: editedMessage?.substring(0, 500) || null
+      }, { withCredentials: true });
       const data = response.data;
-      
-      // Show toast with undo option
       toast.success(
         <div className="flex items-center justify-between gap-4 w-full">
           <span>Follow-up logged. Next touch: <strong>{data.next_followup_formatted}</strong></span>
-          <button
-            onClick={() => handleUndo(data.undo_token)}
-            className="flex items-center gap-1 px-2 py-1 text-sm font-medium text-amber-700 bg-amber-100 rounded hover:bg-amber-200 transition-colors"
-          >
-            <Undo2 className="w-3 h-3" />
-            Undo
+          <button onClick={() => handleUndo(data.undo_token)} className="flex items-center gap-1 px-2 py-1 text-sm font-medium text-amber-700 bg-amber-100 rounded hover:bg-amber-200 transition-colors">
+            <Undo2 className="w-3 h-3" /> Undo
           </button>
         </div>,
-        {
-          duration: 6000,
-          id: `followup-${lead.lead_id}`,
-        }
+        { duration: 6000, id: `followup-${lead.lead_id}` }
       );
-      
-      // Notify parent component to refresh lead data
-      if (onLeadUpdated) {
-        onLeadUpdated(lead.lead_id);
-      }
-      
-    } catch (error) {
-      console.error("Auto-confirm failed:", error);
+      if (onLeadUpdated) onLeadUpdated(lead.lead_id);
+    } catch {
       toast.error("Couldn't schedule next follow-up. Please try again.");
     } finally {
       setIsConfirming(false);
     }
   }, [lead, editedMessage, onLeadUpdated]);
-  
-  // Handle undo action
+
   const handleUndo = async (undoToken) => {
     if (!lead) return;
-    
     try {
-      await axios.post(
-        `${API}/leads/${lead.lead_id}/undo-followup`,
-        { undo_token: undoToken },
-        { withCredentials: true }
-      );
-      
+      await axios.post(`${API}/leads/${lead.lead_id}/undo-followup`, { undo_token: undoToken }, { withCredentials: true });
       toast.dismiss(`followup-${lead.lead_id}`);
       toast.success("Follow-up undone", { duration: 2000 });
-      
-      // Notify parent component to refresh lead data
-      if (onLeadUpdated) {
-        onLeadUpdated(lead.lead_id);
-      }
+      if (onLeadUpdated) onLeadUpdated(lead.lead_id);
     } catch (error) {
-      console.error("Undo failed:", error);
       if (error.response?.data?.detail === "Undo window has expired") {
         toast.error("Undo window expired");
       } else {
@@ -288,10 +237,8 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
       await navigator.clipboard.writeText(editedMessage);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-      
-      // Auto-confirm follow-up when copying the message
       autoConfirmFollowUp(format === "phone" ? "phone" : format, null);
-    } catch (error) {
+    } catch {
       toast.error("Failed to copy");
     }
   };
@@ -303,9 +250,7 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
       setCopiedEmail(true);
       toast.success("Email copied!");
       setTimeout(() => setCopiedEmail(false), 2000);
-    } catch (error) {
-      toast.error("Failed to copy email");
-    }
+    } catch { toast.error("Failed to copy email"); }
   };
 
   const handleCopyPhone = async () => {
@@ -315,36 +260,18 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
       setCopiedPhone(true);
       toast.success("Phone number copied!");
       setTimeout(() => setCopiedPhone(false), 2000);
-    } catch (error) {
-      toast.error("Failed to copy phone");
-    }
+    } catch { toast.error("Failed to copy phone"); }
   };
 
   const handleSendEmail = async () => {
-    if (!lead?.email) {
-      toast.error("Lead doesn't have an email address");
-      return;
-    }
-    
+    if (!lead?.email) { toast.error("Lead doesn't have an email address"); return; }
     setIsSending(true);
     try {
-      // Convert plain text to HTML
-      const htmlBody = editedMessage
-        .split('\n\n')
-        .map(p => `<p>${p.replace(/\n/g, '<br>')}</p>`)
-        .join('');
-      
+      const htmlBody = editedMessage.split('\n\n').map(p => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('');
       await axios.post(`${API}/gmail/send`, {
-        lead_id: lead.lead_id,
-        to_email: lead.email,
-        subject: emailSubject,
-        body: htmlBody,
-        bcc_self: bccSelf
+        lead_id: lead.lead_id, to_email: lead.email, subject: emailSubject, body: htmlBody, bcc_self: bccSelf
       }, { withCredentials: true });
-      
-      // Auto-confirm follow-up when email is sent via Gmail
       await autoConfirmFollowUp("email", null);
-      
       toast.success("Email sent successfully!");
       setShowSendForm(false);
       handleClose();
@@ -357,64 +284,40 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
 
   const handleOpenEmail = () => {
     if (!lead?.email) return;
-
     const openEmailApp = () => {
-      // Use the AI-generated subject if available, otherwise create one from lead context
-      const subjectText = editedSubject || 
-        (lead?.target_timeframe
-          ? `Checking in about your ${lead.target_timeframe} timeline`
-          : "Quick follow up");
-
+      const subjectText = editedSubject || "Quick follow up";
       const subject = encodeURIComponent(subjectText);
       const body = encodeURIComponent(editedMessage);
-
-      const mailtoLink = `mailto:${lead.email}?subject=${subject}&body=${body}`;
-      window.open(mailtoLink, "_blank");
+      window.open(`mailto:${lead.email}?subject=${subject}&body=${body}`, "_blank");
     };
-
-    // Auto-confirm follow-up and open email app
     autoConfirmFollowUp("email", openEmailApp);
   };
 
   const handleOpenSMS = () => {
     if (!lead?.phone) return;
-
     const openSMSApp = () => {
-      // Clean the phone number by stripping non-numeric characters except "+"
       const cleanPhone = lead.phone.replace(/[^0-9+]/g, "");
       const encodedBody = encodeURIComponent(editedMessage);
-
-      // Cross-device compatible SMS format
-      const smsLink = `sms:${cleanPhone}?&body=${encodedBody}`;
-      window.open(smsLink, "_blank");
+      window.open(`sms:${cleanPhone}?&body=${encodedBody}`, "_blank");
     };
-
-    // Auto-confirm follow-up and open SMS app
     autoConfirmFollowUp("sms", openSMSApp);
   };
 
   const handleClose = () => {
-    setSuggestion(null);
     setEditedMessage("");
     setEditedSubject("");
     setShowSendForm(false);
-    setSelectedTemplate(null);
-    setActiveTab("ai");
     setFormat("email");
+    setFollowUpOptions(null);
+    setSelectedOption(null);
     onClose();
-  };
-
-  const setSuggestion = (val) => {
-    // Compatibility wrapper
   };
 
   if (!lead) return null;
 
-  const hasDraft = drafts.email_draft || drafts.text_draft || drafts.phone_script;
-
   return (
     <Dialog open={isOpen} onOpenChange={handleClose}>
-      <DialogContent className="max-w-xl bg-white rounded-2xl border-0 shadow-2xl p-0 overflow-hidden">
+      <DialogContent className="max-w-xl bg-white rounded-2xl border-0 shadow-2xl p-0 overflow-hidden max-h-[92vh] overflow-y-auto">
         {/* Header */}
         <div className="bg-gradient-to-r from-[#0F4C3A] to-[#1a6b52] px-6 py-5 text-white">
           <DialogHeader>
@@ -424,6 +327,7 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
             </DialogTitle>
             <DialogDescription className="text-white/80 text-sm">
               Ready to follow up with {lead.first_name} {lead.last_name}
+              {lead.lead_type && <span className="ml-1 text-white/60">({lead.lead_type})</span>}
             </DialogDescription>
           </DialogHeader>
         </div>
@@ -445,52 +349,20 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
               {/* Format Toggle */}
               <div className="flex items-center justify-between">
                 <div className="flex gap-1 bg-stone-100 p-1 rounded-lg">
-                  <button
-                    onClick={() => setFormat("email")}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-all ${
-                      format === "email"
-                        ? "bg-white text-[#0F4C3A] shadow-sm"
-                        : "text-stone-500 hover:text-stone-700"
-                    }`}
-                    data-testid="format-email-btn"
-                  >
-                    <Mail className="w-4 h-4" />
-                    Email
-                  </button>
-                  <button
-                    onClick={() => setFormat("text")}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-all ${
-                      format === "text"
-                        ? "bg-white text-[#0F4C3A] shadow-sm"
-                        : "text-stone-500 hover:text-stone-700"
-                    }`}
-                    data-testid="format-text-btn"
-                  >
-                    <MessageSquare className="w-4 h-4" />
-                    Text
-                  </button>
-                  <button
-                    onClick={() => setFormat("phone")}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-all ${
-                      format === "phone"
-                        ? "bg-white text-[#0F4C3A] shadow-sm"
-                        : "text-stone-500 hover:text-stone-700"
-                    }`}
-                    data-testid="format-phone-btn"
-                  >
-                    <Phone className="w-4 h-4" />
-                    Phone Script
-                  </button>
+                  {[
+                    { key: "email", icon: Mail, label: "Email" },
+                    { key: "text", icon: MessageSquare, label: "Text" },
+                    { key: "phone", icon: Phone, label: "Phone Script" },
+                  ].map(({ key, icon: Icon, label }) => (
+                    <button key={key} onClick={() => setFormat(key)}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-all ${format === key ? "bg-white text-[#0F4C3A] shadow-sm" : "text-stone-500 hover:text-stone-700"}`}
+                      data-testid={`format-${key}-btn`}
+                    >
+                      <Icon className="w-4 h-4" /> {label}
+                    </button>
+                  ))}
                 </div>
-                
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={refreshDrafts}
-                  disabled={isRefreshing}
-                  className="text-stone-500 hover:text-stone-700"
-                  data-testid="refresh-drafts-btn"
-                >
+                <Button variant="ghost" size="sm" onClick={refreshDrafts} disabled={isRefreshing} className="text-stone-500 hover:text-stone-700" data-testid="refresh-drafts-btn">
                   <RefreshCw className={`w-4 h-4 ${isRefreshing ? "animate-spin" : ""}`} />
                 </Button>
               </div>
@@ -508,17 +380,77 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
                 </div>
               )}
 
-              {/* Email Subject Line (only for email format) */}
+              {/* ── 3-Option Follow-Up Generator (Text mode) ── */}
+              {format === "text" && (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-[#0F4C3A]">Quick Text Options</p>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={generateFollowUpOptions}
+                      disabled={isGeneratingOptions}
+                      className="h-8 rounded-lg border-[#0F4C3A] text-[#0F4C3A] hover:bg-[#E8F3F1]"
+                      data-testid="generate-options-btn"
+                    >
+                      {isGeneratingOptions ? (
+                        <><Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> Generating...</>
+                      ) : (
+                        <><Sparkles className="w-3.5 h-3.5 mr-1.5" /> Generate 3 Options</>
+                      )}
+                    </Button>
+                  </div>
+
+                  <AnimatePresence mode="wait">
+                    {isGeneratingOptions && (
+                      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex items-center justify-center py-6">
+                        <Loader2 className="w-6 h-6 animate-spin text-[#0F4C3A]" />
+                      </motion.div>
+                    )}
+
+                    {followUpOptions && !isGeneratingOptions && (
+                      <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="space-y-2">
+                        {followUpOptions.map((opt, idx) => {
+                          const meta = ANGLE_META[opt.angle] || ANGLE_META["Soft CTA"];
+                          const Icon = meta.icon;
+                          const isSelected = selectedOption === idx;
+                          return (
+                            <motion.button
+                              key={idx}
+                              type="button"
+                              initial={{ opacity: 0, y: 6 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              transition={{ delay: idx * 0.08 }}
+                              onClick={() => selectOption(idx)}
+                              className={`w-full text-left p-3 rounded-xl border transition-all ${isSelected ? `${meta.bg} ring-2 ring-offset-1 ring-[#0F4C3A]/30` : "bg-white border-stone-200 hover:border-stone-300 hover:shadow-sm"}`}
+                              data-testid={`follow-up-option-${idx}`}
+                            >
+                              <div className="flex items-start gap-2.5">
+                                <div className={`mt-0.5 ${meta.color}`}>
+                                  <Icon className="w-4 h-4" />
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                  <p className={`text-xs font-semibold uppercase tracking-wide mb-1 ${meta.color}`}>{meta.label}</p>
+                                  <p className="text-sm text-stone-700 leading-relaxed">{opt.message}</p>
+                                </div>
+                                {isSelected && (
+                                  <Check className="w-4 h-4 text-[#0F4C3A] flex-shrink-0 mt-0.5" />
+                                )}
+                              </div>
+                            </motion.button>
+                          );
+                        })}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              )}
+
+              {/* Email Subject Line */}
               {format === "email" && (
                 <div>
                   <Label className="text-sm font-medium text-stone-700 mb-2 block">Subject Line</Label>
-                  <Input
-                    value={editedSubject}
-                    onChange={(e) => setEditedSubject(e.target.value)}
-                    className="border-stone-200 focus:border-[#0F4C3A] focus:ring-[#0F4C3A]/20"
-                    placeholder="Email subject line..."
-                    data-testid="subject-editor"
-                  />
+                  <Input value={editedSubject} onChange={(e) => setEditedSubject(e.target.value)} className="border-stone-200 focus:border-[#0F4C3A] focus:ring-[#0F4C3A]/20" placeholder="Email subject line..." data-testid="subject-editor" />
                 </div>
               )}
 
@@ -528,10 +460,7 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
                   <Label className="text-sm font-medium text-stone-700">
                     {format === "phone" ? "Phone Script" : format === "email" ? "Email Body" : "Message"}
                   </Label>
-                  <button
-                    onClick={handleCopy}
-                    className="flex items-center gap-1 text-xs text-stone-500 hover:text-stone-700"
-                  >
+                  <button onClick={handleCopy} className="flex items-center gap-1 text-xs text-stone-500 hover:text-stone-700">
                     {copied ? <Check className="w-3 h-3 text-green-600" /> : <Copy className="w-3 h-3" />}
                     {copied ? "Copied!" : "Copy"}
                   </button>
@@ -539,12 +468,8 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
                 <Textarea
                   value={editedMessage}
                   onChange={(e) => setEditedMessage(e.target.value)}
-                  className="min-h-[140px] resize-none border-stone-200 focus:border-[#0F4C3A] focus:ring-[#0F4C3A]/20"
-                  placeholder={
-                    format === "phone"
-                      ? "Your phone script will appear here..."
-                      : "Your message will appear here..."
-                  }
+                  className="min-h-[120px] resize-none border-stone-200 focus:border-[#0F4C3A] focus:ring-[#0F4C3A]/20"
+                  placeholder={format === "phone" ? "Your phone script will appear here..." : "Your message will appear here..."}
                   data-testid="message-editor"
                 />
                 <p className="text-xs text-stone-400 mt-1.5">Edit as needed before sending</p>
@@ -559,46 +484,22 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <div className="flex-1">
-                            <Button
-                              onClick={handleOpenEmail}
-                              disabled={!lead?.email || isConfirming}
-                              className="w-full h-12 rounded-xl bg-[#0F4C3A] hover:bg-[#0d3f30] text-white font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
-                              data-testid="open-email-app-btn"
-                            >
-                              <Mail className="w-4 h-4 mr-2" />
-                              Open in Email App
-                              <ExternalLink className="w-3.5 h-3.5 ml-2 opacity-70" />
+                            <Button onClick={handleOpenEmail} disabled={!lead?.email || isConfirming} className="w-full h-12 rounded-xl bg-[#0F4C3A] hover:bg-[#0d3f30] text-white font-semibold disabled:opacity-50" data-testid="open-email-app-btn">
+                              <Mail className="w-4 h-4 mr-2" /> Open in Email App <ExternalLink className="w-3.5 h-3.5 ml-2 opacity-70" />
                             </Button>
                           </div>
                         </TooltipTrigger>
-                        {!lead?.email && (
-                          <TooltipContent>
-                            <p>No email address on file</p>
-                          </TooltipContent>
-                        )}
+                        {!lead?.email && <TooltipContent><p>No email address on file</p></TooltipContent>}
                       </Tooltip>
                     </TooltipProvider>
-                    {/* Copy Email Button */}
                     <TooltipProvider>
                       <Tooltip>
                         <TooltipTrigger asChild>
-                          <Button
-                            onClick={handleCopyEmail}
-                            disabled={!lead?.email}
-                            variant="outline"
-                            className="h-12 px-4 rounded-xl border-stone-200 disabled:opacity-50 disabled:cursor-not-allowed"
-                            data-testid="copy-email-btn"
-                          >
-                            {copiedEmail ? (
-                              <Check className="w-4 h-4 text-green-600" />
-                            ) : (
-                              <Copy className="w-4 h-4" />
-                            )}
+                          <Button onClick={handleCopyEmail} disabled={!lead?.email} variant="outline" className="h-12 px-4 rounded-xl border-stone-200 disabled:opacity-50" data-testid="copy-email-btn">
+                            {copiedEmail ? <Check className="w-4 h-4 text-green-600" /> : <Copy className="w-4 h-4" />}
                           </Button>
                         </TooltipTrigger>
-                        <TooltipContent>
-                          <p>{copiedEmail ? "Copied!" : lead?.email ? `Copy: ${lead.email}` : "No email on file"}</p>
-                        </TooltipContent>
+                        <TooltipContent><p>{copiedEmail ? "Copied!" : lead?.email || "No email on file"}</p></TooltipContent>
                       </Tooltip>
                     </TooltipProvider>
                   </div>
@@ -611,46 +512,22 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <div className="flex-1">
-                            <Button
-                              onClick={handleOpenSMS}
-                              disabled={!lead?.phone || isConfirming}
-                              className="w-full h-12 rounded-xl bg-[#0F4C3A] hover:bg-[#0d3f30] text-white font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
-                              data-testid="open-text-app-btn"
-                            >
-                              <MessageSquare className="w-4 h-4 mr-2" />
-                              Open in Text App
-                              <ExternalLink className="w-3.5 h-3.5 ml-2 opacity-70" />
+                            <Button onClick={handleOpenSMS} disabled={!lead?.phone || isConfirming} className="w-full h-12 rounded-xl bg-[#0F4C3A] hover:bg-[#0d3f30] text-white font-semibold disabled:opacity-50" data-testid="open-text-app-btn">
+                              <MessageSquare className="w-4 h-4 mr-2" /> Open in Text App <ExternalLink className="w-3.5 h-3.5 ml-2 opacity-70" />
                             </Button>
                           </div>
                         </TooltipTrigger>
-                        {!lead?.phone && (
-                          <TooltipContent>
-                            <p>No phone number on file</p>
-                          </TooltipContent>
-                        )}
+                        {!lead?.phone && <TooltipContent><p>No phone number on file</p></TooltipContent>}
                       </Tooltip>
                     </TooltipProvider>
-                    {/* Copy Phone Button */}
                     <TooltipProvider>
                       <Tooltip>
                         <TooltipTrigger asChild>
-                          <Button
-                            onClick={handleCopyPhone}
-                            disabled={!lead?.phone}
-                            variant="outline"
-                            className="h-12 px-4 rounded-xl border-stone-200 disabled:opacity-50 disabled:cursor-not-allowed"
-                            data-testid="copy-phone-btn"
-                          >
-                            {copiedPhone ? (
-                              <Check className="w-4 h-4 text-green-600" />
-                            ) : (
-                              <Copy className="w-4 h-4" />
-                            )}
+                          <Button onClick={handleCopyPhone} disabled={!lead?.phone} variant="outline" className="h-12 px-4 rounded-xl border-stone-200 disabled:opacity-50" data-testid="copy-phone-btn">
+                            {copiedPhone ? <Check className="w-4 h-4 text-green-600" /> : <Copy className="w-4 h-4" />}
                           </Button>
                         </TooltipTrigger>
-                        <TooltipContent>
-                          <p>{copiedPhone ? "Copied!" : lead?.phone ? `Copy: ${lead.phone}` : "No phone on file"}</p>
-                        </TooltipContent>
+                        <TooltipContent><p>{copiedPhone ? "Copied!" : lead?.phone || "No phone on file"}</p></TooltipContent>
                       </Tooltip>
                     </TooltipProvider>
                   </div>
@@ -659,79 +536,29 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
                 {/* Phone Script Actions */}
                 {format === "phone" && (
                   <div className="space-y-2">
-                    <Button
-                      onClick={handleCopy}
-                      disabled={isConfirming}
-                      className="w-full h-12 rounded-xl bg-[#0F4C3A] hover:bg-[#0d3f30] text-white font-semibold"
-                      data-testid="copy-phone-script-btn"
-                    >
-                      {copied ? (
-                        <>
-                          <Check className="w-4 h-4 mr-2" />
-                          Copied!
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-4 h-4 mr-2" />
-                          Copy Phone Script
-                        </>
-                      )}
+                    <Button onClick={handleCopy} disabled={isConfirming} className="w-full h-12 rounded-xl bg-[#0F4C3A] hover:bg-[#0d3f30] text-white font-semibold" data-testid="copy-phone-script-btn">
+                      {copied ? <><Check className="w-4 h-4 mr-2" /> Copied!</> : <><Copy className="w-4 h-4 mr-2" /> Copy Phone Script</>}
                     </Button>
-                    {lead?.phone && (
-                      <p className="text-center text-sm text-stone-500">
-                        Call: <span className="font-medium text-stone-700">{lead.phone}</span>
-                      </p>
-                    )}
+                    {lead?.phone && <p className="text-center text-sm text-stone-500">Call: <span className="font-medium text-stone-700">{lead.phone}</span></p>}
                   </div>
                 )}
 
                 {/* Secondary Row */}
                 <div className="flex gap-2">
-                  <Button
-                    onClick={handleCopy}
-                    variant="outline"
-                    className="flex-1 h-10 rounded-xl border-stone-200"
-                    data-testid="copy-message-btn"
-                  >
-                    {copied ? (
-                      <>
-                        <Check className="w-4 h-4 mr-2 text-green-600" />
-                        Copied!
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-4 h-4 mr-2" />
-                        Copy Message
-                      </>
-                    )}
+                  <Button onClick={handleCopy} variant="outline" className="flex-1 h-10 rounded-xl border-stone-200" data-testid="copy-message-btn">
+                    {copied ? <><Check className="w-4 h-4 mr-2 text-green-600" /> Copied!</> : <><Copy className="w-4 h-4 mr-2" /> Copy Message</>}
                   </Button>
-                  <Button
-                    onClick={refreshDrafts}
-                    variant="outline"
-                    disabled={isRefreshing}
-                    className="flex-1 h-10 rounded-xl border-stone-200"
-                    data-testid="regenerate-btn"
-                  >
-                    <RefreshCw className={`w-4 h-4 mr-2 ${isRefreshing ? "animate-spin" : ""}`} />
-                    Regenerate
+                  <Button onClick={refreshDrafts} variant="outline" disabled={isRefreshing} className="flex-1 h-10 rounded-xl border-stone-200" data-testid="regenerate-btn">
+                    <RefreshCw className={`w-4 h-4 mr-2 ${isRefreshing ? "animate-spin" : ""}`} /> Regenerate
                   </Button>
                 </div>
 
-                {/* Gmail Integration Note */}
                 {format === "email" && !gmailConnected && (
-                  <p className="text-center text-xs text-stone-400">
-                    Connect Gmail in Settings to send directly from NudgeLead
-                  </p>
+                  <p className="text-center text-xs text-stone-400">Connect Gmail in Settings to send directly from NudgeLead</p>
                 )}
 
-                {/* Reschedule Link */}
-                <button
-                  onClick={() => onReschedule && onReschedule(lead)}
-                  className="w-full text-center text-sm text-stone-500 hover:text-stone-700 flex items-center justify-center gap-1.5 py-2"
-                  data-testid="reschedule-followup-btn"
-                >
-                  <Calendar className="w-4 h-4" />
-                  Reschedule Follow-up
+                <button onClick={() => onReschedule && onReschedule(lead)} className="w-full text-center text-sm text-stone-500 hover:text-stone-700 flex items-center justify-center gap-1.5 py-2" data-testid="reschedule-followup-btn">
+                  <Calendar className="w-4 h-4" /> Reschedule Follow-up
                 </button>
               </div>
             </>
