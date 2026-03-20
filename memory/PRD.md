@@ -467,6 +467,42 @@ All core features implemented
 - ✅ **Backend API**: POST /api/analytics/send-report sends email report
 - ✅ **Testing**: 100% pass rate (13/13 backend tests + all frontend components)
 
+### Subscription Management in Settings (Mar 20, 2026)
+- ✅ **Subscription Section**: New section in Settings page showing subscription status
+- ✅ **Plan Details**: Shows plan name (NudgeLead Pro) and price ($29.00/month)
+- ✅ **Status Badges**: Dynamic badges for trialing, active, past_due, canceled, canceling
+- ✅ **Trial End Date**: Shows trial end date for trialing subscriptions
+- ✅ **Next Billing Date**: Shows next billing date for active subscriptions
+- ✅ **Cancel Subscription Button**: Opens confirmation dialog with feature list they'll lose
+- ✅ **Confirmation Dialog**: AlertDialog with "Keep Subscription" / "Yes, Cancel" options
+- ✅ **Reactivate Button**: Appears when subscription is set to cancel at period end
+- ✅ **Manage Billing Button**: Opens Stripe customer portal for payment method management
+- ✅ **Cancel at Period End**: Subscription remains active until end of billing period
+- ✅ **Cancellation Warning**: Shows yellow banner with access end date when canceling
+- ✅ **No Subscription State**: Shows "View Plans" button for users without subscription
+- ✅ **Testing**: UI verified via screenshot, API endpoints confirmed working
+
+### Stripe Error Alerting System (Mar 20, 2026)
+- ✅ **Automatic Email Alerts**: Sends email to admin when Stripe checkout fails
+- ✅ **Alert Triggers**: Stripe init failures, user creation errors, customer creation failures, checkout session errors
+- ✅ **Error Details**: Includes error type, stack trace, user email, origin URL, Stripe key prefix
+- ✅ **Environment Context**: Shows which environment (production/preview) the error occurred in
+- ✅ **Timestamp**: UTC timestamp for each error
+- ✅ **Admin Email**: Configurable via ADMIN_ALERT_EMAIL env variable
+- ✅ **Uses Resend**: Integrated with existing email infrastructure
+
+### Welcome Email (Mar 20, 2026)
+- ✅ **Automatic Welcome Email**: Sends when user completes signup/payment via Stripe webhook
+- ✅ **Personal Tone**: From "Nathan from NudgeLead" with founder's signature
+- ✅ **Key Message**: "Most leads go cold because the follow-up wasn't strong enough"
+- ✅ **Value Proposition**: The right message, at the right time, with a reason they'll respond
+- ✅ **Quick Start Guide**: 3-step onboarding (Add lead → Generate Follow-Up → Send)
+- ✅ **Comparison Block**: "Just checking in" vs "Messages that actually get replies"
+- ✅ **CTA Button**: "Add Your First Lead →" linking to /app/leads
+- ✅ **Same Style**: Matches daily momentum email template design
+- ✅ **Test Endpoint**: POST /api/email/send-welcome for manual testing
+- ✅ **Email Logging**: Logged to email_logs collection with type "welcome"
+
 ### Real Estate Agent Landing Page (Mar 7, 2026)
 - ✅ **URL**: `/real-estate` - Dedicated landing page for real estate agents
 - ✅ **Target Audience**: Agents who buy paid leads (Zillow, Realtor.com, Facebook, Google ads)

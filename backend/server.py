@@ -4908,6 +4908,267 @@ async def _send_daily_summary_to_user(user_id: str) -> dict:
         logger.error(f"Failed to send Executive Brief to {user.get('email')}: {e}")
         return {"status": "failed", "email": user.get("email"), "error": str(e)}
 
+# ============ WELCOME EMAIL ============
+
+def generate_welcome_email_html(first_name: str) -> str:
+    """Generate welcome email HTML in the same style as daily momentum emails."""
+    
+    html = f"""<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Welcome to NudgeLead</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #F5F5F4; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;">
+    <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #F5F5F4; padding: 32px 0;">
+        <tr>
+            <td align="center">
+                <table width="100%" cellpadding="0" cellspacing="0" style="max-width: 600px;">
+
+                    <!-- Greeting -->
+                    <tr>
+                        <td style="padding: 0 32px 20px 32px;">
+                            <div style="color: #374151; font-size: 16px; line-height: 1.7;">Hey {first_name},</div>
+                        </td>
+                    </tr>
+
+                    <!-- Main Content -->
+                    <tr>
+                        <td style="padding: 0 32px 24px 32px;">
+                            <div style="color: #374151; font-size: 16px; line-height: 1.7;">
+                                <p style="margin: 0 0 16px 0;">Most leads don't go cold because they weren't interested…</p>
+                                <p style="margin: 0 0 16px 0;"><strong>They go cold because the follow-up wasn't strong enough.</strong></p>
+                                <p style="margin: 0 0 20px 0;">That's exactly why I built NudgeLead.</p>
+                                <p style="margin: 0 0 16px 0;">Instead of guessing what to say or when to say it, NudgeLead gives you:</p>
+                            </div>
+                        </td>
+                    </tr>
+
+                    <!-- Benefits List -->
+                    <tr>
+                        <td style="padding: 0 32px 24px 32px;">
+                            <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #F0FDF4; border-radius: 12px; border-left: 4px solid #0F4C3A;">
+                                <tr>
+                                    <td style="padding: 20px 24px;">
+                                        <div style="color: #166534; font-size: 15px; line-height: 2;">
+                                            <div style="display: flex; align-items: center; margin-bottom: 4px;">• <strong style="margin-left: 8px;">The right message</strong></div>
+                                            <div style="display: flex; align-items: center; margin-bottom: 4px;">• <strong style="margin-left: 8px;">At the right time</strong></div>
+                                            <div style="display: flex; align-items: center;">• <strong style="margin-left: 8px;">With a reason your lead will actually respond</strong></div>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+
+                    <!-- Divider -->
+                    <tr>
+                        <td style="padding: 0 32px 24px 32px;">
+                            <div style="border-top: 1px solid #E5E7EB;"></div>
+                        </td>
+                    </tr>
+
+                    <!-- Quick Start Hero -->
+                    <tr>
+                        <td style="padding: 0 32px 24px 32px;">
+                            <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #0F4C3A; border-radius: 14px;">
+                                <tr>
+                                    <td style="padding: 28px;">
+                                        <div style="color: #FFFFFF; font-size: 20px; font-weight: 700; line-height: 1.3; margin-bottom: 16px;">Here's the fastest way to see it work:</div>
+                                        <div style="color: #D1D5DB; font-size: 15px; line-height: 2;">
+                                            <div style="margin-bottom: 8px;"><span style="background: #FFFFFF; color: #0F4C3A; padding: 2px 10px; border-radius: 20px; font-weight: 700; margin-right: 10px;">1</span> Add one lead (someone you haven't talked to in a few days)</div>
+                                            <div style="margin-bottom: 8px;"><span style="background: #FFFFFF; color: #0F4C3A; padding: 2px 10px; border-radius: 20px; font-weight: 700; margin-right: 10px;">2</span> Tap "Generate Follow-Up"</div>
+                                            <div><span style="background: #FFFFFF; color: #0F4C3A; padding: 2px 10px; border-radius: 20px; font-weight: 700; margin-right: 10px;">3</span> Send one of the messages</div>
+                                        </div>
+                                        <div style="margin-top: 20px;">
+                                            <a href="https://nudgelead.com/app/leads" style="display: inline-block; background-color: #FFFFFF; color: #0F4C3A; padding: 14px 28px; text-decoration: none; border-radius: 10px; font-size: 15px; font-weight: 700;">Add Your First Lead &rarr;</a>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+
+                    <!-- The Difference -->
+                    <tr>
+                        <td style="padding: 0 32px 24px 32px;">
+                            <div style="color: #374151; font-size: 16px; line-height: 1.7;">
+                                <p style="margin: 0 0 16px 0;">That's it.</p>
+                                <p style="margin: 0 0 16px 0;">You'll immediately see the difference between:</p>
+                            </div>
+                        </td>
+                    </tr>
+
+                    <!-- Comparison -->
+                    <tr>
+                        <td style="padding: 0 32px 24px 32px;">
+                            <table width="100%" cellpadding="0" cellspacing="0">
+                                <tr>
+                                    <td style="padding: 16px 20px; background-color: #FEF2F2; border-radius: 10px 10px 0 0; border-bottom: 1px solid #FECACA;">
+                                        <div style="color: #991B1B; font-size: 14px; font-weight: 600; margin-bottom: 4px;">❌ Generic</div>
+                                        <div style="color: #7F1D1D; font-size: 15px; font-style: italic;">"Just checking in…"</div>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td style="padding: 16px 20px; background-color: #F0FDF4; border-radius: 0 0 10px 10px;">
+                                        <div style="color: #166534; font-size: 14px; font-weight: 600; margin-bottom: 4px;">✓ NudgeLead</div>
+                                        <div style="color: #15803D; font-size: 15px; font-style: italic;">Messages that actually get replies.</div>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+
+                    <!-- Closing -->
+                    <tr>
+                        <td style="padding: 0 32px 24px 32px;">
+                            <div style="color: #374151; font-size: 16px; line-height: 1.7;">
+                                <p style="margin: 0 0 16px 0;"><strong>If you try it today, you'll probably have a response by tomorrow.</strong></p>
+                                <p style="margin: 0 0 20px 0;">Let me know how it goes — I'd love your feedback.</p>
+                            </div>
+                        </td>
+                    </tr>
+
+                    <!-- Signature -->
+                    <tr>
+                        <td style="padding: 0 32px 32px 32px;">
+                            <div style="color: #374151; font-size: 16px; line-height: 1.5;">
+                                <p style="margin: 0;">— Nathan</p>
+                                <p style="margin: 4px 0 0 0; color: #6B7280; font-size: 14px;">NudgeLead</p>
+                            </div>
+                        </td>
+                    </tr>
+
+                    <!-- Footer -->
+                    <tr>
+                        <td style="padding: 24px 32px; border-top: 1px solid #E5E7EB;">
+                            <div style="text-align: center; color: #9CA3AF; font-size: 12px; line-height: 1.6;">
+                                <p style="margin: 0;">NudgeLead — your AI follow-up assistant</p>
+                            </div>
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+</body>
+</html>"""
+    return html
+
+
+def generate_welcome_email_text(first_name: str) -> str:
+    """Generate welcome email plain text version."""
+    
+    text = f"""Hey {first_name},
+
+Most leads don't go cold because they weren't interested…
+
+They go cold because the follow-up wasn't strong enough.
+
+That's exactly why I built NudgeLead.
+
+Instead of guessing what to say or when to say it, NudgeLead gives you:
+• The right message
+• At the right time
+• With a reason your lead will actually respond
+
+---
+
+Here's the fastest way to see it work:
+
+1. Add one lead (someone you haven't talked to in a few days)
+2. Tap "Generate Follow-Up"
+3. Send one of the messages
+
+That's it.
+
+Add Your First Lead: https://nudgelead.com/app/leads
+
+---
+
+You'll immediately see the difference between:
+"Just checking in…"
+
+vs.
+
+Messages that actually get replies.
+
+---
+
+If you try it today, you'll probably have a response by tomorrow.
+
+Let me know how it goes — I'd love your feedback.
+
+— Nathan
+NudgeLead
+"""
+    return text
+
+
+async def send_welcome_email(user_email: str, user_name: str) -> dict:
+    """Send welcome email to a newly signed up user."""
+    try:
+        first_name = user_name.split()[0] if user_name else "there"
+        
+        html_content = generate_welcome_email_html(first_name)
+        text_content = generate_welcome_email_text(first_name)
+        
+        sender_email = os.environ.get("SENDER_EMAIL", "Followup@team.nudgelead.com")
+        
+        params = {
+            "from": f"Nathan from NudgeLead <{sender_email}>",
+            "to": [user_email],
+            "subject": f"Welcome to NudgeLead, {first_name}!",
+            "html": html_content,
+            "text": text_content,
+        }
+        
+        email_result = await asyncio.to_thread(resend.Emails.send, params)
+        
+        # Log the email
+        log_entry = {
+            "log_id": f"welcome_{uuid.uuid4().hex[:12]}",
+            "email_type": "welcome",
+            "to_email": user_email,
+            "user_name": user_name,
+            "resend_id": email_result.get("id") if isinstance(email_result, dict) else str(email_result),
+            "status": "sent",
+            "sent_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.email_logs.insert_one(log_entry)
+        
+        logger.info(f"Welcome email sent to {user_email}")
+        return {"status": "sent", "email": user_email, "resend_id": log_entry["resend_id"]}
+        
+    except Exception as e:
+        logger.error(f"Failed to send welcome email to {user_email}: {e}")
+        
+        # Log the failure
+        log_entry = {
+            "log_id": f"welcome_{uuid.uuid4().hex[:12]}",
+            "email_type": "welcome",
+            "to_email": user_email,
+            "user_name": user_name,
+            "status": "failed",
+            "error_message": str(e),
+            "sent_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.email_logs.insert_one(log_entry)
+        
+        return {"status": "failed", "email": user_email, "error": str(e)}
+
+
+# Manual welcome email endpoint for testing
+@api_router.post("/email/send-welcome")
+async def send_welcome_email_endpoint(user: dict = Depends(get_current_user)):
+    """Manually send welcome email to current user (for testing)"""
+    user_email = user.get("email")
+    user_name = user.get("name", "")
+    
+    result = await send_welcome_email(user_email, user_name)
+    return result
+
 # ============ DAILY ANALYTICS EMAIL ============
 
 def _pct_bar(pct: float) -> str:
@@ -6337,6 +6598,17 @@ async def stripe_webhook(request: Request):
             )
             
             logger.info(f"Account activated for user {user_id} with subscription {subscription_id}")
+            
+            # Send welcome email to the new user
+            try:
+                user = await db.users.find_one({"user_id": user_id})
+                if user:
+                    user_email = user.get("email")
+                    user_name = user.get("name", "")
+                    welcome_result = await send_welcome_email(user_email, user_name)
+                    logger.info(f"Welcome email result for {user_email}: {welcome_result}")
+            except Exception as e:
+                logger.error(f"Failed to send welcome email for user {user_id}: {e}")
     
     # ============ SUBSCRIPTION UPDATED ============
     elif event_type == "customer.subscription.updated":
