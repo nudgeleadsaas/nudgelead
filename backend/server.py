@@ -1438,6 +1438,76 @@ async def sms_opt_in(body: SmsOptInRequest, user: dict = Depends(get_current_use
     )
     return {"message": "SMS opt-in saved"}
 
+
+class SendSmsRequest(BaseModel):
+    lead_id: str
+    message: str
+
+
+@api_router.post("/sms/send")
+async def send_sms_to_lead(body: SendSmsRequest, user: dict = Depends(get_current_user)):
+    """Send an SMS message to a lead's phone number via Twilio."""
+    lead = await db.leads.find_one(
+        {"lead_id": body.lead_id, "user_id": user["user_id"]},
+        {"_id": 0, "phone": 1, "first_name": 1, "last_name": 1},
+    )
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    if not lead.get("phone"):
+        raise HTTPException(status_code=400, detail="Lead has no phone number")
+    if not body.message.strip():
+        raise HTTPException(status_code=400, detail="Message cannot be empty")
+
+    # Normalize phone
+    import re
+    digits = re.sub(r"\D", "", lead["phone"])
+    if len(digits) < 10:
+        raise HTTPException(status_code=400, detail="Lead's phone number is invalid")
+    if not digits.startswith("1"):
+        digits = "1" + digits
+    to_number = f"+{digits}"
+
+    success = await send_twilio_sms(to_number, body.message.strip())
+    if not success:
+        raise HTTPException(status_code=500, detail="Failed to send SMS. Check Twilio configuration.")
+
+    # Log it and update lead
+    await db.leads.update_one(
+        {"lead_id": body.lead_id},
+        {"$set": {
+            "last_contacted": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+            "last_sent_message": body.message.strip()[:500],
+            "contact_status": "contacted",
+        }, "$inc": {"follow_up_count": 1}},
+    )
+
+    lead_name = f"{lead.get('first_name', '')} {lead.get('last_name', '')}".strip()
+    return {"message": f"SMS sent to {lead_name}", "sent_to": to_number}
+
+
+@api_router.post("/sms/test")
+async def send_test_sms(user: dict = Depends(get_current_user)):
+    """Send a test SMS to the user's own phone number to verify Twilio integration."""
+    u = await db.users.find_one({"user_id": user["user_id"]}, {"_id": 0, "phone_number": 1, "name": 1})
+    if not u or not u.get("phone_number"):
+        raise HTTPException(status_code=400, detail="No phone number on your profile. Add one in Settings first.")
+
+    import re
+    digits = re.sub(r"\D", "", u["phone_number"])
+    if len(digits) < 10:
+        raise HTTPException(status_code=400, detail="Invalid phone number on profile")
+    if not digits.startswith("1"):
+        digits = "1" + digits
+    to_number = f"+{digits}"
+
+    first_name = (u.get("name") or "").split()[0] or "there"
+    body = f"Hey {first_name}, this is a test from NudgeLead. SMS notifications are working!"
+    success = await send_twilio_sms(to_number, body)
+    if not success:
+        raise HTTPException(status_code=500, detail="SMS failed. Check Twilio configuration or verify the number.")
+    return {"message": f"Test SMS sent to {to_number}"}
+
+
 @api_router.post("/onboarding/create-demo-leads")
 async def create_demo_leads(user: dict = Depends(get_current_user)):
     """Create demo leads for new user onboarding"""
@@ -5946,7 +6016,12 @@ async def run_follow_up_reminder_job():
 
     sent_count = 0
     for user_id, leads in user_leads.items():
-        # Check if we already notified this user in the last 24 hours
+        count = len(leads)
+
+        # Always try SMS regardless of push dedup
+        await send_sms_reminder_if_eligible(user_id, count)
+
+        # Check if we already sent a push to this user in the last 24 hours
         recent = await db.notification_log.find_one(
             {
                 "user_id": user_id,
@@ -5958,7 +6033,6 @@ async def run_follow_up_reminder_job():
         if recent:
             continue
 
-        count = len(leads)
         message = (
             f"You have {count} lead{'s' if count > 1 else ''} that need{'s' if count == 1 else ''} a follow-up."
         )
@@ -5981,9 +6055,6 @@ async def run_follow_up_reminder_job():
                 }
             )
             sent_count += 1
-
-        # Also send SMS if eligible
-        await send_sms_reminder_if_eligible(user_id, count)
 
     logger.info(f"=== Follow-Up Reminder Job: DONE — sent {sent_count} notifications ===")
 
