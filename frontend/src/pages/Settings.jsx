@@ -4,13 +4,32 @@ import { motion } from "framer-motion";
 import { Sidebar } from "@/components/Sidebar";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { 
   Settings as SettingsIcon, 
   X, 
-  Menu
+  Menu,
+  CreditCard,
+  Calendar,
+  AlertTriangle,
+  CheckCircle2,
+  RefreshCw,
+  ExternalLink
 } from "lucide-react";
 import { toast } from "sonner";
 import axios from "axios";
+import { format, parseISO } from "date-fns";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -24,6 +43,13 @@ export const Settings = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [phoneNumber, setPhoneNumber] = useState("");
   const [isSavingPhone, setIsSavingPhone] = useState(false);
+  
+  // Subscription state
+  const [subscription, setSubscription] = useState(null);
+  const [isLoadingSubscription, setIsLoadingSubscription] = useState(true);
+  const [isCanceling, setIsCanceling] = useState(false);
+  const [isReactivating, setIsReactivating] = useState(false);
+  const [isOpeningPortal, setIsOpeningPortal] = useState(false);
 
   // Check for Gmail connection status from URL params
   useEffect(() => {
@@ -69,8 +95,130 @@ export const Settings = () => {
   useEffect(() => {
     if (user) {
       fetchProfile();
+      fetchSubscription();
     }
   }, [user]);
+
+  // Fetch subscription status
+  const fetchSubscription = async () => {
+    try {
+      const response = await axios.get(`${API}/stripe/subscription/status`, { withCredentials: true });
+      setSubscription(response.data);
+    } catch (error) {
+      // User may not have a subscription yet
+      console.log("No subscription found or error:", error);
+      setSubscription(null);
+    } finally {
+      setIsLoadingSubscription(false);
+    }
+  };
+
+  // Cancel subscription
+  const handleCancelSubscription = async () => {
+    setIsCanceling(true);
+    try {
+      const response = await axios.post(`${API}/stripe/cancel`, {}, { withCredentials: true });
+      toast.success(response.data.message || "Subscription will be canceled at the end of your billing period");
+      fetchSubscription();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || "Failed to cancel subscription");
+    } finally {
+      setIsCanceling(false);
+    }
+  };
+
+  // Reactivate subscription
+  const handleReactivateSubscription = async () => {
+    setIsReactivating(true);
+    try {
+      const response = await axios.post(`${API}/stripe/reactivate`, {}, { withCredentials: true });
+      toast.success(response.data.message || "Subscription reactivated!");
+      fetchSubscription();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || "Failed to reactivate subscription");
+    } finally {
+      setIsReactivating(false);
+    }
+  };
+
+  // Open Stripe customer portal
+  const handleOpenPortal = async () => {
+    setIsOpeningPortal(true);
+    try {
+      const response = await axios.post(`${API}/stripe/portal`, {
+        return_url: window.location.href
+      }, { withCredentials: true });
+      if (response.data.portal_url) {
+        window.location.href = response.data.portal_url;
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.detail || "Failed to open billing portal");
+      setIsOpeningPortal(false);
+    }
+  };
+
+  // Format date helper
+  const formatDate = (dateString) => {
+    if (!dateString) return "N/A";
+    try {
+      return format(parseISO(dateString), "MMM d, yyyy");
+    } catch {
+      return dateString;
+    }
+  };
+
+  // Get subscription status badge
+  const getStatusBadge = () => {
+    if (!subscription) return null;
+    
+    const status = subscription.status;
+    const cancelAtPeriodEnd = subscription.cancel_at_period_end;
+    
+    if (cancelAtPeriodEnd) {
+      return (
+        <Badge className="bg-amber-100 text-amber-800 border-amber-200">
+          <AlertTriangle className="w-3 h-3 mr-1" />
+          Canceling
+        </Badge>
+      );
+    }
+    
+    switch (status) {
+      case "trialing":
+        return (
+          <Badge className="bg-blue-100 text-blue-800 border-blue-200">
+            <Calendar className="w-3 h-3 mr-1" />
+            Free Trial
+          </Badge>
+        );
+      case "active":
+        return (
+          <Badge className="bg-green-100 text-green-800 border-green-200">
+            <CheckCircle2 className="w-3 h-3 mr-1" />
+            Active
+          </Badge>
+        );
+      case "past_due":
+        return (
+          <Badge className="bg-red-100 text-red-800 border-red-200">
+            <AlertTriangle className="w-3 h-3 mr-1" />
+            Past Due
+          </Badge>
+        );
+      case "canceled":
+        return (
+          <Badge className="bg-stone-100 text-stone-600 border-stone-200">
+            Canceled
+          </Badge>
+        );
+      default:
+        return (
+          <Badge className="bg-stone-100 text-stone-600">
+            {status}
+          </Badge>
+        );
+    }
+  };
 
   const formatPhone = (value) => {
     const digits = value.replace(/\D/g, "").slice(0, 10);
@@ -202,6 +350,175 @@ export const Settings = () => {
             </div>
             {profile?.sms_opt_in && (
               <p className="text-xs text-[#57534E] mt-3">SMS reminders are enabled. Reply STOP to any message to opt out.</p>
+            )}
+          </motion.div>
+
+          {/* Subscription Management Section */}
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.1 }}
+            className="bg-white rounded-2xl p-6 border border-stone-100 shadow-soft mb-6"
+            data-testid="subscription-section"
+          >
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <CreditCard className="w-5 h-5 text-[#0F4C3A]" />
+                <h2 className="font-semibold text-lg text-[#1C1917]" style={{ fontFamily: 'Manrope, sans-serif' }}>
+                  Subscription
+                </h2>
+              </div>
+              {getStatusBadge()}
+            </div>
+
+            {isLoadingSubscription ? (
+              <div className="flex items-center justify-center py-8">
+                <RefreshCw className="w-5 h-5 animate-spin text-[#0F4C3A]" />
+              </div>
+            ) : subscription ? (
+              <div className="space-y-4">
+                {/* Subscription Details */}
+                <div className="grid grid-cols-2 gap-4 p-4 bg-stone-50 rounded-xl">
+                  <div>
+                    <Label className="text-[#A8A29E] text-xs">Plan</Label>
+                    <p className="text-[#1C1917] font-medium">
+                      {subscription.plan_name || "NudgeLead Pro"}
+                    </p>
+                  </div>
+                  <div>
+                    <Label className="text-[#A8A29E] text-xs">Price</Label>
+                    <p className="text-[#1C1917] font-medium">
+                      ${subscription.amount ? (subscription.amount / 100).toFixed(2) : "29.00"}/month
+                    </p>
+                  </div>
+                  {subscription.status === "trialing" && subscription.trial_end && (
+                    <div className="col-span-2">
+                      <Label className="text-[#A8A29E] text-xs">Trial Ends</Label>
+                      <p className="text-[#1C1917] font-medium">
+                        {formatDate(subscription.trial_end)}
+                      </p>
+                    </div>
+                  )}
+                  {subscription.current_period_end && (
+                    <div className="col-span-2">
+                      <Label className="text-[#A8A29E] text-xs">
+                        {subscription.cancel_at_period_end ? "Access Until" : "Next Billing Date"}
+                      </Label>
+                      <p className="text-[#1C1917] font-medium">
+                        {formatDate(subscription.current_period_end)}
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Cancel Warning Message */}
+                {subscription.cancel_at_period_end && (
+                  <div className="flex items-start gap-3 p-4 bg-amber-50 border border-amber-200 rounded-xl">
+                    <AlertTriangle className="w-5 h-5 text-amber-600 mt-0.5 flex-shrink-0" />
+                    <div>
+                      <p className="text-amber-800 font-medium">Subscription Canceling</p>
+                      <p className="text-amber-700 text-sm">
+                        Your subscription will end on {formatDate(subscription.current_period_end)}. 
+                        You'll retain access until then.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Action Buttons */}
+                <div className="flex flex-wrap gap-3 pt-2">
+                  {/* Manage Billing Button */}
+                  <Button
+                    variant="outline"
+                    onClick={handleOpenPortal}
+                    disabled={isOpeningPortal}
+                    className="flex items-center gap-2"
+                    data-testid="manage-billing-btn"
+                  >
+                    {isOpeningPortal ? (
+                      <RefreshCw className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <ExternalLink className="w-4 h-4" />
+                    )}
+                    Manage Billing
+                  </Button>
+
+                  {/* Reactivate or Cancel Button */}
+                  {subscription.cancel_at_period_end ? (
+                    <Button
+                      onClick={handleReactivateSubscription}
+                      disabled={isReactivating}
+                      className="bg-[#0F4C3A] hover:bg-[#0d3f30]"
+                      data-testid="reactivate-btn"
+                    >
+                      {isReactivating ? (
+                        <>
+                          <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                          Reactivating...
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle2 className="w-4 h-4 mr-2" />
+                          Reactivate Subscription
+                        </>
+                      )}
+                    </Button>
+                  ) : subscription.status !== "canceled" ? (
+                    <AlertDialog>
+                      <AlertDialogTrigger asChild>
+                        <Button
+                          variant="outline"
+                          className="text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700"
+                          data-testid="cancel-subscription-btn"
+                        >
+                          Cancel Subscription
+                        </Button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>Cancel your subscription?</AlertDialogTitle>
+                          <AlertDialogDescription className="space-y-2">
+                            <p>
+                              Are you sure you want to cancel? You'll lose access to:
+                            </p>
+                            <ul className="list-disc list-inside text-sm space-y-1">
+                              <li>AI-powered follow-up suggestions</li>
+                              <li>SMS reminders</li>
+                              <li>Email notifications</li>
+                              <li>Unlimited lead management</li>
+                            </ul>
+                            <p className="pt-2">
+                              Your subscription will remain active until{" "}
+                              <strong>{formatDate(subscription.current_period_end)}</strong>.
+                            </p>
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>Keep Subscription</AlertDialogCancel>
+                          <AlertDialogAction
+                            onClick={handleCancelSubscription}
+                            disabled={isCanceling}
+                            className="bg-red-600 hover:bg-red-700"
+                            data-testid="confirm-cancel-btn"
+                          >
+                            {isCanceling ? "Canceling..." : "Yes, Cancel"}
+                          </AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
+                  ) : null}
+                </div>
+              </div>
+            ) : (
+              <div className="text-center py-6">
+                <p className="text-[#57534E] mb-4">No active subscription found.</p>
+                <Button
+                  onClick={() => navigate("/pricing")}
+                  className="bg-[#0F4C3A] hover:bg-[#0d3f30]"
+                >
+                  View Plans
+                </Button>
+              </div>
             )}
           </motion.div>
         </div>
