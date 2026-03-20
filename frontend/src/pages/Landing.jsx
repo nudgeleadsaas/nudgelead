@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
+import { trackSignup, trackStartTrial, trackButtonClick } from "@/lib/analytics";
 import { 
   ArrowRight, 
   Mail, 
@@ -181,6 +182,7 @@ export const Landing = () => {
       }, { withCredentials: true });
       
       toast.success("Account created! Welcome to NudgeLead");
+      trackSignup();
       navigate("/app/dashboard", { state: { user: response.data } });
     } catch (error) {
       toast.error(error.response?.data?.detail || "Registration failed");

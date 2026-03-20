@@ -5607,6 +5607,72 @@ async def track_follow_up_event(
     return {"success": True}
 
 
+# ============ ANALYTICS EVENTS ============
+
+class AnalyticsEvent(BaseModel):
+    event_type: str
+    session_id: str
+    page_url: Optional[str] = None
+    referrer: Optional[str] = None
+    utm_source: Optional[str] = None
+    utm_medium: Optional[str] = None
+    utm_campaign: Optional[str] = None
+    metadata: Optional[dict] = None
+
+
+@api_router.post("/analytics/event")
+async def track_analytics_event(event: AnalyticsEvent, request: Request):
+    """Track an analytics event. Works for both logged-in and anonymous users."""
+    user_id = None
+    token = request.cookies.get("session_token")
+    if token:
+        try:
+            payload = jwt.decode(token, JWT_SECRET, algorithms=["HS256"])
+            user_id = payload.get("user_id")
+        except Exception:
+            pass
+
+    doc = {
+        "event_type": event.event_type,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "user_id": user_id,
+        "session_id": event.session_id,
+        "page_url": event.page_url,
+        "referrer": event.referrer,
+        "utm_source": event.utm_source,
+        "utm_medium": event.utm_medium,
+        "utm_campaign": event.utm_campaign,
+        "metadata": event.metadata,
+        "ip": request.headers.get("x-forwarded-for", request.client.host if request.client else None),
+        "user_agent": request.headers.get("user-agent"),
+    }
+    await db.analytics_events.insert_one(doc)
+    return {"ok": True}
+
+
+@api_router.get("/analytics/events")
+async def get_analytics_events(
+    event_type: Optional[str] = None,
+    days: int = 30,
+    user: dict = Depends(get_current_user),
+):
+    """Admin endpoint: query analytics events."""
+    if user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Admin only")
+    since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+    query = {"timestamp": {"$gte": since}}
+    if event_type:
+        query["event_type"] = event_type
+    events = await db.analytics_events.find(query, {"_id": 0}).sort("timestamp", -1).to_list(500)
+    pipeline = [
+        {"$match": {"timestamp": {"$gte": since}}},
+        {"$group": {"_id": "$event_type", "count": {"$sum": 1}}},
+    ]
+    summary_cursor = db.analytics_events.aggregate(pipeline)
+    summary = {doc["_id"]: doc["count"] async for doc in summary_cursor}
+    return {"events": events, "summary": summary, "total": len(events)}
+
+
 # Include the router in the main app
 app.include_router(api_router)
 

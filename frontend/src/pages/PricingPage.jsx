@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import axios from "axios";
 import { toast } from "sonner";
+import { trackStartTrial, trackSignup } from "@/lib/analytics";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -147,6 +148,7 @@ const PricingPage = () => {
     setIsLoading(true);
     try {
       const originUrl = window.location.origin;
+      trackStartTrial();
       const response = await axios.post(`${API}/api/stripe/signup-checkout`, {
         name: signupForm.name,
         email: signupForm.email,

@@ -19,13 +19,18 @@ import SubscriptionCancel from "@/pages/SubscriptionCancel";
 import { AuthCallback } from "@/components/AuthCallback";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { PwaInstallPrompt } from "@/components/PwaInstallPrompt";
+import { trackPageView } from "@/lib/analytics";
 
 // REMINDER: DO NOT HARDCODE THE URL, OR ADD ANY FALLBACKS OR REDIRECT URLS, THIS BREAKS THE AUTH
 
 function AppRouter() {
   const location = useLocation();
   
-  // Check URL fragment for session_id synchronously during render (prevents race conditions)
+  // Track page views on every route change
+  useEffect(() => {
+    trackPageView();
+  }, [location.pathname]);
+
   // Register service worker when user reaches /app routes
   useEffect(() => {
     if (location.pathname.startsWith('/app')) {

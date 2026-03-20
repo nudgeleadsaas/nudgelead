@@ -32,6 +32,8 @@ const IMAGES = {
   addLeadForm: "https://static.prod-images.emergentagent.com/jobs/61bec23d-04c4-4015-8c75-41bc59c6b931/images/bf69f5b762ab274a5fce97cde42e0f763c44e12bbc7e4293fd82c27f353666f8.png"
 };
 
+import { trackButtonClick } from "@/lib/analytics";
+
 export const RealEstateLanding = () => {
   const navigate = useNavigate();
   const [isScrolled, setIsScrolled] = useState(false);
@@ -45,6 +47,7 @@ export const RealEstateLanding = () => {
   }, []);
 
   const handleStartTrial = () => {
+    trackButtonClick("Start Trial");
     navigate("/pricing");
   };
 
