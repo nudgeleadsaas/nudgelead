@@ -557,8 +557,15 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
                   <Button onClick={handleCopy} variant="outline" className="flex-1 h-10 rounded-xl border-stone-200" data-testid="copy-message-btn">
                     {copied ? <><Check className="w-4 h-4 mr-2 text-green-600" /> Copied!</> : <><Copy className="w-4 h-4 mr-2" /> Copy Message</>}
                   </Button>
-                  <Button onClick={refreshDrafts} variant="outline" disabled={isRefreshing} className="flex-1 h-10 rounded-xl border-stone-200" data-testid="regenerate-btn">
-                    <RefreshCw className={`w-4 h-4 mr-2 ${isRefreshing ? "animate-spin" : ""}`} /> Regenerate
+                  <Button
+                    onClick={format === "text" ? generateFollowUpOptions : refreshDrafts}
+                    variant="outline"
+                    disabled={format === "text" ? isGeneratingOptions : isRefreshing}
+                    className="flex-1 h-10 rounded-xl border-stone-200"
+                    data-testid="regenerate-btn"
+                  >
+                    <RefreshCw className={`w-4 h-4 mr-2 ${(format === "text" ? isGeneratingOptions : isRefreshing) ? "animate-spin" : ""}`} />
+                    {(format === "text" ? isGeneratingOptions : isRefreshing) ? "Generating..." : "Regenerate"}
                   </Button>
                 </div>
               </div>
