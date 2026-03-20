@@ -12,6 +12,8 @@ import logging
 import uuid
 import stripe
 import json
+import traceback
+import resend
 
 logger = logging.getLogger(__name__)
 
@@ -21,10 +23,69 @@ router = APIRouter(prefix="/stripe", tags=["Payments"])
 # MongoDB connection (will be set by main app)
 db = None
 
+# Alert configuration
+ALERT_EMAIL = os.environ.get("ADMIN_ALERT_EMAIL", "nate@nudgelead.com")
+SENDER_EMAIL = os.environ.get("SENDER_EMAIL", "Followup@team.nudgelead.com")
+
 def set_db(database):
     """Set the database connection from main app"""
     global db
     db = database
+
+async def send_error_alert(error_type: str, error_message: str, user_email: str = None, extra_context: dict = None):
+    """Send email alert when a critical error occurs"""
+    try:
+        resend.api_key = os.environ.get('RESEND_API_KEY')
+        if not resend.api_key:
+            logger.warning("RESEND_API_KEY not configured - cannot send error alert")
+            return
+        
+        timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+        
+        # Build context details
+        context_html = ""
+        if extra_context:
+            context_html = "<h3>Additional Context:</h3><ul>"
+            for key, value in extra_context.items():
+                context_html += f"<li><strong>{key}:</strong> {value}</li>"
+            context_html += "</ul>"
+        
+        html_content = f"""
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+            <div style="background: #DC2626; color: white; padding: 20px; border-radius: 8px 8px 0 0;">
+                <h1 style="margin: 0; font-size: 20px;">⚠️ NudgeLead Error Alert</h1>
+            </div>
+            <div style="background: #FEF2F2; padding: 20px; border: 1px solid #FECACA; border-top: none; border-radius: 0 0 8px 8px;">
+                <h2 style="color: #991B1B; margin-top: 0;">{error_type}</h2>
+                <p style="background: white; padding: 15px; border-radius: 4px; border-left: 4px solid #DC2626; font-family: monospace; white-space: pre-wrap; overflow-x: auto;">{error_message}</p>
+                
+                <h3>Details:</h3>
+                <ul>
+                    <li><strong>Time:</strong> {timestamp}</li>
+                    <li><strong>User Email:</strong> {user_email or 'N/A'}</li>
+                    <li><strong>Environment:</strong> {os.environ.get('ENVIRONMENT', 'production')}</li>
+                </ul>
+                
+                {context_html}
+                
+                <hr style="border: none; border-top: 1px solid #FECACA; margin: 20px 0;">
+                <p style="color: #6B7280; font-size: 12px;">This alert was sent automatically by NudgeLead error monitoring.</p>
+            </div>
+        </div>
+        """
+        
+        params = {
+            "from": f"NudgeLead Alerts <{SENDER_EMAIL}>",
+            "to": [ALERT_EMAIL],
+            "subject": f"🚨 {error_type} - NudgeLead Alert",
+            "html": html_content,
+        }
+        
+        resend.Emails.send(params)
+        logger.info(f"Error alert sent to {ALERT_EMAIL}: {error_type}")
+        
+    except Exception as e:
+        logger.error(f"Failed to send error alert: {e}")
 
 # ============ STRIPE CONFIGURATION ============
 # Price ID from Stripe Dashboard for $29/month subscription
@@ -126,10 +187,9 @@ async def signup_and_checkout(
     3. After successful payment, webhook activates the account
     """
     import bcrypt
-    import traceback
     
     # Debug: Log configuration
-    logger.info(f"=== SIGNUP CHECKOUT DEBUG ===")
+    logger.info("=== SIGNUP CHECKOUT DEBUG ===")
     logger.info(f"STRIPE_API_KEY defined: {bool(os.environ.get('STRIPE_API_KEY'))}")
     logger.info(f"STRIPE_API_KEY prefix: {os.environ.get('STRIPE_API_KEY', '')[:12]}...")
     logger.info(f"STRIPE_PRICE_ID: {STRIPE_PRICE_ID}")
@@ -140,6 +200,18 @@ async def signup_and_checkout(
     except Exception as e:
         logger.error(f"Failed to initialize Stripe client: {e}")
         logger.error(traceback.format_exc())
+        
+        # Send alert email for Stripe init failure
+        await send_error_alert(
+            error_type="Stripe Initialization Failed",
+            error_message=f"Could not initialize Stripe client.\n\nError: {str(e)}\n\nSTRIPE_API_KEY defined: {bool(os.environ.get('STRIPE_API_KEY'))}\nKey prefix: {os.environ.get('STRIPE_API_KEY', '')[:12]}...",
+            user_email=signup_request.email,
+            extra_context={
+                "Origin URL": signup_request.origin_url,
+                "User Name": signup_request.name,
+            }
+        )
+        
         raise HTTPException(status_code=500, detail=f"Stripe init error: {str(e)}")
     
     try:
@@ -177,6 +249,18 @@ async def signup_and_checkout(
     except Exception as e:
         logger.error(f"User creation error: {e}")
         logger.error(traceback.format_exc())
+        
+        # Send alert email
+        await send_error_alert(
+            error_type="User Creation Failed During Checkout",
+            error_message=f"{type(e).__name__}: {str(e)}\n\n{traceback.format_exc()}",
+            user_email=signup_request.email,
+            extra_context={
+                "Origin URL": signup_request.origin_url,
+                "User Name": signup_request.name,
+            }
+        )
+        
         raise HTTPException(status_code=500, detail=f"User creation error: {str(e)}")
     
     try:
@@ -190,6 +274,20 @@ async def signup_and_checkout(
     except Exception as e:
         logger.error(f"Stripe customer error: {e}")
         logger.error(traceback.format_exc())
+        
+        # Send alert email
+        await send_error_alert(
+            error_type="Stripe Customer Creation Failed",
+            error_message=f"{type(e).__name__}: {str(e)}\n\n{traceback.format_exc()}",
+            user_email=signup_request.email,
+            extra_context={
+                "Origin URL": signup_request.origin_url,
+                "User ID": user_id,
+                "User Name": signup_request.name,
+                "Stripe Key Prefix": os.environ.get('STRIPE_API_KEY', '')[:12] + "...",
+            }
+        )
+        
         raise HTTPException(status_code=500, detail=f"Stripe customer error: {str(e)}")
     
     # Build success and cancel URLs
@@ -245,17 +343,44 @@ async def signup_and_checkout(
         )
         
     except stripe.error.StripeError as e:
+        error_msg = str(e)
         logger.error(f"Stripe API error: {e}")
         logger.error(f"Stripe error type: {type(e).__name__}")
         logger.error(f"Stripe error code: {getattr(e, 'code', 'N/A')}")
-        import traceback
         logger.error(traceback.format_exc())
-        raise HTTPException(status_code=500, detail=f"Payment error: {str(e)}")
+        
+        # Send alert email
+        await send_error_alert(
+            error_type="Stripe Checkout Failed",
+            error_message=f"{type(e).__name__}: {error_msg}\n\nCode: {getattr(e, 'code', 'N/A')}",
+            user_email=signup_request.email,
+            extra_context={
+                "Origin URL": signup_request.origin_url,
+                "Price ID": STRIPE_PRICE_ID,
+                "User Name": signup_request.name,
+                "Stripe Key Prefix": os.environ.get('STRIPE_API_KEY', '')[:12] + "...",
+            }
+        )
+        
+        raise HTTPException(status_code=500, detail=f"Payment error: {error_msg}")
     except Exception as e:
+        error_msg = str(e)
         logger.error(f"Unexpected error in checkout: {e}")
-        import traceback
         logger.error(traceback.format_exc())
-        raise HTTPException(status_code=500, detail=f"Checkout error: {str(e)}")
+        
+        # Send alert email
+        await send_error_alert(
+            error_type="Checkout Error (Unexpected)",
+            error_message=f"{type(e).__name__}: {error_msg}\n\n{traceback.format_exc()}",
+            user_email=signup_request.email,
+            extra_context={
+                "Origin URL": signup_request.origin_url,
+                "Price ID": STRIPE_PRICE_ID,
+                "User Name": signup_request.name,
+            }
+        )
+        
+        raise HTTPException(status_code=500, detail=f"Checkout error: {error_msg}")
 
 @router.post("/checkout", response_model=CheckoutResponse)
 async def create_checkout_session(
@@ -335,6 +460,19 @@ async def create_checkout_session(
         
     except stripe.error.StripeError as e:
         logger.error(f"Stripe error: {e}")
+        
+        # Send alert email
+        await send_error_alert(
+            error_type="Stripe Checkout Failed (Existing User)",
+            error_message=f"{type(e).__name__}: {str(e)}",
+            user_email=user["email"],
+            extra_context={
+                "Origin URL": checkout_request.origin_url,
+                "User ID": user["user_id"],
+                "Price ID": STRIPE_PRICE_ID,
+            }
+        )
+        
         raise HTTPException(status_code=500, detail=f"Payment error: {str(e)}")
 
 @router.get("/checkout/status/{session_id}")
@@ -349,8 +487,8 @@ async def get_checkout_status(session_id: str, request: Request):
         # Retrieve session from Stripe
         session = stripe_client.checkout.Session.retrieve(session_id)
         
-        # Find transaction in our DB
-        transaction = await db.payment_transactions.find_one({"session_id": session_id})
+        # Find transaction in our DB (for future use)
+        _ = await db.payment_transactions.find_one({"session_id": session_id})
         
         if session.status == "complete":
             # Get subscription details
