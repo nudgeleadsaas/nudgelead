@@ -4923,6 +4923,9 @@ def generate_analytics_email_html(data: dict) -> str:
     signups = data.get("signups", 0)
     conv = data.get("conversion_rate", 0)
     sources = data.get("traffic_sources", {})
+    devices = data.get("devices", {})
+    browsers = data.get("browsers", {})
+    locations = data.get("locations", [])
     source_total = max(sum(sources.values()), 1)
     date_str = datetime.now(timezone.utc).strftime("%B %d, %Y")
 
@@ -4937,6 +4940,44 @@ def generate_analytics_email_html(data: dict) -> str:
           <td style="padding:8px 0;font-size:14px;color:#1C1917;font-weight:600;">{name}</td>
           <td style="padding:8px 12px;width:50%;">{_pct_bar(pct)}</td>
           <td style="padding:8px 0;font-size:14px;color:#57534E;text-align:right;">{count} <span style="color:#A8A29E;">({pct}%)</span></td>
+        </tr>"""
+
+    # Device rows
+    device_total = max(sum(devices.values()), 1)
+    device_rows = ""
+    device_icons = {"Desktop": "&#128187;", "Mobile": "&#128241;", "Tablet": "&#128195;"}
+    for name in ["Desktop", "Mobile", "Tablet"]:
+        count = devices.get(name, 0)
+        if count == 0:
+            continue
+        pct = round(count / device_total * 100, 1)
+        icon = device_icons.get(name, "")
+        device_rows += f"""
+        <tr>
+          <td style="padding:6px 0;font-size:14px;color:#1C1917;font-weight:600;">{icon} {name}</td>
+          <td style="padding:6px 12px;width:50%;">{_pct_bar(pct)}</td>
+          <td style="padding:6px 0;font-size:14px;color:#57534E;text-align:right;">{count} <span style="color:#A8A29E;">({pct}%)</span></td>
+        </tr>"""
+
+    # Browser rows
+    browser_rows = ""
+    browser_total = max(sum(browsers.values()), 1)
+    for name, count in sorted(browsers.items(), key=lambda x: -x[1])[:5]:
+        pct = round(count / browser_total * 100, 1)
+        browser_rows += f"""
+        <tr>
+          <td style="padding:6px 0;font-size:14px;color:#1C1917;font-weight:600;">{name}</td>
+          <td style="padding:6px 12px;width:50%;">{_pct_bar(pct)}</td>
+          <td style="padding:6px 0;font-size:14px;color:#57534E;text-align:right;">{count} <span style="color:#A8A29E;">({pct}%)</span></td>
+        </tr>"""
+
+    # Location rows
+    location_rows = ""
+    for loc in locations[:5]:
+        location_rows += f"""
+        <tr>
+          <td style="padding:6px 0;font-size:14px;color:#1C1917;">{loc['location']}</td>
+          <td style="padding:6px 0;font-size:14px;color:#57534E;text-align:right;font-weight:600;">{loc['count']}</td>
         </tr>"""
 
     return f"""<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
@@ -4999,6 +5040,30 @@ def generate_analytics_email_html(data: dict) -> str:
       {source_rows}
     </table>
 
+    <!-- Devices -->
+    {"" if not device_rows else f'''
+    <h2 style="font-size:15px;color:#1C1917;margin:0 0 12px;font-weight:700;">Devices</h2>
+    <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:24px;">
+      {device_rows}
+    </table>
+    '''}
+
+    <!-- Browsers -->
+    {"" if not browser_rows else f'''
+    <h2 style="font-size:15px;color:#1C1917;margin:0 0 12px;font-weight:700;">Top Browsers</h2>
+    <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:24px;">
+      {browser_rows}
+    </table>
+    '''}
+
+    <!-- Locations -->
+    {"" if not location_rows else f'''
+    <h2 style="font-size:15px;color:#1C1917;margin:0 0 12px;font-weight:700;">Top Locations</h2>
+    <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:24px;">
+      {location_rows}
+    </table>
+    '''}
+
     <div style="text-align:center;padding-top:8px;">
       <a href="{FRONTEND_URL}/app/admin" style="display:inline-block;padding:12px 28px;background:#0F4C3A;color:#fff;border-radius:8px;text-decoration:none;font-size:14px;font-weight:600;">View Full Dashboard</a>
     </div>
@@ -5052,6 +5117,27 @@ async def send_daily_analytics_email():
     for src in source_sessions.values():
         traffic_sources[src] = traffic_sources.get(src, 0) + 1
 
+    # Device, browser, location aggregations
+    agg = {
+        "devices": [
+            {"$match": {**match, "event_type": "page_view", "device_type": {"$ne": None}}},
+            {"$group": {"_id": "$device_type", "count": {"$sum": 1}}},
+        ],
+        "browsers": [
+            {"$match": {**match, "event_type": "page_view", "browser": {"$ne": None}}},
+            {"$group": {"_id": "$browser", "count": {"$sum": 1}}},
+            {"$sort": {"count": -1}}, {"$limit": 5},
+        ],
+        "locations": [
+            {"$match": {**match, "event_type": "page_view", "state": {"$ne": None}}},
+            {"$group": {"_id": {"city": "$city", "state": "$state"}, "count": {"$sum": 1}}},
+            {"$sort": {"count": -1}}, {"$limit": 5},
+        ],
+    }
+    devices = {doc["_id"]: doc["count"] async for doc in db.analytics_events.aggregate(agg["devices"])}
+    browsers = {doc["_id"]: doc["count"] async for doc in db.analytics_events.aggregate(agg["browsers"])}
+    locations = [{"location": f"{d['_id'].get('city','')}, {d['_id'].get('state','')}" if d["_id"].get("city") else d["_id"].get("state",""), "count": d["count"]} async for d in db.analytics_events.aggregate(agg["locations"])]
+
     data = {
         "total_page_views": total_pv,
         "unique_visitors": unique,
@@ -5059,6 +5145,9 @@ async def send_daily_analytics_email():
         "signups": signups,
         "conversion_rate": conv,
         "traffic_sources": traffic_sources,
+        "devices": devices,
+        "browsers": browsers,
+        "locations": locations,
     }
 
     html = generate_analytics_email_html(data)
@@ -5799,6 +5888,8 @@ class AnalyticsEvent(BaseModel):
 @api_router.post("/analytics/event")
 async def track_analytics_event(event: AnalyticsEvent, request: Request):
     """Track an analytics event. Works for both logged-in and anonymous users."""
+    from user_agents import parse as parse_ua
+
     user_id = None
     token = request.cookies.get("session_token")
     if token:
@@ -5807,6 +5898,33 @@ async def track_analytics_event(event: AnalyticsEvent, request: Request):
             user_id = payload.get("user_id")
         except Exception:
             pass
+
+    # Parse device & browser from user-agent
+    ua_string = request.headers.get("user-agent", "")
+    ua = parse_ua(ua_string)
+    if ua.is_mobile:
+        device_type = "Mobile"
+    elif ua.is_tablet:
+        device_type = "Tablet"
+    else:
+        device_type = "Desktop"
+    browser = ua.browser.family or "Unknown"
+
+    # IP geolocation (best-effort, non-blocking)
+    ip = request.headers.get("x-forwarded-for", request.client.host if request.client else None)
+    if ip and "," in ip:
+        ip = ip.split(",")[0].strip()
+    city, state = None, None
+    try:
+        async with httpx.AsyncClient(timeout=2) as client:
+            geo_resp = await client.get(f"http://ip-api.com/json/{ip}?fields=city,regionName,status")
+            if geo_resp.status_code == 200:
+                geo = geo_resp.json()
+                if geo.get("status") == "success":
+                    city = geo.get("city")
+                    state = geo.get("regionName")
+    except Exception:
+        pass
 
     doc = {
         "event_type": event.event_type,
@@ -5819,8 +5937,12 @@ async def track_analytics_event(event: AnalyticsEvent, request: Request):
         "utm_medium": event.utm_medium,
         "utm_campaign": event.utm_campaign,
         "metadata": event.metadata,
-        "ip": request.headers.get("x-forwarded-for", request.client.host if request.client else None),
-        "user_agent": request.headers.get("user-agent"),
+        "ip": ip,
+        "user_agent": ua_string,
+        "device_type": device_type,
+        "browser": browser,
+        "city": city,
+        "state": state,
     }
     await db.analytics_events.insert_one(doc)
     return {"ok": True}
@@ -5888,10 +6010,20 @@ async def send_analytics_report_now(user: dict = Depends(get_current_user)):
     traffic_sources = {"Direct": 0, "Organic": 0, "Social": 0, "Referral": 0}
     for src in source_sessions.values():
         traffic_sources[src] = traffic_sources.get(src, 0) + 1
+    # Device, browser, location
+    agg = {
+        "devices": [{"$match": {**match, "event_type": "page_view", "device_type": {"$ne": None}}}, {"$group": {"_id": "$device_type", "count": {"$sum": 1}}}],
+        "browsers": [{"$match": {**match, "event_type": "page_view", "browser": {"$ne": None}}}, {"$group": {"_id": "$browser", "count": {"$sum": 1}}}, {"$sort": {"count": -1}}, {"$limit": 5}],
+        "locations": [{"$match": {**match, "event_type": "page_view", "state": {"$ne": None}}}, {"$group": {"_id": {"city": "$city", "state": "$state"}, "count": {"$sum": 1}}}, {"$sort": {"count": -1}}, {"$limit": 5}],
+    }
+    devices = {doc["_id"]: doc["count"] async for doc in db.analytics_events.aggregate(agg["devices"])}
+    browsers = {doc["_id"]: doc["count"] async for doc in db.analytics_events.aggregate(agg["browsers"])}
+    locations = [{"location": f"{d['_id'].get('city','')}, {d['_id'].get('state','')}" if d["_id"].get("city") else d["_id"].get("state",""), "count": d["count"]} async for d in db.analytics_events.aggregate(agg["locations"])]
     data = {
         "total_page_views": total_pv, "unique_visitors": unique,
         "start_trial_clicks": trials, "signups": signups,
         "conversion_rate": conv, "traffic_sources": traffic_sources,
+        "devices": devices, "browsers": browsers, "locations": locations,
     }
     html = generate_analytics_email_html(data)
     try:
@@ -6010,6 +6142,36 @@ async def get_analytics_summary(
     for src in source_sessions.values():
         traffic_sources[src] = traffic_sources.get(src, 0) + 1
 
+    # ── Device, Browser, Location breakdowns ──
+    agg_pipelines = {
+        "devices": [
+            {"$match": {**match, "event_type": "page_view", "device_type": {"$ne": None}}},
+            {"$group": {"_id": "$device_type", "count": {"$sum": 1}}},
+            {"$sort": {"count": -1}},
+        ],
+        "browsers": [
+            {"$match": {**match, "event_type": "page_view", "browser": {"$ne": None}}},
+            {"$group": {"_id": "$browser", "count": {"$sum": 1}}},
+            {"$sort": {"count": -1}},
+            {"$limit": 10},
+        ],
+        "locations": [
+            {"$match": {**match, "event_type": "page_view", "state": {"$ne": None}}},
+            {"$group": {"_id": {"city": "$city", "state": "$state"}, "count": {"$sum": 1}}},
+            {"$sort": {"count": -1}},
+            {"$limit": 10},
+        ],
+    }
+    devices = {doc["_id"]: doc["count"] async for doc in db.analytics_events.aggregate(agg_pipelines["devices"])}
+    browsers = {doc["_id"]: doc["count"] async for doc in db.analytics_events.aggregate(agg_pipelines["browsers"])}
+    locations_raw = await db.analytics_events.aggregate(agg_pipelines["locations"]).to_list(10)
+    locations = []
+    for doc in locations_raw:
+        city = doc["_id"].get("city") or ""
+        state = doc["_id"].get("state") or ""
+        label = f"{city}, {state}" if city else state
+        locations.append({"location": label, "count": doc["count"]})
+
     # ── Daily breakdown (last N days) ──
     daily_pipeline = [
         {"$match": match},
@@ -6037,6 +6199,9 @@ async def get_analytics_summary(
         "conversion_rate": conversion_rate,
         "events_by_type": by_type,
         "traffic_sources": traffic_sources,
+        "devices": devices,
+        "browsers": browsers,
+        "locations": locations,
         "daily_breakdown": daily,
     }
 

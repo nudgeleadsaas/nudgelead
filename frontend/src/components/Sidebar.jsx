@@ -9,7 +9,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Bell, LayoutDashboard, Users, LogOut, ChevronDown, Plus, Settings, FileText, Shield } from "lucide-react";
+import { Bell, LayoutDashboard, Users, LogOut, ChevronDown, Plus, Settings, FileText, Shield, BarChart3 } from "lucide-react";
 import axios from "axios";
 import { toast } from "sonner";
 
@@ -63,6 +63,14 @@ export const Sidebar = ({ user, onAddLead }) => {
     label: "Admin",
     icon: Shield,
     description: "System management"
+  };
+
+  // Analytics nav item - only shown to admins
+  const analyticsNavItem = {
+    path: "/app/analytics",
+    label: "Analytics",
+    icon: BarChart3,
+    description: "Traffic & conversions"
   };
 
   // Check if user is admin
@@ -128,25 +136,46 @@ export const Sidebar = ({ user, onAddLead }) => {
         
         {/* Admin Link - Only shown to admin users */}
         {isAdmin && (
-          <motion.button
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
-            onClick={() => navigate(adminNavItem.path)}
-            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition-all duration-200 ${
-              location.pathname === adminNavItem.path
-                ? "bg-purple-100 text-purple-700" 
-                : "text-[#57534E] hover:bg-purple-50"
-            }`}
-            data-testid="nav-admin"
-          >
-            <Shield className={`w-5 h-5 ${location.pathname === adminNavItem.path ? "text-purple-700" : "text-purple-400"}`} />
-            <div>
-              <div className={`font-medium ${location.pathname === adminNavItem.path ? "text-purple-700" : "text-[#1C1917]"}`}>
-                {adminNavItem.label}
+          <>
+            <motion.button
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+              onClick={() => navigate(analyticsNavItem.path)}
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition-all duration-200 ${
+                location.pathname === analyticsNavItem.path
+                  ? "bg-[#E8F3F1] text-[#0F4C3A]" 
+                  : "text-[#57534E] hover:bg-stone-50"
+              }`}
+              data-testid="nav-analytics"
+            >
+              <BarChart3 className={`w-5 h-5 ${location.pathname === analyticsNavItem.path ? "text-[#0F4C3A]" : "text-[#A8A29E]"}`} />
+              <div>
+                <div className={`font-medium ${location.pathname === analyticsNavItem.path ? "text-[#0F4C3A]" : "text-[#1C1917]"}`}>
+                  {analyticsNavItem.label}
+                </div>
+                <div className="text-xs text-[#A8A29E]">{analyticsNavItem.description}</div>
               </div>
-              <div className="text-xs text-[#A8A29E]">{adminNavItem.description}</div>
-            </div>
-          </motion.button>
+            </motion.button>
+            <motion.button
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+              onClick={() => navigate(adminNavItem.path)}
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition-all duration-200 ${
+                location.pathname === adminNavItem.path
+                  ? "bg-purple-100 text-purple-700" 
+                  : "text-[#57534E] hover:bg-purple-50"
+              }`}
+              data-testid="nav-admin"
+            >
+              <Shield className={`w-5 h-5 ${location.pathname === adminNavItem.path ? "text-purple-700" : "text-purple-400"}`} />
+              <div>
+                <div className={`font-medium ${location.pathname === adminNavItem.path ? "text-purple-700" : "text-[#1C1917]"}`}>
+                  {adminNavItem.label}
+                </div>
+                <div className="text-xs text-[#A8A29E]">{adminNavItem.description}</div>
+              </div>
+            </motion.button>
+          </>
         )}
       </nav>
 

@@ -9,6 +9,7 @@ import { LeadDetail } from "@/pages/LeadDetail";
 import { Settings } from "@/pages/Settings";
 import { Templates } from "@/pages/Templates";
 import { Admin } from "@/pages/Admin";
+import { AnalyticsDashboard } from "@/pages/AnalyticsDashboard";
 import { FollowUp } from "@/pages/FollowUp";
 import { RealEstateLanding } from "@/pages/RealEstateLanding";
 import Privacy from "@/pages/Privacy";
@@ -83,6 +84,11 @@ function AppRouter() {
           <Admin />
         </ProtectedRoute>
       } />
+      <Route path="/app/analytics" element={
+        <ProtectedRoute>
+          <AnalyticsDashboard />
+        </ProtectedRoute>
+      } />
       <Route path="/app/follow-up" element={
         <ProtectedRoute>
           <FollowUp />
@@ -102,6 +108,7 @@ function AppRouter() {
       <Route path="/settings" element={<Navigate to="/app/settings" replace />} />
       <Route path="/templates" element={<Navigate to="/app/templates" replace />} />
       <Route path="/admin" element={<Navigate to="/app/admin" replace />} />
+      <Route path="/analytics" element={<Navigate to="/app/analytics" replace />} />
       <Route path="/follow-up" element={<Navigate to="/app/follow-up" replace />} />
       <Route path="/subscription/success" element={<Navigate to="/app/subscription/success" replace />} />
       <Route path="/subscription/cancel" element={<Navigate to="/app/subscription/cancel" replace />} />
