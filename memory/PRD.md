@@ -448,6 +448,25 @@ All core features implemented
   - ✅ `POST /api/onboarding/skip` - Skip onboarding, remove demo leads
 - ✅ **Testing**: 100% pass rate (12/12 backend tests + frontend verification)
 
+### Analytics Dashboard (Mar 20, 2026)
+- ✅ **Admin-only Analytics Dashboard**: New /app/analytics route for admins
+- ✅ **KPI Cards**: Unique visitors, page views, trial clicks, signups, conversion rate
+- ✅ **Conversion Funnel**: Visual funnel showing Visitor → Start Trial → Signup with step conversion rates
+- ✅ **Traffic Sources**: Bar chart showing Direct, Organic, Social, Referral breakdown with percentages
+- ✅ **Device Breakdown**: Shows Desktop/Mobile/Tablet distribution with icons
+- ✅ **Browser Breakdown**: Top 5 browsers with visit counts
+- ✅ **Top Locations**: Geographic breakdown with city/state and visit counts
+- ✅ **Daily Page Views**: Bar chart showing page views over selected period
+- ✅ **Date Range Selector**: Today, Last 7 days, Last 14 days, Last 30 days
+- ✅ **Email Report Button**: Sends analytics summary to admin's email
+- ✅ **Refresh Button**: Refreshes data without page reload
+- ✅ **Sidebar Integration**: Analytics link appears only for admin users
+- ✅ **Access Control**: Non-admin users redirected with toast message, API returns 403
+- ✅ **Responsive Design**: Works on desktop and mobile
+- ✅ **Backend API**: GET /api/analytics/summary returns all analytics data
+- ✅ **Backend API**: POST /api/analytics/send-report sends email report
+- ✅ **Testing**: 100% pass rate (13/13 backend tests + all frontend components)
+
 ### Real Estate Agent Landing Page (Mar 7, 2026)
 - ✅ **URL**: `/real-estate` - Dedicated landing page for real estate agents
 - ✅ **Target Audience**: Agents who buy paid leads (Zillow, Realtor.com, Facebook, Google ads)
@@ -469,7 +488,6 @@ All core features implemented
 
 ### P1 (High Priority) - Future
 - [ ] Gmail Integration Frontend: Connect to Gmail button + Send via Gmail
-- [ ] Detailed Analytics Dashboard: Template usage charts
 - [ ] AI Suggestion History: Past suggestions per lead
 - [ ] Push notifications/email reminders for follow-ups
 
@@ -480,7 +498,6 @@ All core features implemented
 - [ ] Lead import from CSV/other CRMs
 
 ### P3 (Nice to Have) - Future
-- [ ] Analytics dashboard
 - [ ] Custom follow-up templates
 - [ ] Voice notes on leads
 - [ ] Mobile app
@@ -511,3 +528,7 @@ All core features implemented
 - `POST /api/onboarding/create-demo-leads` - Create demo leads for onboarding
 - `POST /api/onboarding/complete-demo-session` - Mark demo session as complete
 - `POST /api/onboarding/skip` - Skip onboarding and remove demo leads
+- `GET /api/analytics/summary` - Get analytics dashboard data (admin only)
+- `POST /api/analytics/send-report` - Send analytics report email (admin only)
+- `POST /api/analytics/event` - Track frontend analytics event
+- `GET /api/analytics/events` - Query analytics events (admin only)
