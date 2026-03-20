@@ -5673,6 +5673,139 @@ async def get_analytics_events(
     return {"events": events, "summary": summary, "total": len(events)}
 
 
+ORGANIC_DOMAINS = {"google", "bing", "yahoo", "duckduckgo", "baidu", "yandex", "ecosia"}
+SOCIAL_DOMAINS = {"facebook", "instagram", "twitter", "linkedin", "tiktok", "youtube", "pinterest", "reddit", "t.co", "fb.com"}
+
+
+def _classify_source(referrer: str = None, utm_source: str = None, utm_medium: str = None) -> str:
+    """Classify a traffic source into Direct / Organic / Social / Referral."""
+    if utm_medium:
+        m = utm_medium.lower()
+        if m in ("organic", "seo"):
+            return "Organic"
+        if m in ("social", "social-media"):
+            return "Social"
+    if utm_source:
+        s = utm_source.lower()
+        if any(d in s for d in ORGANIC_DOMAINS):
+            return "Organic"
+        if any(d in s for d in SOCIAL_DOMAINS):
+            return "Social"
+        return "Referral"
+    if not referrer:
+        return "Direct"
+    r = referrer.lower()
+    if any(d in r for d in ORGANIC_DOMAINS):
+        return "Organic"
+    if any(d in r for d in SOCIAL_DOMAINS):
+        return "Social"
+    # Self-referral = Direct
+    if "nudgelead" in r:
+        return "Direct"
+    return "Referral"
+
+
+@api_router.get("/analytics/summary")
+async def get_analytics_summary(
+    days: int = 1,
+    user: dict = Depends(get_current_user),
+):
+    """Daily analytics summary: visitors, signups, conversions, traffic sources."""
+    if user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Admin only")
+
+    since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+    match = {"timestamp": {"$gte": since}}
+
+    # ── Core metrics via aggregation ──
+    pipeline = [
+        {"$match": match},
+        {"$facet": {
+            "total_events": [{"$count": "n"}],
+            "page_views": [
+                {"$match": {"event_type": "page_view"}},
+                {"$count": "n"},
+            ],
+            "unique_sessions": [
+                {"$match": {"event_type": "page_view"}},
+                {"$group": {"_id": "$session_id"}},
+                {"$count": "n"},
+            ],
+            "start_trial_clicks": [
+                {"$match": {"event_type": {"$in": ["start_trial", "button_click"]},
+                             "metadata.label": {"$regex": "(?i)start.*trial"}}},
+                {"$count": "n"},
+            ],
+            "signups": [
+                {"$match": {"event_type": "signup"}},
+                {"$count": "n"},
+            ],
+            "by_type": [
+                {"$group": {"_id": "$event_type", "count": {"$sum": 1}}},
+            ],
+        }},
+    ]
+
+    result = await db.analytics_events.aggregate(pipeline).to_list(1)
+    r = result[0] if result else {}
+
+    total_visitors = r.get("page_views", [{}])[0].get("n", 0)
+    unique_visitors = r.get("unique_sessions", [{}])[0].get("n", 0)
+    start_trial_clicks = r.get("start_trial_clicks", [{}])[0].get("n", 0)
+    signups = r.get("signups", [{}])[0].get("n", 0)
+    conversion_rate = round((signups / unique_visitors * 100), 2) if unique_visitors > 0 else 0
+    by_type = {doc["_id"]: doc["count"] for doc in r.get("by_type", [])}
+
+    # ── Traffic sources ──
+    pv_events = await db.analytics_events.find(
+        {**match, "event_type": "page_view"},
+        {"_id": 0, "referrer": 1, "utm_source": 1, "utm_medium": 1, "session_id": 1},
+    ).to_list(5000)
+
+    source_sessions = {}
+    for ev in pv_events:
+        sid = ev.get("session_id")
+        if sid in source_sessions:
+            continue
+        source_sessions[sid] = _classify_source(
+            ev.get("referrer"), ev.get("utm_source"), ev.get("utm_medium")
+        )
+
+    traffic_sources = {"Direct": 0, "Organic": 0, "Social": 0, "Referral": 0}
+    for src in source_sessions.values():
+        traffic_sources[src] = traffic_sources.get(src, 0) + 1
+
+    # ── Daily breakdown (last N days) ──
+    daily_pipeline = [
+        {"$match": match},
+        {"$addFields": {"day": {"$substr": ["$timestamp", 0, 10]}}},
+        {"$group": {
+            "_id": {"day": "$day", "event_type": "$event_type"},
+            "count": {"$sum": 1},
+        }},
+        {"$sort": {"_id.day": 1}},
+    ]
+    daily_raw = await db.analytics_events.aggregate(daily_pipeline).to_list(500)
+    daily = {}
+    for doc in daily_raw:
+        day = doc["_id"]["day"]
+        if day not in daily:
+            daily[day] = {}
+        daily[day][doc["_id"]["event_type"]] = doc["count"]
+
+    return {
+        "period_days": days,
+        "total_page_views": total_visitors,
+        "unique_visitors": unique_visitors,
+        "start_trial_clicks": start_trial_clicks,
+        "signups": signups,
+        "conversion_rate": conversion_rate,
+        "events_by_type": by_type,
+        "traffic_sources": traffic_sources,
+        "daily_breakdown": daily,
+    }
+
+
 # Include the router in the main app
 app.include_router(api_router)
 
