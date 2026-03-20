@@ -4,12 +4,10 @@ import { motion } from "framer-motion";
 import { Sidebar } from "@/components/Sidebar";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { 
   Settings as SettingsIcon, 
   X, 
-  Menu, 
-  Save
+  Menu
 } from "lucide-react";
 import { toast } from "sonner";
 import axios from "axios";
@@ -23,8 +21,6 @@ export const Settings = () => {
   const [user, setUser] = useState(location.state?.user || null);
   const [profile, setProfile] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [isSaving, setIsSaving] = useState(false);
-  const [signature, setSignature] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [phoneNumber, setPhoneNumber] = useState("");
   const [isSavingPhone, setIsSavingPhone] = useState(false);
@@ -62,7 +58,6 @@ export const Settings = () => {
     try {
       const response = await axios.get(`${API}/profile`, { withCredentials: true });
       setProfile(response.data);
-      setSignature(response.data.signature || "");
       setPhoneNumber(response.data.phone_number || "");
     } catch (error) {
       toast.error("Failed to load profile");
@@ -95,20 +90,6 @@ export const Settings = () => {
       toast.success("Phone number updated!");
     } catch { toast.error("Failed to save phone number"); }
     finally { setIsSavingPhone(false); }
-  };
-
-  const handleSaveSignature = async () => {
-    setIsSaving(true);
-    try {
-      await axios.put(`${API}/profile/signature`, {
-        signature: signature
-      }, { withCredentials: true });
-      toast.success("Signature saved!");
-    } catch (error) {
-      toast.error("Failed to save signature");
-    } finally {
-      setIsSaving(false);
-    }
   };
 
   if (isLoading || !user) {
@@ -222,63 +203,6 @@ export const Settings = () => {
             {profile?.sms_opt_in && (
               <p className="text-xs text-[#57534E] mt-3">SMS reminders are enabled. Reply STOP to any message to opt out.</p>
             )}
-          </motion.div>
-
-          {/* Email Signature Section */}
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.1 }}
-            className="bg-white rounded-2xl p-6 border border-stone-100 shadow-soft mb-6"
-          >
-            <h2 className="font-semibold text-lg text-[#1C1917] mb-2" style={{ fontFamily: 'Manrope, sans-serif' }}>
-              Email Signature
-            </h2>
-            <p className="text-sm text-[#57534E] mb-4">
-              This signature will be added to emails sent via Gmail. You can use HTML formatting.
-            </p>
-            
-            <div className="space-y-4">
-              <Textarea
-                value={signature}
-                onChange={(e) => setSignature(e.target.value)}
-                placeholder={`Best regards,\n${profile?.name}\nReal Estate Agent\n(555) 123-4567`}
-                className="min-h-[150px] rounded-xl bg-stone-50 border-stone-200 font-mono text-sm"
-                data-testid="signature-textarea"
-              />
-              
-              <div className="flex items-center justify-between">
-                <div className="text-xs text-[#A8A29E]">
-                  Tip: Use HTML tags like &lt;b&gt;bold&lt;/b&gt; or &lt;br&gt; for line breaks
-                </div>
-                <Button
-                  onClick={handleSaveSignature}
-                  disabled={isSaving}
-                  className="h-10 px-6 rounded-xl bg-[#0F4C3A] hover:bg-[#0d3f30]"
-                  data-testid="save-signature-btn"
-                >
-                  {isSaving ? (
-                    "Saving..."
-                  ) : (
-                    <>
-                      <Save className="w-4 h-4 mr-2" />
-                      Save Signature
-                    </>
-                  )}
-                </Button>
-              </div>
-
-              {/* Signature Preview */}
-              {signature && (
-                <div className="mt-4 p-4 bg-stone-50 rounded-xl">
-                  <Label className="text-[#A8A29E] text-xs mb-2 block">Preview</Label>
-                  <div 
-                    className="text-sm text-[#1C1917]"
-                    dangerouslySetInnerHTML={{ __html: signature.replace(/\n/g, '<br>') }}
-                  />
-                </div>
-              )}
-            </div>
           </motion.div>
         </div>
       </main>
