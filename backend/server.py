@@ -4908,6 +4908,182 @@ async def _send_daily_summary_to_user(user_id: str) -> dict:
         logger.error(f"Failed to send Executive Brief to {user.get('email')}: {e}")
         return {"status": "failed", "email": user.get("email"), "error": str(e)}
 
+# ============ DAILY ANALYTICS EMAIL ============
+
+def _pct_bar(pct: float) -> str:
+    """Return an inline HTML bar for a percentage value."""
+    w = max(2, min(100, round(pct)))
+    return f'<div style="background:#E8F3F1;border-radius:4px;height:10px;width:100%;"><div style="background:#0F4C3A;border-radius:4px;height:10px;width:{w}%;"></div></div>'
+
+
+def generate_analytics_email_html(data: dict) -> str:
+    total_pv = data.get("total_page_views", 0)
+    unique = data.get("unique_visitors", 0)
+    trials = data.get("start_trial_clicks", 0)
+    signups = data.get("signups", 0)
+    conv = data.get("conversion_rate", 0)
+    sources = data.get("traffic_sources", {})
+    source_total = max(sum(sources.values()), 1)
+    date_str = datetime.now(timezone.utc).strftime("%B %d, %Y")
+
+    source_rows = ""
+    colors = {"Direct": "#44403C", "Organic": "#0F4C3A", "Social": "#0369A1", "Referral": "#B45309"}
+    for name in ["Direct", "Organic", "Social", "Referral"]:
+        count = sources.get(name, 0)
+        pct = round(count / source_total * 100, 1) if source_total else 0
+        c = colors.get(name, "#57534E")
+        source_rows += f"""
+        <tr>
+          <td style="padding:8px 0;font-size:14px;color:#1C1917;font-weight:600;">{name}</td>
+          <td style="padding:8px 12px;width:50%;">{_pct_bar(pct)}</td>
+          <td style="padding:8px 0;font-size:14px;color:#57534E;text-align:right;">{count} <span style="color:#A8A29E;">({pct}%)</span></td>
+        </tr>"""
+
+    return f"""<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#F5F5F4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
+<div style="max-width:600px;margin:0 auto;padding:24px 16px;">
+
+  <!-- Header -->
+  <div style="background:#0F4C3A;border-radius:12px 12px 0 0;padding:28px 32px;text-align:center;">
+    <h1 style="margin:0;color:#fff;font-size:22px;font-weight:700;">Daily Analytics Report</h1>
+    <p style="margin:6px 0 0;color:#A7F3D0;font-size:14px;">{date_str}</p>
+  </div>
+
+  <!-- Main card -->
+  <div style="background:#fff;border-radius:0 0 12px 12px;padding:32px;border:1px solid #E7E5E4;border-top:none;">
+
+    <!-- KPI Grid -->
+    <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:28px;">
+      <tr>
+        <td style="text-align:center;padding:12px 8px;background:#FAFAF9;border-radius:8px;">
+          <div style="font-size:28px;font-weight:800;color:#0F4C3A;">{total_pv}</div>
+          <div style="font-size:12px;color:#78716C;text-transform:uppercase;letter-spacing:0.5px;margin-top:4px;">Page Views</div>
+        </td>
+        <td width="12"></td>
+        <td style="text-align:center;padding:12px 8px;background:#FAFAF9;border-radius:8px;">
+          <div style="font-size:28px;font-weight:800;color:#0F4C3A;">{unique}</div>
+          <div style="font-size:12px;color:#78716C;text-transform:uppercase;letter-spacing:0.5px;margin-top:4px;">Unique Visitors</div>
+        </td>
+        <td width="12"></td>
+        <td style="text-align:center;padding:12px 8px;background:#FAFAF9;border-radius:8px;">
+          <div style="font-size:28px;font-weight:800;color:#0F4C3A;">{conv}%</div>
+          <div style="font-size:12px;color:#78716C;text-transform:uppercase;letter-spacing:0.5px;margin-top:4px;">Conversion</div>
+        </td>
+      </tr>
+    </table>
+
+    <!-- Funnel -->
+    <h2 style="font-size:15px;color:#1C1917;margin:0 0 12px;font-weight:700;">Funnel</h2>
+    <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:28px;">
+      <tr>
+        <td style="padding:10px 16px;background:#FAFAF9;border-radius:8px 8px 0 0;border-bottom:1px solid #F5F5F4;">
+          <span style="font-size:14px;color:#57534E;">Start Trial Clicks</span>
+        </td>
+        <td style="padding:10px 16px;background:#FAFAF9;border-radius:8px 8px 0 0;border-bottom:1px solid #F5F5F4;text-align:right;">
+          <span style="font-size:18px;font-weight:700;color:#1C1917;">{trials}</span>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:10px 16px;background:#FAFAF9;border-radius:0 0 8px 8px;">
+          <span style="font-size:14px;color:#57534E;">Signups</span>
+        </td>
+        <td style="padding:10px 16px;background:#FAFAF9;border-radius:0 0 8px 8px;text-align:right;">
+          <span style="font-size:18px;font-weight:700;color:#1C1917;">{signups}</span>
+        </td>
+      </tr>
+    </table>
+
+    <!-- Traffic Sources -->
+    <h2 style="font-size:15px;color:#1C1917;margin:0 0 12px;font-weight:700;">Traffic Sources</h2>
+    <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:24px;">
+      {source_rows}
+    </table>
+
+    <div style="text-align:center;padding-top:8px;">
+      <a href="{FRONTEND_URL}/app/admin" style="display:inline-block;padding:12px 28px;background:#0F4C3A;color:#fff;border-radius:8px;text-decoration:none;font-size:14px;font-weight:600;">View Full Dashboard</a>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <p style="text-align:center;font-size:12px;color:#A8A29E;margin-top:20px;">NudgeLead Analytics &mdash; Sent automatically each morning</p>
+</div>
+</body></html>"""
+
+
+async def send_daily_analytics_email():
+    """Send the daily analytics report email to all admin users."""
+    logger.info("=== ANALYTICS EMAIL JOB STARTED ===")
+
+    # Compute yesterday's summary
+    since = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
+    match = {"timestamp": {"$gte": since}}
+
+    pipeline = [
+        {"$match": match},
+        {"$facet": {
+            "page_views": [{"$match": {"event_type": "page_view"}}, {"$count": "n"}],
+            "unique_sessions": [{"$match": {"event_type": "page_view"}}, {"$group": {"_id": "$session_id"}}, {"$count": "n"}],
+            "start_trial_clicks": [
+                {"$match": {"event_type": {"$in": ["start_trial", "button_click"]}, "metadata.label": {"$regex": "(?i)start.*trial"}}},
+                {"$count": "n"},
+            ],
+            "signups": [{"$match": {"event_type": "signup"}}, {"$count": "n"}],
+        }},
+    ]
+    result = await db.analytics_events.aggregate(pipeline).to_list(1)
+    r = result[0] if result else {}
+
+    total_pv = r.get("page_views", [{}])[0].get("n", 0)
+    unique = r.get("unique_sessions", [{}])[0].get("n", 0)
+    trials = r.get("start_trial_clicks", [{}])[0].get("n", 0)
+    signups = r.get("signups", [{}])[0].get("n", 0)
+    conv = round((signups / unique * 100), 2) if unique > 0 else 0
+
+    pv_events = await db.analytics_events.find(
+        {**match, "event_type": "page_view"},
+        {"_id": 0, "referrer": 1, "utm_source": 1, "utm_medium": 1, "session_id": 1},
+    ).to_list(5000)
+    source_sessions = {}
+    for ev in pv_events:
+        sid = ev.get("session_id")
+        if sid not in source_sessions:
+            source_sessions[sid] = _classify_source(ev.get("referrer"), ev.get("utm_source"), ev.get("utm_medium"))
+    traffic_sources = {"Direct": 0, "Organic": 0, "Social": 0, "Referral": 0}
+    for src in source_sessions.values():
+        traffic_sources[src] = traffic_sources.get(src, 0) + 1
+
+    data = {
+        "total_page_views": total_pv,
+        "unique_visitors": unique,
+        "start_trial_clicks": trials,
+        "signups": signups,
+        "conversion_rate": conv,
+        "traffic_sources": traffic_sources,
+    }
+
+    html = generate_analytics_email_html(data)
+
+    # Send to all admins
+    admins = await db.users.find({"role": "admin"}, {"_id": 0, "email": 1, "name": 1}).to_list(50)
+    sent = 0
+    for admin in admins:
+        if not admin.get("email"):
+            continue
+        try:
+            params = {
+                "from": f"NudgeLead <{SENDER_EMAIL}>",
+                "to": [admin["email"]],
+                "subject": "Daily NudgeLead Analytics Report",
+                "html": html,
+            }
+            await asyncio.to_thread(resend.Emails.send, params)
+            sent += 1
+        except Exception as e:
+            logger.error(f"Analytics email failed for {admin['email']}: {e}")
+
+    logger.info(f"=== ANALYTICS EMAIL JOB DONE — sent to {sent} admin(s) ===")
+
+
 async def run_daily_email_job():
     """Scheduled job to send daily summary emails to all users with leads due today"""
     job_start = datetime.now(timezone.utc)
@@ -5673,6 +5849,65 @@ async def get_analytics_events(
     return {"events": events, "summary": summary, "total": len(events)}
 
 
+@api_router.post("/analytics/send-report")
+async def send_analytics_report_now(user: dict = Depends(get_current_user)):
+    """Manually trigger the daily analytics email to the requesting admin."""
+    if user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Admin only")
+    # Re-use summary logic inline to send to this specific user
+    since = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
+    match = {"timestamp": {"$gte": since}}
+    pipeline = [
+        {"$match": match},
+        {"$facet": {
+            "page_views": [{"$match": {"event_type": "page_view"}}, {"$count": "n"}],
+            "unique_sessions": [{"$match": {"event_type": "page_view"}}, {"$group": {"_id": "$session_id"}}, {"$count": "n"}],
+            "start_trial_clicks": [
+                {"$match": {"event_type": {"$in": ["start_trial", "button_click"]}, "metadata.label": {"$regex": "(?i)start.*trial"}}},
+                {"$count": "n"},
+            ],
+            "signups": [{"$match": {"event_type": "signup"}}, {"$count": "n"}],
+        }},
+    ]
+    result = await db.analytics_events.aggregate(pipeline).to_list(1)
+    r = result[0] if result else {}
+    total_pv = r.get("page_views", [{}])[0].get("n", 0)
+    unique = r.get("unique_sessions", [{}])[0].get("n", 0)
+    trials = r.get("start_trial_clicks", [{}])[0].get("n", 0)
+    signups = r.get("signups", [{}])[0].get("n", 0)
+    conv = round((signups / unique * 100), 2) if unique > 0 else 0
+    pv_events = await db.analytics_events.find(
+        {**match, "event_type": "page_view"},
+        {"_id": 0, "referrer": 1, "utm_source": 1, "utm_medium": 1, "session_id": 1},
+    ).to_list(5000)
+    source_sessions = {}
+    for ev in pv_events:
+        sid = ev.get("session_id")
+        if sid not in source_sessions:
+            source_sessions[sid] = _classify_source(ev.get("referrer"), ev.get("utm_source"), ev.get("utm_medium"))
+    traffic_sources = {"Direct": 0, "Organic": 0, "Social": 0, "Referral": 0}
+    for src in source_sessions.values():
+        traffic_sources[src] = traffic_sources.get(src, 0) + 1
+    data = {
+        "total_page_views": total_pv, "unique_visitors": unique,
+        "start_trial_clicks": trials, "signups": signups,
+        "conversion_rate": conv, "traffic_sources": traffic_sources,
+    }
+    html = generate_analytics_email_html(data)
+    try:
+        params = {
+            "from": f"NudgeLead <{SENDER_EMAIL}>",
+            "to": [user["email"]],
+            "subject": "Daily NudgeLead Analytics Report",
+            "html": html,
+        }
+        await asyncio.to_thread(resend.Emails.send, params)
+        return {"message": f"Analytics report sent to {user['email']}"}
+    except Exception as e:
+        logger.error(f"Manual analytics email failed: {e}")
+        raise HTTPException(status_code=500, detail="Failed to send email")
+
+
 ORGANIC_DOMAINS = {"google", "bing", "yahoo", "duckduckgo", "baidu", "yandex", "ecosia"}
 SOCIAL_DOMAINS = {"facebook", "instagram", "twitter", "linkedin", "tiktok", "youtube", "pinterest", "reddit", "t.co", "fb.com"}
 
@@ -6381,22 +6616,28 @@ async def start_scheduler():
         name="Daily Nudge (Morning & Evening)",
         replace_existing=True
     )
+
+    scheduler.add_job(
+        send_daily_analytics_email,
+        CronTrigger(hour=8, minute=0, timezone="America/Denver"),
+        id="daily_analytics_email",
+        name="Daily Analytics Email",
+        replace_existing=True
+    )
     
     # NOTE: Daily FIS recalculation job removed - now using lazy evaluation
-    # FIS is recalculated on-demand when:
-    # - GET /api/fis is called and data is stale (>24h or has changes)
-    # - Any follow-up is created, completed, deleted, or rescheduled
     
     scheduler.start()
     
     email_job = scheduler.get_job("daily_email_summary")
     reminder_job = scheduler.get_job("follow_up_reminder")
     nudge_job = scheduler.get_job("daily_nudge")
+    analytics_job = scheduler.get_job("daily_analytics_email")
     logger.info(f"=== SCHEDULER STARTED ===")
     logger.info(f"=== Daily email job: 7:00 AM America/Denver | Next: {email_job.next_run_time if email_job else 'N/A'} ===")
     logger.info(f"=== Hourly reminder job: Every 1h | Next: {reminder_job.next_run_time if reminder_job else 'N/A'} ===")
     logger.info(f"=== Daily nudge job: Every 15m | Next: {nudge_job.next_run_time if nudge_job else 'N/A'} ===")
-    logger.info(f"=== FIS: Using lazy evaluation (no cron job) ===")
+    logger.info(f"=== Analytics email job: 8:00 AM America/Denver | Next: {analytics_job.next_run_time if analytics_job else 'N/A'} ===")
 
 @app.on_event("shutdown")
 async def shutdown_scheduler():
