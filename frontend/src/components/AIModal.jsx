@@ -371,8 +371,8 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
                     </button>
                   ))}
                 </div>
-                <Button variant="ghost" size="sm" onClick={refreshDrafts} disabled={isRefreshing} className="text-stone-500 hover:text-stone-700" data-testid="refresh-drafts-btn">
-                  <RefreshCw className={`w-4 h-4 ${isRefreshing ? "animate-spin" : ""}`} />
+                <Button variant="ghost" size="sm" onClick={format === "text" ? generateFollowUpOptions : refreshDrafts} disabled={format === "text" ? isGeneratingOptions : isRefreshing} className="text-stone-500 hover:text-stone-700" data-testid="refresh-drafts-btn">
+                  <RefreshCw className={`w-4 h-4 ${(format === "text" ? isGeneratingOptions : isRefreshing) ? "animate-spin" : ""}`} />
                 </Button>
               </div>
 
