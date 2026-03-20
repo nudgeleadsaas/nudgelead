@@ -561,14 +561,6 @@ export const AIModal = ({ isOpen, onClose, lead, onReschedule, gmailConnected = 
                     <RefreshCw className={`w-4 h-4 mr-2 ${isRefreshing ? "animate-spin" : ""}`} /> Regenerate
                   </Button>
                 </div>
-
-                {format === "email" && !gmailConnected && (
-                  <p className="text-center text-xs text-stone-400">Connect Gmail in Settings to send directly from NudgeLead</p>
-                )}
-
-                <button onClick={() => onReschedule && onReschedule(lead)} className="w-full text-center text-sm text-stone-500 hover:text-stone-700 flex items-center justify-center gap-1.5 py-2" data-testid="reschedule-followup-btn">
-                  <Calendar className="w-4 h-4" /> Reschedule Follow-up
-                </button>
               </div>
             </>
           )}
