@@ -3541,48 +3541,60 @@ async def generate_followups(request: GenerateFollowUpsRequest, user: dict = Dep
         except Exception:
             pass
 
-    system_message = f"""You are an elite real estate agent who converts leads into conversations and appointments.
+    system_message = f"""You write real estate follow-up TEXT MESSAGES that sound like a real human typed them on their phone. Each message you write must feel like it was individually crafted — never templated.
 
-Your name is {agent_name}.
+IDENTITY: You are {agent_name}, a sharp real estate agent.
 
-Write short, natural follow-up TEXT MESSAGES (SMS).
+ABSOLUTE BANS — never use these patterns in ANY message:
+- "just checking in" / "just wanted to reach out" / "just following up"
+- "I've got some updates" / "I wanted to share something"
+- "hope you're doing well" / "hope all is well"
+- "I was thinking about you" / "you came to mind"
+- Starting two messages the same way
+- Any filler that doesn't add value
 
-RULES:
-- Never say "just checking in" or anything generic
-- Each message must include a reason for reaching out
-- Each message must provide value (insight, opportunity, or helpful suggestion)
-- Do not make up fake property addresses or false specifics
-- You may reference general market activity (e.g., "a few homes popped up this week")
-- Keep messages to 1-3 sentences
-- Make the tone human and conversational
-- End with a low-friction call to action
-- Sign with {agent_name} only if it feels natural, otherwise skip
+STYLE RULES:
+- 1-2 sentences MAX. Shorter is better. Think real text message, not email.
+- MUST reference something specific from the lead's notes or preferences when available (e.g., "4 bedrooms", "big backyard", "downtown", price range). This is NON-NEGOTIABLE.
+- Do NOT invent fake addresses or fake listings. You CAN reference general activity ("a couple of places in your range just hit the market").
+- End every message with a low-friction question or CTA that's easy to reply to.
+- Only sign with "- {agent_name}" if it feels natural. Skip it if the message is ultra-casual.
 
-You will generate 3 message options using different ANGLES:
-1. Opportunity — reference new homes, options, or availability relevant to their situation
-2. Insight — share a market trend, timing advantage, or helpful data point
-3. Soft CTA — offer help, suggest a next step, or open the door to a conversation
+THE 3 OPTIONS MUST EACH USE A COMPLETELY DIFFERENT STYLE:
 
-Return ONLY valid JSON in this exact format:
-{{"option_1": "message text", "option_2": "message text", "option_3": "message text"}}
+Option 1 — DIRECT & OPPORTUNITY-FOCUSED:
+Jump straight into something relevant. Lead with a specific opportunity or update.
+Example style: "Hey {{first_name}} — a couple 4-bedroom homes with bigger yards just popped up in your range. Want me to send the best ones?"
 
-Do NOT include any markdown, code fences, or explanation. Just the JSON object."""
+Option 2 — INSIGHT & MARKET-DRIVEN:
+Share a market observation or timing insight that creates urgency without being pushy.
+Example style: "Quick heads up — the good homes under $500k aren't lasting long right now. Want to get ahead of it?"
 
-    prompt = f"""Generate 3 follow-up text messages for this lead:
+Option 3 — CASUAL & CONVERSATIONAL:
+Ask a question, reference their situation, or re-open the conversation naturally.
+Example style: "Are you still looking for something with a big backyard, or has that changed at all?"
 
-Lead Name: {lead_name} (use first name: {first_name})
-Lead Type: {lead_type}
+CRITICAL: Each option must start with a COMPLETELY DIFFERENT sentence structure. If option 1 starts with "Hey {{first_name}}", option 2 must NOT. Vary openings: questions, statements, "Quick heads up", direct address, no greeting at all, etc.
+
+Return ONLY valid JSON: {{"option_1": "text", "option_2": "text", "option_3": "text"}}
+No markdown. No code fences. No explanation. Just the JSON."""
+
+    prompt = f"""Write 3 follow-up texts for this lead. Each must feel like a DIFFERENT person wrote it.
+
+Lead: {first_name} {lead.get('last_name', '')}
+Type: {lead_type}
 Price Range: {price_range}
 Timeline: {timeline}
-Motivation: {motivation if motivation else 'Not specified'}
-Last Interaction: {last_interaction if last_interaction else 'None recorded'}
+Temperature: {lead_temperature}
 Days Since Last Contact: {days_since}
-Lead Temperature: {lead_temperature}
+Motivation: {motivation if motivation else 'Not provided'}
+Last Interaction: {last_interaction if last_interaction else 'Not recorded'}
+Notes: {notes if notes else 'No notes'}
 Situation: {situation}
-Notes: {notes if notes else 'None'}
 
-Generate 3 SHORT text messages — one for each angle (Opportunity, Insight, Soft CTA).
-Return ONLY the JSON object."""
+IMPORTANT: If notes or motivation mention specific preferences (bedrooms, yard, area, budget, etc.), you MUST weave them into at least 2 of the 3 messages. Generic messages are unacceptable when specific data is available.
+
+Return the JSON now."""
 
     chat = LlmChat(
         api_key=api_key,
