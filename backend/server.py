@@ -1977,7 +1977,7 @@ What is the optimal number of days until the next follow-up?"""
         )
         
         # Parse JSON response
-        response_text = response.text.strip()
+        response_text = response.strip()
         if response_text.startswith("```"):
             response_text = response_text.split("```")[1]
             if response_text.startswith("json"):
@@ -2184,7 +2184,7 @@ Create messages that feel natural and professional — like a top performer, not
         )
         
         # Parse JSON response
-        response_text = response.text.strip()
+        response_text = response.strip()
         if response_text.startswith("```"):
             response_text = response_text.split("```")[1]
             if response_text.startswith("json"):
