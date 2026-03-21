@@ -528,7 +528,13 @@ async def get_checkout_status(session_id: str, request: Request):
 
 @router.get("/subscription/status", response_model=SubscriptionStatusResponse)
 async def get_subscription_status(request: Request):
-    """Get current user's subscription status"""
+    """Get current user's subscription status.
+    
+    Checks multiple sources:
+    1. subscriptions collection
+    2. user document (subscription_status, stripe_subscription_id)
+    3. Optionally fetches from Stripe API if we have a subscription ID
+    """
     try:
         user = await get_current_user_from_request(request)
     except HTTPException:
@@ -537,15 +543,80 @@ async def get_subscription_status(request: Request):
             status="none"
         )
     
-    # Check subscription in database
-    subscription = await db.subscriptions.find_one({"user_id": user["user_id"]})
+    user_id = user["user_id"]
     
+    # First check subscriptions collection
+    subscription = await db.subscriptions.find_one({"user_id": user_id}, {"_id": 0})
+    
+    # If not found in subscriptions, check user document
     if not subscription:
+        # User might have subscription data directly on their document
+        user_sub_status = user.get("subscription_status")
+        stripe_sub_id = user.get("stripe_subscription_id")
+        
+        if user_sub_status in ["trialing", "active"] or stripe_sub_id:
+            # Try to get live data from Stripe if we have a subscription ID
+            if stripe_sub_id:
+                try:
+                    stripe_client = get_stripe_client()
+                    stripe_sub = stripe_client.Subscription.retrieve(stripe_sub_id)
+                    
+                    trial_end = None
+                    if stripe_sub.trial_end:
+                        trial_end = datetime.fromtimestamp(stripe_sub.trial_end, tz=timezone.utc).isoformat()
+                    
+                    current_period_end = None
+                    if stripe_sub.current_period_end:
+                        current_period_end = datetime.fromtimestamp(stripe_sub.current_period_end, tz=timezone.utc).isoformat()
+                    
+                    # Also save to subscriptions collection for future queries
+                    sub_data = {
+                        "user_id": user_id,
+                        "stripe_subscription_id": stripe_sub_id,
+                        "stripe_customer_id": user.get("stripe_customer_id"),
+                        "status": stripe_sub.status,
+                        "trial_ends_at": trial_end,
+                        "current_period_end": current_period_end,
+                        "cancel_at_period_end": stripe_sub.cancel_at_period_end,
+                        "plan_id": "monthly",
+                        "updated_at": datetime.now(timezone.utc).isoformat()
+                    }
+                    await db.subscriptions.update_one(
+                        {"user_id": user_id},
+                        {"$set": sub_data},
+                        upsert=True
+                    )
+                    
+                    return SubscriptionStatusResponse(
+                        is_active=stripe_sub.status in ["trialing", "active"],
+                        plan="monthly",
+                        trial_ends_at=trial_end,
+                        current_period_end=current_period_end,
+                        status=stripe_sub.status,
+                        cancel_at_period_end=stripe_sub.cancel_at_period_end
+                    )
+                except Exception as e:
+                    logger.error(f"Error fetching subscription from Stripe: {e}")
+                    # Fall through to return status from user document
+            
+            # If we couldn't get from Stripe, use user document data
+            if user_sub_status:
+                return SubscriptionStatusResponse(
+                    is_active=user_sub_status in ["trialing", "active"],
+                    plan="monthly",
+                    trial_ends_at=user.get("trial_ends_at"),
+                    current_period_end=None,
+                    status=user_sub_status,
+                    cancel_at_period_end=False
+                )
+        
+        # No subscription found anywhere
         return SubscriptionStatusResponse(
             is_active=False,
             status="none"
         )
     
+    # Found subscription in subscriptions collection
     status = subscription.get("status", "none")
     is_active = status in ["trialing", "active"]
     
@@ -573,6 +644,100 @@ async def get_subscription_plans():
             "stripe_price_id": STRIPE_PRICE_ID
         }]
     }
+
+
+@router.post("/sync-subscription")
+async def sync_subscription_from_stripe(request: Request):
+    """Sync subscription data from Stripe API.
+    
+    Use this when local data is out of sync with Stripe.
+    Fetches the latest subscription data from Stripe and updates local DB.
+    """
+    stripe_client = get_stripe_client()
+    
+    try:
+        user = await get_current_user_from_request(request)
+    except HTTPException:
+        raise HTTPException(status_code=401, detail="Please log in")
+    
+    user_id = user["user_id"]
+    stripe_customer_id = user.get("stripe_customer_id")
+    stripe_subscription_id = user.get("stripe_subscription_id")
+    
+    # Also check subscriptions collection
+    if not stripe_subscription_id:
+        sub_doc = await db.subscriptions.find_one({"user_id": user_id}, {"_id": 0})
+        if sub_doc:
+            stripe_subscription_id = sub_doc.get("stripe_subscription_id")
+            stripe_customer_id = stripe_customer_id or sub_doc.get("stripe_customer_id")
+    
+    if not stripe_subscription_id and not stripe_customer_id:
+        raise HTTPException(status_code=400, detail="No Stripe subscription or customer ID found")
+    
+    try:
+        # If we have subscription ID, fetch it directly
+        if stripe_subscription_id:
+            stripe_sub = stripe_client.Subscription.retrieve(stripe_subscription_id)
+        # Otherwise, find subscription by customer ID
+        elif stripe_customer_id:
+            subscriptions = stripe_client.Subscription.list(customer=stripe_customer_id, limit=1)
+            if not subscriptions.data:
+                raise HTTPException(status_code=404, detail="No subscription found in Stripe")
+            stripe_sub = subscriptions.data[0]
+            stripe_subscription_id = stripe_sub.id
+        
+        trial_end = None
+        if stripe_sub.trial_end:
+            trial_end = datetime.fromtimestamp(stripe_sub.trial_end, tz=timezone.utc).isoformat()
+        
+        current_period_end = None
+        if stripe_sub.current_period_end:
+            current_period_end = datetime.fromtimestamp(stripe_sub.current_period_end, tz=timezone.utc).isoformat()
+        
+        # Update subscriptions collection
+        sub_data = {
+            "user_id": user_id,
+            "stripe_subscription_id": stripe_subscription_id,
+            "stripe_customer_id": stripe_sub.customer,
+            "status": stripe_sub.status,
+            "trial_ends_at": trial_end,
+            "current_period_end": current_period_end,
+            "cancel_at_period_end": stripe_sub.cancel_at_period_end,
+            "plan_id": "monthly",
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.subscriptions.update_one(
+            {"user_id": user_id},
+            {"$set": sub_data},
+            upsert=True
+        )
+        
+        # Also update user document
+        await db.users.update_one(
+            {"user_id": user_id},
+            {"$set": {
+                "subscription_status": stripe_sub.status,
+                "stripe_subscription_id": stripe_subscription_id,
+                "stripe_customer_id": stripe_sub.customer,
+                "trial_ends_at": trial_end,
+                "updated_at": datetime.now(timezone.utc).isoformat()
+            }}
+        )
+        
+        logger.info(f"Synced subscription for user {user_id}: status={stripe_sub.status}")
+        
+        return {
+            "message": "Subscription synced successfully",
+            "status": stripe_sub.status,
+            "trial_ends_at": trial_end,
+            "current_period_end": current_period_end,
+            "cancel_at_period_end": stripe_sub.cancel_at_period_end
+        }
+        
+    except stripe.error.StripeError as e:
+        logger.error(f"Stripe error syncing subscription: {e}")
+        raise HTTPException(status_code=500, detail=f"Stripe error: {str(e)}")
+
 
 @router.post("/cancel")
 async def cancel_subscription(request: Request):

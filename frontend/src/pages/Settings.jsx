@@ -113,6 +113,25 @@ export const Settings = () => {
     }
   };
 
+  // Sync subscription from Stripe (useful when local data is out of sync)
+  const handleSyncSubscription = async () => {
+    setIsLoadingSubscription(true);
+    try {
+      const response = await axios.post(`${API}/stripe/sync-subscription`, {}, { withCredentials: true });
+      toast.success(response.data.message || "Subscription synced!");
+      // Refetch subscription status
+      await fetchSubscription();
+    } catch (error) {
+      const errorDetail = error.response?.data?.detail;
+      if (errorDetail && errorDetail.includes("No Stripe")) {
+        toast.error("No subscription found in your Stripe account");
+      } else {
+        toast.error(errorDetail || "Failed to sync subscription");
+      }
+      setIsLoadingSubscription(false);
+    }
+  };
+
   // Cancel subscription
   const handleCancelSubscription = async () => {
     setIsCanceling(true);
@@ -518,12 +537,36 @@ export const Settings = () => {
             ) : (
               <div className="text-center py-6">
                 <p className="text-[#57534E] mb-4">No active subscription found.</p>
-                <Button
-                  onClick={() => navigate("/pricing")}
-                  className="bg-[#0F4C3A] hover:bg-[#0d3f30]"
-                >
-                  View Plans
-                </Button>
+                <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+                  <Button
+                    onClick={() => navigate("/pricing")}
+                    className="bg-[#0F4C3A] hover:bg-[#0d3f30]"
+                  >
+                    View Plans
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={handleSyncSubscription}
+                    disabled={isLoadingSubscription}
+                    className="text-sm"
+                    data-testid="sync-subscription-btn"
+                  >
+                    {isLoadingSubscription ? (
+                      <>
+                        <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                        Syncing...
+                      </>
+                    ) : (
+                      <>
+                        <RefreshCw className="w-4 h-4 mr-2" />
+                        Sync from Stripe
+                      </>
+                    )}
+                  </Button>
+                </div>
+                <p className="text-xs text-[#A8A29E] mt-3">
+                  If you have an active subscription but it's not showing, click "Sync from Stripe".
+                </p>
               </div>
             )}
           </motion.div>
