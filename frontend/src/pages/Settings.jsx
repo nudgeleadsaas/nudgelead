@@ -169,7 +169,7 @@ export const Settings = () => {
 
   // Get subscription status badge
   const getStatusBadge = () => {
-    if (!subscription) return null;
+    if (!subscription || !subscription.status || subscription.status === "none") return null;
     
     const status = subscription.status;
     const cancelAtPeriodEnd = subscription.cancel_at_period_end;
@@ -375,7 +375,7 @@ export const Settings = () => {
               <div className="flex items-center justify-center py-8">
                 <RefreshCw className="w-5 h-5 animate-spin text-[#0F4C3A]" />
               </div>
-            ) : subscription ? (
+            ) : subscription && subscription.status && !["none", "canceled", "incomplete", "incomplete_expired"].includes(subscription.status) ? (
               <div className="space-y-4">
                 {/* Subscription Details */}
                 <div className="grid grid-cols-2 gap-4 p-4 bg-stone-50 rounded-xl">
@@ -463,7 +463,7 @@ export const Settings = () => {
                         </>
                       )}
                     </Button>
-                  ) : subscription.status !== "canceled" ? (
+                  ) : ["active", "trialing"].includes(subscription.status) ? (
                     <AlertDialog>
                       <AlertDialogTrigger asChild>
                         <Button
