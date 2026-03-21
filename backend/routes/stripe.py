@@ -671,9 +671,20 @@ async def reactivate_subscription(request: Request):
 
 # ============ CUSTOMER PORTAL ============
 
+class PortalRequest(BaseModel):
+    return_url: Optional[str] = None
+
+
 @router.post("/portal")
-async def create_portal_session(request: Request):
-    """Create Stripe Customer Portal session for self-service management"""
+async def create_portal_session(request: Request, portal_request: PortalRequest = None):
+    """Create Stripe Customer Portal session for self-service subscription management.
+    
+    Allows users to:
+    - Cancel their subscription
+    - Update payment methods
+    - View billing history and invoices
+    - Update billing information
+    """
     stripe_client = get_stripe_client()
     
     try:
@@ -681,19 +692,45 @@ async def create_portal_session(request: Request):
     except HTTPException:
         raise HTTPException(status_code=401, detail="Please log in")
     
-    if not user.get("stripe_customer_id"):
-        raise HTTPException(status_code=400, detail="No billing account found")
+    stripe_customer_id = user.get("stripe_customer_id")
+    
+    if not stripe_customer_id:
+        # Try to find customer ID from subscriptions collection
+        subscription = await db.subscriptions.find_one({"user_id": user["user_id"]}, {"_id": 0})
+        if subscription:
+            stripe_customer_id = subscription.get("stripe_customer_id")
+    
+    if not stripe_customer_id:
+        raise HTTPException(
+            status_code=400, 
+            detail="No billing account found. Please contact support if you believe this is an error."
+        )
     
     try:
-        # Get origin from request
-        origin = request.headers.get("origin", "https://followup-ai-staging.preview.emergentagent.com")
+        # Determine return URL - use provided URL, origin header, or default to production
+        if portal_request and portal_request.return_url:
+            return_url = portal_request.return_url
+        else:
+            origin = request.headers.get("origin") or request.headers.get("referer", "").split("/app")[0]
+            if not origin or "localhost" in origin:
+                origin = "https://nudgelead.com"
+            return_url = f"{origin}/app/settings"
+        
+        logger.info(f"Creating portal session for customer {stripe_customer_id}, return_url: {return_url}")
         
         portal_session = stripe_client.billing_portal.Session.create(
-            customer=user["stripe_customer_id"],
-            return_url=f"{origin}/app/settings"
+            customer=stripe_customer_id,
+            return_url=return_url
         )
         
-        return {"url": portal_session.url}
+        logger.info(f"Portal session created: {portal_session.id}")
+        
+        # Return both keys for compatibility
+        return {
+            "portal_url": portal_session.url,
+            "url": portal_session.url
+        }
         
     except stripe.error.StripeError as e:
+        logger.error(f"Stripe portal error for customer {stripe_customer_id}: {e}")
         raise HTTPException(status_code=500, detail=f"Portal error: {str(e)}")

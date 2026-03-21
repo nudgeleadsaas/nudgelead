@@ -476,11 +476,21 @@ All core features implemented
 - ✅ **Cancel Subscription Button**: Opens confirmation dialog with feature list they'll lose
 - ✅ **Confirmation Dialog**: AlertDialog with "Keep Subscription" / "Yes, Cancel" options
 - ✅ **Reactivate Button**: Appears when subscription is set to cancel at period end
-- ✅ **Manage Billing Button**: Opens Stripe customer portal for payment method management
 - ✅ **Cancel at Period End**: Subscription remains active until end of billing period
 - ✅ **Cancellation Warning**: Shows yellow banner with access end date when canceling
 - ✅ **No Subscription State**: Shows "View Plans" button for users without subscription
 - ✅ **Testing**: UI verified via screenshot, API endpoints confirmed working
+
+### Stripe Customer Portal Integration (Mar 21, 2026)
+- ✅ **Manage Billing Button**: Opens Stripe Customer Portal for self-service management
+- ✅ **Portal Capabilities**: Users can cancel subscription, update payment methods, view billing history
+- ✅ **Backend Endpoint**: `POST /api/stripe/portal` creates Stripe billing_portal.Session
+- ✅ **Stripe Customer ID Lookup**: Checks both user record and subscriptions collection
+- ✅ **Return URL**: Dynamically determined from request origin, defaults to nudgelead.com for production
+- ✅ **Error Handling**: Clear error messages when no billing account found
+- ✅ **Frontend Integration**: Button in Settings page subscription section
+- ✅ **Loading State**: Shows spinner while opening portal
+- ✅ **Production Ready**: Defaults to nudgelead.com return URL for live deployment
 
 ### Stripe Error Alerting System (Mar 20, 2026)
 - ✅ **Automatic Email Alerts**: Sends email to admin when Stripe checkout fails

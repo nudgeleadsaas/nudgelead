@@ -148,11 +148,17 @@ export const Settings = () => {
       const response = await axios.post(`${API}/stripe/portal`, {
         return_url: window.location.href
       }, { withCredentials: true });
-      if (response.data.portal_url) {
-        window.location.href = response.data.portal_url;
+      
+      const portalUrl = response.data.portal_url || response.data.url;
+      if (portalUrl) {
+        window.location.href = portalUrl;
+      } else {
+        toast.error("Unable to open billing portal");
+        setIsOpeningPortal(false);
       }
     } catch (error) {
-      toast.error(error.response?.data?.detail || "Failed to open billing portal");
+      const errorMessage = error.response?.data?.detail || "Failed to open billing portal";
+      toast.error(errorMessage);
       setIsOpeningPortal(false);
     }
   };
