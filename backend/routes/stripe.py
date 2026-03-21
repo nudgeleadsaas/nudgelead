@@ -235,7 +235,7 @@ async def signup_and_checkout(
             user = {
                 "user_id": user_id,
                 "email": signup_request.email.lower(),
-                "password": hashed_password.decode('utf-8'),
+                "password_hash": hashed_password.decode('utf-8'),
                 "name": signup_request.name,
                 "role": "user",
                 "subscription_status": "pending",

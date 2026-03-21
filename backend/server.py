@@ -491,11 +491,20 @@ async def login(user: UserLogin, request: Request, response: Response):
     if not user_doc:
         raise HTTPException(status_code=401, detail="Invalid credentials")
     
-    if "password_hash" not in user_doc:
+    # Check for password_hash (new) or password (legacy from Stripe signup bug)
+    stored_password = user_doc.get("password_hash") or user_doc.get("password")
+    if not stored_password:
         raise HTTPException(status_code=401, detail="Please use Google login for this account")
     
-    if not verify_password(user.password, user_doc["password_hash"]):
+    if not verify_password(user.password, stored_password):
         raise HTTPException(status_code=401, detail="Invalid credentials")
+    
+    # Migrate legacy "password" field to "password_hash" if needed
+    if "password" in user_doc and "password_hash" not in user_doc:
+        await db.users.update_one(
+            {"user_id": user_doc["user_id"]},
+            {"$set": {"password_hash": user_doc["password"]}, "$unset": {"password": ""}}
+        )
     
     # Update timezone if provided and user doesn't have one set (or has default)
     if user.timezone:
@@ -5612,6 +5621,57 @@ async def setup_admin(request_data: AdminSetupRequest):
         "success": True,
         "email": request_data.email
     }
+
+
+class PasswordResetRequest(BaseModel):
+    email: str
+    new_password: str
+    admin_secret: str
+
+
+@api_router.post("/admin/reset-user-password")
+async def admin_reset_user_password(request_data: PasswordResetRequest):
+    """
+    Admin endpoint to reset a user's password.
+    This fixes users who were created via Stripe but have the wrong password field name.
+    Requires admin secret key.
+    """
+    import bcrypt
+    
+    secret_key = os.environ.get("ADMIN_SECRET_KEY", "OQWVTQSTD6se1nq7a94d26VW_6WLYIXHjb85vf8CTuc")
+    
+    if request_data.admin_secret != secret_key:
+        raise HTTPException(status_code=403, detail="Invalid admin secret key")
+    
+    # Find the user
+    user = await db.users.find_one({"email": request_data.email.lower()}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail=f"User with email {request_data.email} not found")
+    
+    # Hash the new password
+    hashed_password = bcrypt.hashpw(request_data.new_password.encode('utf-8'), bcrypt.gensalt())
+    
+    # Update user with password_hash and remove old password field if exists
+    update_ops = {
+        "$set": {"password_hash": hashed_password.decode('utf-8')},
+    }
+    
+    # Remove the old "password" field if it exists
+    if "password" in user:
+        update_ops["$unset"] = {"password": ""}
+    
+    await db.users.update_one(
+        {"email": request_data.email.lower()},
+        update_ops
+    )
+    
+    logger.info(f"ADMIN: Password reset for {request_data.email}")
+    
+    return {
+        "message": f"Password successfully reset for {request_data.email}",
+        "success": True
+    }
+
 
 # ============ EMAIL FOLLOW-UP PAGE ENDPOINTS ============
 
