@@ -652,6 +652,7 @@ async def sync_subscription_from_stripe(request: Request):
     
     Use this when local data is out of sync with Stripe.
     Fetches the latest subscription data from Stripe and updates local DB.
+    Searches by: subscription_id, customer_id, or email address.
     """
     stripe_client = get_stripe_client()
     
@@ -661,6 +662,7 @@ async def sync_subscription_from_stripe(request: Request):
         raise HTTPException(status_code=401, detail="Please log in")
     
     user_id = user["user_id"]
+    user_email = user.get("email", "").lower()
     stripe_customer_id = user.get("stripe_customer_id")
     stripe_subscription_id = user.get("stripe_subscription_id")
     
@@ -671,20 +673,43 @@ async def sync_subscription_from_stripe(request: Request):
             stripe_subscription_id = sub_doc.get("stripe_subscription_id")
             stripe_customer_id = stripe_customer_id or sub_doc.get("stripe_customer_id")
     
-    if not stripe_subscription_id and not stripe_customer_id:
-        raise HTTPException(status_code=400, detail="No Stripe subscription or customer ID found")
-    
     try:
-        # If we have subscription ID, fetch it directly
+        stripe_sub = None
+        
+        # Method 1: If we have subscription ID, fetch it directly
         if stripe_subscription_id:
+            logger.info(f"Syncing by subscription ID: {stripe_subscription_id}")
             stripe_sub = stripe_client.Subscription.retrieve(stripe_subscription_id)
-        # Otherwise, find subscription by customer ID
+            stripe_customer_id = stripe_sub.customer
+            
+        # Method 2: Find subscription by customer ID
         elif stripe_customer_id:
+            logger.info(f"Syncing by customer ID: {stripe_customer_id}")
             subscriptions = stripe_client.Subscription.list(customer=stripe_customer_id, limit=1)
-            if not subscriptions.data:
-                raise HTTPException(status_code=404, detail="No subscription found in Stripe")
-            stripe_sub = subscriptions.data[0]
-            stripe_subscription_id = stripe_sub.id
+            if subscriptions.data:
+                stripe_sub = subscriptions.data[0]
+                stripe_subscription_id = stripe_sub.id
+                
+        # Method 3: Search for customer by email, then get their subscription
+        if not stripe_sub and user_email:
+            logger.info(f"Searching Stripe customer by email: {user_email}")
+            customers = stripe_client.Customer.list(email=user_email, limit=1)
+            if customers.data:
+                stripe_customer_id = customers.data[0].id
+                logger.info(f"Found customer by email: {stripe_customer_id}")
+                
+                # Now get their subscriptions
+                subscriptions = stripe_client.Subscription.list(customer=stripe_customer_id, limit=1)
+                if subscriptions.data:
+                    stripe_sub = subscriptions.data[0]
+                    stripe_subscription_id = stripe_sub.id
+                    logger.info(f"Found subscription: {stripe_subscription_id}")
+        
+        if not stripe_sub:
+            raise HTTPException(
+                status_code=404, 
+                detail="No subscription found in Stripe for this email address"
+            )
         
         trial_end = None
         if stripe_sub.trial_end:
@@ -698,7 +723,7 @@ async def sync_subscription_from_stripe(request: Request):
         sub_data = {
             "user_id": user_id,
             "stripe_subscription_id": stripe_subscription_id,
-            "stripe_customer_id": stripe_sub.customer,
+            "stripe_customer_id": stripe_customer_id,
             "status": stripe_sub.status,
             "trial_ends_at": trial_end,
             "current_period_end": current_period_end,
@@ -718,7 +743,7 @@ async def sync_subscription_from_stripe(request: Request):
             {"$set": {
                 "subscription_status": stripe_sub.status,
                 "stripe_subscription_id": stripe_subscription_id,
-                "stripe_customer_id": stripe_sub.customer,
+                "stripe_customer_id": stripe_customer_id,
                 "trial_ends_at": trial_end,
                 "updated_at": datetime.now(timezone.utc).isoformat()
             }}
