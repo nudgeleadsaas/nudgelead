@@ -6551,6 +6551,7 @@ app.include_router(stripe_router, prefix="/api")
 
 # Stripe Webhook Signing Secret (set this from Stripe Dashboard)
 STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET")
+logger.info(f"STRIPE_WEBHOOK_SECRET configured: {bool(STRIPE_WEBHOOK_SECRET)}")
 
 # Webhook endpoint for Stripe subscription events
 @app.post("/api/webhook/stripe")
@@ -6565,10 +6566,18 @@ async def stripe_webhook(request: Request):
     - invoice.payment_succeeded: Successful payment
     - invoice.payment_failed: Failed payment
     """
+    logger.info("=== STRIPE WEBHOOK RECEIVED ===")
+    
     stripe.api_key = os.environ.get("STRIPE_API_KEY")
+    if not stripe.api_key:
+        logger.error("STRIPE_API_KEY not configured!")
+        return {"status": "error", "message": "Stripe not configured"}
     
     payload = await request.body()
     sig_header = request.headers.get("Stripe-Signature")
+    
+    logger.info(f"Webhook signature present: {bool(sig_header)}")
+    logger.info(f"Webhook secret configured: {bool(STRIPE_WEBHOOK_SECRET)}")
     
     try:
         # Verify webhook signature if secret is configured
@@ -6576,17 +6585,20 @@ async def stripe_webhook(request: Request):
             event = stripe.Webhook.construct_event(
                 payload, sig_header, STRIPE_WEBHOOK_SECRET
             )
+            logger.info("Webhook signature verified successfully")
         else:
             # For development without webhook secret
+            logger.warning("No webhook secret configured - skipping signature verification")
             event = stripe.Event.construct_from(
                 json.loads(payload), stripe.api_key
             )
     except ValueError as e:
         logger.error(f"Invalid webhook payload: {e}")
-        raise HTTPException(status_code=400, detail="Invalid payload")
+        return {"status": "error", "message": "Invalid payload"}
     except stripe.error.SignatureVerificationError as e:
         logger.error(f"Invalid webhook signature: {e}")
-        raise HTTPException(status_code=400, detail="Invalid signature")
+        logger.error(f"Signature header: {sig_header[:50]}..." if sig_header else "No signature")
+        return {"status": "error", "message": "Invalid signature"}
     
     event_type = event["type"]
     data = event["data"]["object"]
@@ -6791,7 +6803,8 @@ async def stripe_webhook(request: Request):
                 
                 logger.info(f"Payment recovered for user {user_id}")
     
-    return {"received": True}
+    logger.info(f"Webhook {event_type} processed successfully")
+    return {"received": True, "event_type": event_type}
 
 
 app.add_middleware(
