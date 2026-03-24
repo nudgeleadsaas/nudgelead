@@ -1,0 +1,187 @@
+/* NudgeLead Custom Styles */
+
+/* Primary colors */
+.bg-forest {
+    background-color: #0F4C3A;
+}
+
+.text-forest {
+    color: #0F4C3A;
+}
+
+.bg-mint {
+    background-color: #E8F3F1;
+}
+
+.text-mint {
+    color: #E8F3F1;
+}
+
+.bg-terracotta {
+    background-color: #D97757;
+}
+
+.text-terracotta {
+    color: #D97757;
+}
+
+.bg-stone-warm {
+    background-color: #FAFAF9;
+}
+
+/* Hover states */
+.hover-lift {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.hover-lift:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 40px rgb(0 0 0 / 0.08);
+}
+
+/* Card hover effect */
+.lead-card {
+    transition: all 0.3s ease;
+}
+
+.lead-card:hover {
+    transform: scale(1.02);
+    box-shadow: 0 12px 40px rgb(0 0 0 / 0.08);
+}
+
+/* AI suggestion gradient border */
+.ai-gradient-border {
+    position: relative;
+    background: white;
+    border-radius: 16px;
+}
+
+.ai-gradient-border::before {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    background: linear-gradient(135deg, #0F4C3A, #D97757, #E8F3F1);
+    border-radius: 18px;
+    z-index: -1;
+}
+
+/* Button press effect */
+.btn-press {
+    transition: transform 0.1s ease;
+}
+
+.btn-press:active {
+    transform: scale(0.98);
+}
+
+/* Sidebar styles */
+.sidebar-link {
+    transition: all 0.2s ease;
+}
+
+.sidebar-link:hover {
+    background-color: rgba(15, 76, 58, 0.08);
+}
+
+.sidebar-link.active {
+    background-color: #E8F3F1;
+    color: #0F4C3A;
+}
+
+/* Input focus ring */
+.input-focus {
+    transition: all 0.2s ease;
+}
+
+.input-focus:focus {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(15, 76, 58, 0.15);
+    border-color: #0F4C3A;
+}
+
+/* Urgency indicators */
+.urgency-overdue {
+    border-left: 4px solid #D97757;
+}
+
+.urgency-today {
+    border-left: 4px solid #0F4C3A;
+}
+
+.urgency-upcoming {
+    border-left: 4px solid #E8F3F1;
+}
+
+/* Bento grid layout */
+.bento-grid {
+    display: grid;
+    gap: 1.5rem;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+}
+
+@media (min-width: 1024px) {
+    .bento-grid-dashboard {
+        display: grid;
+        gap: 1.5rem;
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: auto auto;
+    }
+    
+    .bento-span-2 {
+        grid-column: span 2;
+    }
+}
+
+/* Pill button */
+.btn-pill {
+    border-radius: 9999px;
+    padding: 0.75rem 2rem;
+    font-weight: 600;
+    transition: all 0.2s ease;
+}
+
+.btn-pill:hover {
+    box-shadow: 0 4px 20px rgb(0 0 0 / 0.1);
+}
+
+/* Empty state */
+.empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 4rem 2rem;
+    text-align: center;
+}
+
+/* Loading skeleton */
+.skeleton {
+    background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+    background-size: 200% 100%;
+    animation: skeleton-loading 1.5s infinite;
+}
+
+@keyframes skeleton-loading {
+    0% {
+        background-position: 200% 0;
+    }
+    100% {
+        background-position: -200% 0;
+    }
+}
+
+/* Modal overlay */
+.modal-overlay {
+    background-color: rgba(0, 0, 0, 0.4);
+    backdrop-filter: blur(4px);
+}
+
+/* Sticky header */
+.sticky-header {
+    position: relative; /* instead of sticky */
+    top: auto;          /* remove the top offset */
+    z-index: auto;      /* optional, only if stacking is an issue */
+    background: rgba(255, 255, 255, 0.85);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+}
